@@ -1792,7 +1792,9 @@
   @keyframes vpColoso { from { background-position:0 0; } to { background-position:-200% 0; } }
   @media (prefers-reduced-motion: reduce){ #vidaPanel, #vidaPanel *, #vidaPanel.baja, #vidaPanel.golpe { animation:none !important; } }
   /* solo la ciudad, solo un jugador: fuera pestañas y selectores de mapa */
-  #modeselect .mstabs, #panel2J, #leyMapaIzq, #leyMapaDer { display:none !important; }
+  #leyMapaIzq, #leyMapaDer { display:none !important; }
+  /* 2 jugadores: solo en PC */
+  @media (pointer: coarse), (hover: none){ #modeselect .mstabs, #panel2J { display:none !important; } }
 
   /* ================================================================
      INVASIÓN 2.0 · INTERFAZ REDISEÑADA
@@ -1992,7 +1994,7 @@
   #gameover #derrotaimg:hover { transform:rotate(0deg) scale(1.02); }
   .gotit { text-align:center; line-height:0.95; margin-bottom:2px; }
   .gotit small { display:block; font-size:0.6rem; letter-spacing:8px; color:#c8a8a0; margin-bottom:6px; }
-  .gotit b { display:block; font-family:var(--disp); font-weight:900; font-size:clamp(1.5rem, 3.4vw, 2.3rem); letter-spacing:4px; white-space:nowrap; color:var(--goac);
+  .gotit b { display:block; font-family:var(--disp); font-weight:900; font-size:clamp(1.15rem, 2.5vw, 1.85rem); letter-spacing:2px; white-space:normal; text-wrap:balance; overflow-wrap:break-word; max-width:100%; color:var(--goac);
       text-shadow:0 0 22px var(--goacs), 0 4px 0 rgba(0,0,0,0.6); }
   #gameover.gana .gotit small { color:#e8d8a0; }
   #gameover .gopunt { border-radius:16px; padding:14px 12px 16px; background:linear-gradient(180deg, rgba(48,38,10,0.85), rgba(14,10,3,0.9)); border:1px solid rgba(255,210,87,0.65);
@@ -2035,6 +2037,109 @@
   #tienda .tdmonedas { box-shadow:0 0 18px rgba(255,210,87,0.2); }
   #registro .panel, #controles .panel { border-radius:16px; }
   #achtoast { border-radius:16px !important; }
+
+  /* =========================== VS LEGENDARIO (rediseño) =========================== */
+  .leyfondo { --lv-oro:#ffd257; --lv-yo:#2ee87a; --lv-el:#ff5a32; }
+  .leyfondo.overlay::before { display:none; }
+  .leyfondo::after { background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 28%, rgba(0,0,0,0.78) 100%),
+      linear-gradient(112deg, rgba(14,120,64,0.34) 0%, rgba(14,120,64,0.06) 40%, transparent 48%, transparent 52%, rgba(170,30,12,0.08) 60%, rgba(170,30,12,0.4) 100%); }
+  /* rayos de luz que cruzan el fondo */
+  .leyin::before { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0.3;
+      background:linear-gradient(112deg, transparent 47.6%, rgba(255,214,110,0.32) 49.6%, rgba(255,255,255,0.55) 50%, rgba(255,214,110,0.32) 50.4%, transparent 52.4%); }
+  .leytitulo { font-family:var(--disp); font-weight:900; letter-spacing:0.14em; font-size:clamp(1.7rem, 5.2vw, 3rem); line-height:1;
+      background:linear-gradient(180deg, #fffbe2 0%, #ffe27a 38%, #f0a018 66%, #8a4a04 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+      text-shadow:none; filter:drop-shadow(0 3px 0 #2a1402) drop-shadow(0 0 18px rgba(255,180,50,0.45)); margin-bottom:4px; }
+  .leysub { color:#ffe9b0; font-size:clamp(0.5rem, 1.5vw, 0.62rem); letter-spacing:0.45em; text-transform:uppercase; margin-bottom:12px; opacity:0.9;
+      text-shadow:0 1px 3px #000; display:flex; align-items:center; gap:10px; }
+  .leysub::before, .leysub::after { content:''; width:clamp(18px, 5vw, 60px); height:1px; background:linear-gradient(90deg, transparent, var(--lv-oro)); }
+  .leysub::after { background:linear-gradient(90deg, var(--lv-oro), transparent); }
+  .leymapa { border-radius:999px; padding:5px 16px; gap:10px; border:1px solid rgba(255,210,110,0.5);
+      background:linear-gradient(180deg, rgba(30,22,8,0.8), rgba(8,6,2,0.85)); box-shadow:0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,230,160,0.15);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .leymapainfo { flex-direction:row; gap:10px; min-width:0; }
+  .leymapainfo b { font-family:var(--disp); font-weight:900; letter-spacing:4px; color:#ffe9a0; }
+  .leyclima { border-radius:999px; padding:3px 10px; }
+  /* las cartas */
+  .leycarta { border-radius:14px; border:2px solid rgba(255,255,255,0.2); background:#0a0605;
+      transition:transform .25s ease, box-shadow .25s ease; }
+  .leycarta.leyyo { border-color:rgba(46,232,122,0.8);
+      box-shadow:0 0 0 1px rgba(0,0,0,0.7), 0 0 26px rgba(46,232,122,0.38), 0 18px 40px rgba(0,0,0,0.7); }
+  .leycarta.leyel { border-color:rgba(255,90,50,0.85);
+      box-shadow:0 0 0 1px rgba(0,0,0,0.7), 0 0 26px rgba(255,80,40,0.4), 0 18px 40px rgba(0,0,0,0.7); }
+  .leycarta::before { content:''; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:12px;
+      background:linear-gradient(115deg, transparent 38%, rgba(255,255,255,0.16) 48%, rgba(255,255,255,0.05) 52%, transparent 62%) -150% 0/250% 100% no-repeat;
+      animation:lvBrillo 5s ease-in-out infinite; }
+  .leycarta::after { content:''; position:absolute; inset:7px; z-index:3; pointer-events:none; border-radius:9px;
+      border:1px solid rgba(255,255,255,0.1);
+      background:
+        linear-gradient(var(--lc, #fff), var(--lc, #fff)) 0 0/16px 2px no-repeat, linear-gradient(var(--lc, #fff), var(--lc, #fff)) 0 0/2px 16px no-repeat,
+        linear-gradient(var(--lc, #fff), var(--lc, #fff)) 100% 0/16px 2px no-repeat, linear-gradient(var(--lc, #fff), var(--lc, #fff)) 100% 0/2px 16px no-repeat; }
+  .leycarta.leyyo::after { --lc:var(--lv-yo); }
+  .leycarta.leyel::after { --lc:var(--lv-el); }
+  @keyframes lvBrillo { 0%, 55% { background-position:-150% 0; } 85%, 100% { background-position:150% 0; } }
+  .leyban { left:-8px; right:-8px; bottom:5%; padding:6px 18px; box-shadow:0 4px 0 rgba(0,0,0,0.5), 0 0 18px rgba(0,0,0,0.4);
+      background:linear-gradient(90deg, #0a6a32, #1fbf62 55%, #74ffb0); border-top:1px solid rgba(255,255,255,0.45); }
+  .leyel .leyban { background:linear-gradient(90deg, #ffb36a, #ff5a32 45%, #9a1a08); }
+  .leyban b { font-family:var(--disp); font-weight:900; letter-spacing:0.6cqw; }
+  .leylisto { font-family:var(--disp); font-weight:900; border-radius:4px; }
+  .leyflecha { border-radius:50% !important; width:34px; height:34px; padding:0 !important; display:grid; place-items:center;
+      background:rgba(0,0,0,0.55) !important; border:1px solid rgba(255,255,255,0.35) !important; color:#fff !important; backdrop-filter:blur(4px); }
+  .leyflecha:hover { border-color:var(--lv-yo) !important; box-shadow:0 0 12px rgba(46,232,122,0.6) !important; }
+  /* el emblema VS */
+  .leyvs { position:relative; flex:0 0 auto; display:grid; place-items:center; width:clamp(58px, 8vw, 96px); aspect-ratio:1; border-radius:50%;
+      font-family:var(--disp); font-style:italic; font-weight:900; font-size:clamp(1.3rem, 3.2vw, 2.3rem); letter-spacing:0; color:#fff;
+      background:radial-gradient(circle at 38% 32%, #ffb06a, #e8340f 52%, #5a0602 100%);
+      box-shadow:0 0 0 3px #1a0402, 0 0 0 5px rgba(255,210,90,0.85), 0 0 34px rgba(255,80,30,0.75), inset 0 -6px 12px rgba(0,0,0,0.45);
+      text-shadow:0 3px 0 #3a0402, 0 0 12px rgba(255,200,120,0.7); }
+  .leyvs::after { content:''; position:absolute; inset:-9px; border-radius:50%; border:2px solid rgba(255,190,80,0.7); animation:lvAnillo 1.8s ease-out infinite; }
+  .leyvsgrande { width:clamp(70px, 10vw, 120px); font-size:clamp(1.6rem, 4.2vw, 3rem); }
+  @keyframes lvAnillo { from { transform:scale(0.92); opacity:0.9; } to { transform:scale(1.35); opacity:0; } }
+  /* textos y récord */
+  .leyrecsel { margin-top:12px; padding:5px 14px; border-radius:999px; background:rgba(0,0,0,0.55); border:1px solid rgba(255,210,110,0.3); }
+  .leyvstop { font-family:var(--disp); font-weight:900; letter-spacing:5px; color:#2a1804; border:none; border-radius:4px; padding:6px 22px;
+      background:linear-gradient(180deg, #fff0b0, #ffd257 45%, #d8921a); box-shadow:0 4px 0 #6a4206, 0 8px 18px rgba(0,0,0,0.5);
+      text-shadow:0 1px 0 rgba(255,255,255,0.5); clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+  .leyvsgana { font-family:var(--disp); font-size:clamp(1.1rem, 4vw, 2rem); letter-spacing:4px;
+      background:linear-gradient(180deg, #fffbe2, #ffd257 50%, #d88a10); -webkit-background-clip:text; background-clip:text; color:transparent;
+      filter:drop-shadow(0 3px 0 #2a1402) drop-shadow(0 0 14px rgba(255,190,60,0.5)); text-shadow:none; }
+  .leyvsgana small { -webkit-text-fill-color:#ffe9b0; font-family:inherit; font-weight:400; letter-spacing:1px; }
+  .leyvsgana .nueva { -webkit-text-fill-color:#7bffa0; }
+  .leyvent { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:center; gap:4px; }
+  .leyvent span { border-radius:999px; padding:3px 9px; background:linear-gradient(180deg, rgba(24,70,40,0.85), rgba(8,30,16,0.85)); border-color:rgba(46,232,122,0.5); }
+  .leyvent span.nueva { border-color:var(--lv-oro); color:#fff3c8; animation:lvNueva 1.4s ease-in-out infinite; }
+  @keyframes lvNueva { 0%, 100% { box-shadow:0 0 4px rgba(255,210,90,0.4); } 50% { box-shadow:0 0 14px rgba(255,210,90,0.9); } }
+  .leymod { border-radius:10px; }
+  .leysigue button { background:linear-gradient(180deg, #fff0b0, #ffd257 45%, #d8921a); color:#2a1804; box-shadow:0 6px 0 #6a4206, 0 10px 24px rgba(0,0,0,0.5); }
+  /* los botones de luchar: de fuego */
+  #btnLeyLucha, #btnLeySig { background:linear-gradient(180deg, #ffd09a 0%, #ff6a32 42%, #c21e0a 100%); color:#fff; letter-spacing:6px;
+      box-shadow:0 6px 0 #6a0e04, 0 10px 26px rgba(0,0,0,0.55), 0 0 24px rgba(255,90,40,0.45), inset 0 2px 0 rgba(255,255,255,0.5);
+      text-shadow:0 2px 0 #5a0a02; padding:14px 46px; }
+  #btnLeyLucha:hover, #btnLeySig:hover { filter:brightness(1.1); transform:translateY(-1px); }
+  /* la ruleta de ventajas */
+  .gachatit { font-family:var(--disp); font-weight:900; letter-spacing:6px; font-size:clamp(0.9rem, 2.6vw, 1.3rem); color:#fff3c8;
+      display:flex; align-items:center; gap:12px; }
+  .gachatit::before, .gachatit::after { content:'◆'; color:var(--lv-oro); font-size:0.7em; }
+  .gachacas { border-radius:16px; border-width:2px; padding:16px 10px 12px; justify-content:flex-start; gap:10px;
+      background:linear-gradient(180deg, color-mix(in srgb, var(--gc) 26%, #0d1216) 0%, #07090c 70%);
+      box-shadow:0 12px 30px rgba(0,0,0,0.65), 0 0 20px color-mix(in srgb, var(--gc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,0.15); }
+  .gachacas::before { content:''; position:absolute; left:0; right:0; top:0; height:5px; background:var(--gc); box-shadow:0 0 14px var(--gc); }
+  .gachacas .gico { margin-top:8%; width:clamp(64px, 10vw, 96px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%;
+      background:radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--gc) 45%, #182028), #06080a 75%);
+      box-shadow:0 0 0 2px color-mix(in srgb, var(--gc) 70%, #000), 0 0 22px color-mix(in srgb, var(--gc) 45%, transparent); }
+  .gachacas .gnom { font-family:var(--disp); font-weight:900; letter-spacing:1px; font-size:clamp(0.56rem, 1.6vw, 0.76rem); }
+  .gachacas .grar { margin-top:auto; padding:3px 10px; border-radius:999px; color:#0a0a0a; background:var(--gc); letter-spacing:3px; }
+  @media (max-height: 520px){
+    .leysub { margin-bottom:4px; letter-spacing:0.25em; }
+    .leyvs { width:52px; font-size:1.2rem; } .leyvsgrande { width:60px; font-size:1.4rem; }
+    #btnLeyLucha, #btnLeySig { padding:9px 30px; }
+    .gachacas .gico { width:54px; margin-top:2%; }
+  }
+  @media (prefers-reduced-motion: reduce){ .leycarta::before, .leyvs::after, .leyvent span.nueva { animation:none; } }
+  body.no-anim .leycarta::before, body.no-anim .leyvs::after { animation:none; }
+  /* 2 jugadores: títulos que caben en una línea */
+  #panel2J .modename { font-size:clamp(1.05rem, 2.3vw, 1.6rem); letter-spacing:3px; white-space:nowrap; }
 
 </style>
 </head>
@@ -2330,7 +2435,7 @@
       <svg class="ico-cerrar" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg>
     </button>
     <img id="gamelogo" class="gamelogo" alt="Invasión">
-    <div class="mtitulo" aria-hidden="true"><span class="mt-sup">PROTOCOLO DE INVASIÓN</span><span class="mt-fila"><span class="mt-main" data-t="INVASIÓN">INVASIÓN</span><span class="mt-ver">2.0</span></span></div>
+    <div class="mtitulo" aria-hidden="true"><span class="mt-fila"><span class="mt-main" data-t="INVASIÓN">INVASIÓN</span><span class="mt-ver">2.0</span></span></div>
     <div class="subtitle" id="menuLema">La ciudad es tuya. Devórala.</div>
     <button type="button" class="tablabtn" id="btnTabla" aria-expanded="false" aria-controls="tablaPanel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2h3v3a5 5 0 0 1-4.6 5A6 6 0 0 1 13 15.9V19h4v3H7v-3h4v-3.1A6 6 0 0 1 7.6 12 5 5 0 0 1 3 7V4h3V2zm0 4H5v1a3 3 0 0 0 1.4 2.5A6 6 0 0 1 6 8V6zm12 0v2a6 6 0 0 1-.4 1.5A3 3 0 0 0 19 7V6h-1z"/></svg>
@@ -2503,6 +2608,7 @@
     <div class="leybg" id="leyBg"></div>
     <div class="overlay-inner leyin">
       <div class="leytitulo">VS LEGENDARIO</div>
+      <div class="leysub">Duelos contra la CPU</div>
       <div class="leymapa">
         <button type="button" class="small leyflecha" id="leyMapaIzq" aria-label="Mapa anterior">&#9664;</button>
         <div class="leymapainfo"><b id="leyMapaNom">CIUDAD</b><button type="button" class="leyclima" id="leyClima" title="Cambiar el clima">SOLEADO</button></div>
@@ -6938,7 +7044,7 @@ let ctx = canvas.getContext('2d', { alpha:false });   // 'let': el búfer del su
 const ZOOM_CRIA = 1.72, ZOOM_COLOSO = 1.34;
 let ZOOM = ZOOM_CRIA;
 function zoomBase(){
-  let objetivo = (form >= 1 || isDra() || isMaq() || isMag()) ? ZOOM_COLOSO : (hero === 'alien' && criaEtapa === 0) ? zoomEtapa1() : ZOOM_CRIA;
+  let objetivo = (form >= 1 || isDra() || isMaq() || isMag()) ? ZOOM_COLOSO : (hero === 'alien' && criaEtapa === 0 && gameMode !== 'vs') ? zoomEtapa1() : ZOOM_CRIA;
   if (buffActivo('gigante')) objetivo *= 0.78;    // hace falta más campo
   if (mapa === 'ciudad') objetivo *= (zoomLugarK || 1);   // de cerca en callejones y edificios
   return objetivo;
@@ -12371,7 +12477,7 @@ function updateOvni(e, dt){
 function updateOvniSpawn(dt){
   if (TUT.activo) return;
   if (gameMode === 'vs' && !ovniEnVs) return;          // en el duelo, según ajustes
-  ovniCd -= gameMode === 'leyenda' ? dt*(1 + ley.ovni*0.6) : dt;
+  ovniCd -= gameMode === 'leyenda' ? dt*(1 + ley.ovni*0.35) : dt;
   if (ovniCd > 0) return;
   ovniCd = rand(OVNI_CD[0], OVNI_CD[1]);
   if (enemies.some(e => e.type === 'ovni' && !e.dead)) return;
@@ -44705,7 +44811,7 @@ function pasoBucle(t){
     }
     if (enLineaAnfitrion()) tickAnfitrion(dtReal);
     if (hp <= 0 && esLeyenda() && ley.fenix > 0){                // segunda vida del VS Legendario
-      ley.fenix--; hp = maxHp()*0.5; quemaT = 0; hieloT = 0; venenoT = 0; paralizadoT = 0;
+      ley.fenix--; hp = maxHp()*0.35; quemaT = 0; hieloT = 0; venenoT = 0; paralizadoT = 0;
       for (let i = 0; i < 3; i++) addParticles(player.x, player.y - 14, i ? '#ffd257' : '#ff6a2b', 16, 220);
       shake(14, 0.4); sfx('comboSube'); toast('¡SEGUNDA VIDA!', 2.5);
     }
@@ -45059,16 +45165,16 @@ const LEY_LOCA_DESDE = 2;            // la oleada loca no sale antes de tantas v
 const LEY_MONEDAS = 30;              // por combate ganado
 // r: rareza (c común, r rara, e épica, l legendaria): las raras salen menos en la ruleta.
 const LEY_PREMIOS = [
-  { id:'vida',     r:'c', ico:'\u{2764}\u{FE0F}', n:'+15% DE SALUD MÁXIMA' },
-  { id:'regen',    r:'c', ico:'\u{2795}',          n:'REGENERACIÓN LEVE (+1 DE VIDA POR SEGUNDO)' },
-  { id:'ovni',     r:'c', ico:'\u{1F6F8}',         n:'EL OVNI APARECE ANTES Y MÁS A MENUDO' },
-  { id:'fuerza',   r:'c', ico:'\u{1F4A5}',         n:'+10% DE DAÑO' },
-  { id:'monedas',  r:'c', ico:'\u{1FA99}',         n:'+20 MONEDAS POR COMBATE GANADO' },
-  { id:'cd',       r:'r', ico:'\u{23F1}\u{FE0F}',  n:'-15% DE ENFRIAMIENTO EN LAS HABILIDADES' },
-  { id:'armadura', r:'r', ico:'\u{1F6E1}\u{FE0F}', n:'-10% DE DAÑO RECIBIDO' },
-  { id:'debil',    r:'r', ico:'\u{1F480}',         n:'LOS RIVALES TIENEN -10% DE VIDA' },
-  { id:'vida2',    r:'e', ico:'\u{1F496}',         n:'+30% DE SALUD MÁXIMA' },
-  { id:'furia',    r:'e', ico:'\u{1F525}',         n:'+25% DE DAÑO' },
+  { id:'vida',     r:'c', ico:'\u{2764}\u{FE0F}', n:'+8% DE SALUD MÁXIMA' },
+  { id:'regen',    r:'c', ico:'\u{2795}',          n:'REGENERACIÓN LEVE (+0,5 DE VIDA POR SEGUNDO)' },
+  { id:'ovni',     r:'c', ico:'\u{1F6F8}',         n:'EL OVNI APARECE UN POCO ANTES' },
+  { id:'fuerza',   r:'c', ico:'\u{1F4A5}',         n:'+6% DE DAÑO' },
+  { id:'monedas',  r:'c', ico:'\u{1FA99}',         n:'+12 MONEDAS POR COMBATE GANADO' },
+  { id:'cd',       r:'r', ico:'\u{23F1}\u{FE0F}',  n:'-8% DE ENFRIAMIENTO EN LAS HABILIDADES' },
+  { id:'armadura', r:'r', ico:'\u{1F6E1}\u{FE0F}', n:'-6% DE DAÑO RECIBIDO' },
+  { id:'debil',    r:'r', ico:'\u{1F480}',         n:'LOS RIVALES TIENEN -6% DE VIDA' },
+  { id:'vida2',    r:'e', ico:'\u{1F496}',         n:'+16% DE SALUD MÁXIMA' },
+  { id:'furia',    r:'e', ico:'\u{1F525}',         n:'+14% DE DAÑO' },
   { id:'fenix',    r:'l', ico:'\u{1F426}\u{200D}\u{1F525}', n:'SEGUNDA VIDA: SI CAES, REVIVES UNA VEZ' }
 ];
 // ---- el modificador del rival: uno por combate (no se acumulan) ----
@@ -45115,7 +45221,7 @@ function leyModRecibe(d){
   }
   return d;
 }
-const LEY_RAREZA = { c:{ p:58, n:'COMÚN' }, r:{ p:28, n:'RARA' }, e:{ p:11, n:'ÉPICA' }, l:{ p:3, n:'LEGENDARIA' } };
+const LEY_RAREZA = { c:{ p:64, n:'COMÚN' }, r:{ p:26, n:'RARA' }, e:{ p:8, n:'ÉPICA' }, l:{ p:2, n:'LEGENDARIA' } };
 const ley = { rival:'rivalBoros', mapa:'ciudad', clima:'sol', r0:'rivalBoros', m0:'ciudad', c0:'sol',
               ganadas:0, vida:1, regen:0, ovni:0, dano:1, cd:0, armor:0, monedas:0, debil:0, fenix:0, premios:[], fase:'', t:0, tipos:[], ultimo:'',
               empX:0, empY:0, rec:0, recHeroe:'', cartelT:0, verdugo:'', vetos:{}, guardada:null, salioGuardando:false, mod:'', locaMon:0 };
@@ -45466,7 +45572,7 @@ function leyArranca(){
   loca.olas = 0; loca.resto = 0; leyModProcT = -9;
   clima = ley.clima; nubeK = clima === 'sol' ? 0 : 1; lluviaK = clima === 'lluvia' ? 1 : 0; climaMostrado = null;
   ley.fase = 'espera'; ley.t = 0; ley.empX = ley.empY = 0; ley.cartelT = 0; ley.verdugo = ''; rivAgarre = null;
-  ovniCd = Math.max(20, rand(55, 90) - ley.ovni*14);       // el OVNI también se deja ver por aquí
+  ovniCd = Math.max(30, rand(55, 90) - ley.ovni*8);       // el OVNI también se deja ver por aquí
 }
 // Dónde aparece un rival: cerca, en la calle y no encima de un edificio.
 function leySitio(i){
@@ -45694,17 +45800,17 @@ function leyVictoria(){
 }
 function leyAplicaPremio(P){
   const id = P.id;
-  if (id === 'vida') ley.vida += 0.15;
-  else if (id === 'vida2') ley.vida += 0.3;
-  else if (id === 'regen') ley.regen += 1;
-  else if (id === 'ovni') ley.ovni += 1;
-  else if (id === 'cd') ley.cd = Math.min(0.6, ley.cd + 0.15);
-  else if (id === 'armadura') ley.armor = Math.min(0.5, ley.armor + 0.1);
-  else if (id === 'monedas') ley.monedas += 20;
-  else if (id === 'debil') ley.debil = Math.min(0.4, ley.debil + 0.1);
-  else if (id === 'fenix') ley.fenix += 1;
-  else if (id === 'furia') ley.dano += 0.25;
-  else ley.dano += 0.1;
+  if (id === 'vida') ley.vida = Math.min(1.6, ley.vida + 0.08);
+  else if (id === 'vida2') ley.vida = Math.min(1.6, ley.vida + 0.16);
+  else if (id === 'regen') ley.regen = Math.min(2, ley.regen + 0.5);
+  else if (id === 'ovni') ley.ovni = Math.min(4, ley.ovni + 1);
+  else if (id === 'cd') ley.cd = Math.min(0.32, ley.cd + 0.08);
+  else if (id === 'armadura') ley.armor = Math.min(0.3, ley.armor + 0.06);
+  else if (id === 'monedas') ley.monedas = Math.min(60, ley.monedas + 12);
+  else if (id === 'debil') ley.debil = Math.min(0.24, ley.debil + 0.06);
+  else if (id === 'fenix') ley.fenix = Math.min(1, ley.fenix + 1);
+  else if (id === 'furia') ley.dano = Math.min(1.6, ley.dano + 0.14);
+  else ley.dano = Math.min(1.6, ley.dano + 0.06);
   ley.premios.push(id);
 }
 // ---- la ruleta de ventajas ----
@@ -45776,7 +45882,7 @@ function leyListaVentajas(nueva){
   if (ley.regen > 0) L.push(['regen', '\u{2795} Regeneración +' + ley.regen + '/s']);
   if (ley.dano > 1) L.push(['fuerza', '\u{1F4A5} Daño +' + Math.round((ley.dano - 1)*100) + '%']);
   if (ley.cd > 0) L.push(['cd', '\u{23F1}\u{FE0F} Enfriamiento -' + Math.round(ley.cd*100) + '%']);
-  if (ley.ovni > 0) L.push(['ovni', '\u{1F6F8} OVNI ×' + (1 + ley.ovni*0.6).toFixed(1)]);
+  if (ley.ovni > 0) L.push(['ovni', '\u{1F6F8} OVNI ×' + (1 + ley.ovni*0.35).toFixed(1)]);
   if (ley.armor > 0) L.push(['armadura', '\u{1F6E1}\u{FE0F} Daño recibido -' + Math.round(ley.armor*100) + '%']);
   if (ley.debil > 0) L.push(['debil', '\u{1F480} Rivales -' + Math.round(ley.debil*100) + '% de vida']);
   if (ley.monedas > 0) L.push(['monedas', '\u{1FA99} +' + ley.monedas + ' monedas por combate']);
@@ -45788,7 +45894,7 @@ function leyResumenVentajas(){
   const p = [];
   if (ley.vida > 1) p.push('salud +' + Math.round((ley.vida - 1)*100) + '%');
   if (ley.regen > 0) p.push('regeneración +' + ley.regen + '/s');
-  if (ley.ovni > 0) p.push('OVNI ×' + (1 + ley.ovni*0.6).toFixed(1));
+  if (ley.ovni > 0) p.push('OVNI ×' + (1 + ley.ovni*0.35).toFixed(1));
   if (ley.dano > 1) p.push('daño +' + Math.round((ley.dano - 1)*100) + '%');
   if (ley.cd > 0) p.push('enfriamiento -' + Math.round(ley.cd*100) + '%');
   if (ley.armor > 0) p.push('daño recibido -' + Math.round(ley.armor*100) + '%');
@@ -47563,8 +47669,13 @@ document.getElementById('btnResetBinds').addEventListener('click', ()=>{
 // Pestañas del selector: 1 JUGADOR / 2 JUGADORES. Al cambiar, las tarjetas
 // entran deslizándose como al abrir la pantalla.
 let modoTab = '1';
+// PC: un puntero fino con el que se puede pasar por encima (ratón o panel táctil del portátil).
+function hay2J(){
+  try { return window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); }
+  catch(e){ return false; }
+}
 function ponModoTab(t, animar){
-  modoTab = t === '2' ? '2' : '1';
+  modoTab = t === '2' && hay2J() ? '2' : '1';
   document.querySelectorAll('.mstab').forEach(b=>{
     const on = b.dataset.tab === modoTab;
     b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
