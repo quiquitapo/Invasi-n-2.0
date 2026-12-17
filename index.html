@@ -2274,6 +2274,15 @@
   #actionBtns #btnIncinera { --rim:255,170,70; color:#fff; background:radial-gradient(circle at 50% 26%, #fff0b0 0%, #ffb23e 34%, #c8480e 72%, #561604 100%); }
   /* Solo queda el duelo local: sin doble invasión ni partidas en línea */
   #cardDoble, #btnModeVsOnline, #btnVsOnline, #uiEdEj { display:none !important; }
+  /* ===== Botones en baja resolución: el lienzo pixelado sustituye al dibujo suave ===== */
+  #actionBtns .actbtn.px { background:none !important; box-shadow:none !important; border-color:transparent !important; }
+  #actionBtns .actbtn.px::before, #actionBtns .actbtn.px::after { display:none !important; }
+  #actionBtns .actbtn.px .acticon { visibility:hidden; }
+  #actionBtns .actbtn .actpx { position:absolute; left:-10%; top:-10%; width:120%; height:120%; pointer-events:none; z-index:1; background:transparent !important; border:0 !important; box-shadow:none !important;
+    image-rendering:-moz-crisp-edges; image-rendering:crisp-edges; image-rendering:pixelated; }
+  #actionBtns .actbtn.px .actlabel { z-index:3; font-weight:900; letter-spacing:1px; position:absolute; left:0; right:0; bottom:11%; text-align:center;
+    text-shadow:1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 2px 0 rgba(0,0,0,0.6); }
+  #actionBtns .actbtn.px .acthint { border-radius:0 !important; box-shadow:0 0 0 2px rgba(0,0,0,0.85); }
 
 </style>
 </head>
@@ -3418,11 +3427,11 @@ function dibujaImg(img, a, b, c, d, e, f, g, h){
       const DW = Math.round(dw*escK), DH = Math.round(dh*escK), flip = m.a < 0, ver = img._ver | 0;
       // primero la última copia usada de esta imagen (lo normal: mismo tamaño que el fotograma anterior)
       let q = img._escQ;
-      if (!q || q.muerta || q.DW !== DW || q.DH !== DH || q.sx !== sx || q.sy !== sy || q.sw !== sw || q.sh !== sh || q.flip !== flip || q.ver !== ver || q.pad !== (img._contorno ? 1 : 0)){
+      if (!q || q.muerta || q.DW !== DW || q.DH !== DH || q.sx !== sx || q.sy !== sy || q.sw !== sw || q.sh !== sh || q.flip !== flip || q.ver !== ver || q.pad !== (img._contorno ? 1 : 0) || q.lo !== _bajaRes){
         q = null;
         if (DW > 0 && DH > 0 && DW*DH < 400000){
           if (!img._escId) img._escId = ++_escId;
-          const key = img._escId + '|' + sx + '|' + sy + '|' + sw + '|' + sh + '|' + DW + '|' + DH + (flip ? '|f' : '') + '|' + ver + (img._contorno ? '|o' : '');
+          const key = img._escId + '|' + sx + '|' + sy + '|' + sw + '|' + sh + '|' + DW + '|' + DH + (flip ? '|f' : '') + '|' + ver + (img._contorno ? '|o' : '') + (_bajaRes ? '|b' + _bajaRes : '');
           q = _esc.get(key);
           if (!q && _escNuevos < (_calentando ? 3 : 10)){
             _escNuevos += _calentando ? 1 + ((DW*DH/60000) | 0) : 1;     // preparando la ciudad: las grandes cuentan más
@@ -3430,9 +3439,9 @@ function dibujaImg(img, a, b, c, d, e, f, g, h){
             const cv = document.createElement('canvas'); cv.width = DW + 2*pad; cv.height = DH + 2*pad;
             const gg = cv.getContext('2d');
             if (flip){ gg.translate(DW + 2*pad, 0); gg.scale(-1, 1); }
-            gg.drawImage(img, sx, sy, sw, sh, pad, pad, DW, DH);
+            if (_bajaRes) bajaResCopia(gg, img, sx, sy, sw, sh, pad, DW, DH); else gg.drawImage(img, sx, sy, sw, sh, pad, pad, DW, DH);
             if (pad) contornea(cv, 1, img._contorno);
-            q = { cv, f: _escF, DW, DH, sx, sy, sw, sh, flip, ver, muerta: false, pad };
+            q = { cv, f: _escF, DW, DH, sx, sy, sw, sh, flip, ver, muerta: false, pad, lo: _bajaRes };
             _esc.set(key, q); _escPx += DW*DH; _escCreadas++;
             if (_escPx > ESC_MAX_PX) escRecorta();
           }
@@ -3451,6 +3460,7 @@ function dibujaImg(img, a, b, c, d, e, f, g, h){
       }
     }
   }
+  if (_bajaRes && !_lote && img.complete !== false && bajaResDirecto(img, sx, sy, sw, sh, dx, dy, dw, dh)) return;
   if (_lote) return fueraDeLote(()=> dibujaImg(img, sx, sy, sw, sh, dx, dy, dw, dh));
   if (img._contorno && sx === 0 && sy === 0 && sw === (img.naturalWidth || img.width) && sh === (img.naturalHeight || img.height) && img.complete !== false && sw > 0){
     // sin copia escalada: la imagen con contorno a su resolución, con el margen en proporción
@@ -11368,18 +11378,18 @@ function cadSprite(e, f, rnd){
   }
   // empapado: la ropa y la piel se oscurecen y se tiñen de sangre (solo sobre el cuerpo)
   g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(20,6,6,' + (0.22 + f*0.08) + ')'; g.fillRect(0, 0, W, H);
-  const manchas = 3 + f*5;
+  g.fillStyle = 'rgba(20,6,6,' + (f ? 0.18 + f*0.07 : 0.1) + ')'; g.fillRect(0, 0, W, H);
+  const manchas = f ? 1 + f*4 : 1;
   for (let i = 0; i < manchas; i++){
     g.globalAlpha = 0.45 + rnd()*0.45; g.fillStyle = rnd() < 0.5 ? C.me : C.cl;
-    g.beginPath(); g.ellipse(ox + rnd()*bw, oy + rnd()*bh, 2 + rnd()*(3 + f*2), 1.5 + rnd()*3, rnd()*3, 0, 6.29); g.fill();
+    g.beginPath(); g.ellipse(ox + rnd()*bw, oy + rnd()*bh, 1.6 + rnd()*(2 + f*2), 1.2 + rnd()*(1.5 + f), rnd()*3, 0, 6.29); g.fill();
   }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   return c;
 }
 // ---- el charco (y el reguero, si salió despedido) ----
 function cadCharco(f, rnd, ang, largo){
-  const C = cadColores(), R = 17 + f*7, L = largo || 0, S = Math.ceil((R + L)*2 + 16);
+  const C = cadColores(), R = f ? 12 + f*6 : 8, L = largo || 0, S = Math.ceil((R + L)*2 + 16);
   const c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'), m = S/2;
   if (L > 4 && ang !== null && ang !== undefined){                 // el reguero: de donde vino hasta donde quedó
@@ -11395,13 +11405,13 @@ function cadCharco(f, rnd, ang, largo){
     g.globalAlpha = 1;
   }
   // charco irregular: varias gotas grandes solapadas
-  const n = 6 + f*3;
+  const n = 4 + f*3;
   g.fillStyle = C.os;
   for (let i = 0; i < n; i++){ const a = rnd()*6.28, d = rnd()*R*0.55, r = R*(0.35 + rnd()*0.4); g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d*0.7, r, r*0.72, 0, 0, 6.29); g.fill(); }
   g.fillStyle = C.me; g.globalAlpha = 0.85;
   for (let i = 0; i < n - 2; i++){ const a = rnd()*6.28, d = rnd()*R*0.4, r = R*(0.22 + rnd()*0.3); g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d*0.7, r, r*0.7, 0, 0, 6.29); g.fill(); }
   g.globalAlpha = 1;
-  for (let i = 0; i < 6 + f*6; i++){                                   // salpicaduras alrededor
+  for (let i = 0; i < 2 + f*5; i++){                                   // salpicaduras alrededor
     const a = rnd()*6.28, d = R*(0.9 + rnd()*0.9), r = 0.8 + rnd()*1.8;
     g.fillStyle = rnd() < 0.5 ? C.os : C.me; g.beginPath(); g.arc(m + Math.cos(a)*d, m + Math.sin(a)*d*0.75, r, 0, 6.29); g.fill();
   }
@@ -11426,9 +11436,9 @@ function cadaverDe(e, dmg, hp0){
     else if (e.thrown){ f = 1; ang = Math.atan2(e.vy || 0, e.vx || 1); v = 260; }
     else {
       const sobra = (dmg || 0) - Math.max(0, hp0 || 0);
-      if (sobra > 90 || (dmg || 0) >= 80) f = 1;
+      if (sobra > 150 || (dmg || 0) >= 140) f = 1;     // solo los golpes fuertes revientan
       if (culpaJug > 0 && player && Math.hypot(e.x - player.x, e.y - player.y) < 170){
-        ang = Math.atan2(e.y - player.y, e.x - player.x); v = f ? 240 : 120;
+        ang = Math.atan2(e.y - player.y, e.x - player.x); v = f ? 240 : 70;
       }
     }
     if ((e._destrozo || 0) >= 1 || (e._presaGolpes || 0) >= 4) f = 2;
@@ -11447,9 +11457,9 @@ function cadaverDe(e, dmg, hp0){
     CADAV.push({ x0:e.x, y0:e.y, x:x1, y:y1, cv, charco, rot, f, b:gameTime, desl:largo > 2 ? 0.28 : 0 });
     // al morir: la sangre salta, y si es brutal, trozos y un crujido
     const C = cadColores();
-    addParticles(e.x, e.y - 8, C.cl, 8 + f*10, 120 + f*60);
-    addParticles(e.x, e.y - 8, C.os, 4 + f*6, 90 + f*40);
-    if (f >= 1){ addParticles(e.x, e.y - 8, C.br, 4 + f*3, 170); sfxEn('chof', e.x, e.y); }
+    addParticles(e.x, e.y - 8, C.cl, 3 + f*8, 100 + f*60);
+    if (f) addParticles(e.x, e.y - 8, C.os, 2 + f*5, 90 + f*40);
+    if (f >= 1){ addParticles(e.x, e.y - 8, C.br, 2 + f*3, 170); sfxEn('chof', e.x, e.y); }
     if (f >= 2){ addParticles(e.x, e.y - 8, '#efe6cc', 6, 160); sfxEn('crujido', e.x, e.y); }
   } catch(err){}
 }
@@ -11460,7 +11470,7 @@ function cadManchaMuro(x, y, ang){
   const g = c.getContext('2d'), m = S/2;
   g.fillStyle = C.os; g.beginPath(); g.ellipse(m, m, 11, 8, 0, 0, 6.29); g.fill();
   g.fillStyle = C.me; g.beginPath(); g.ellipse(m - 1, m - 1, 7, 5, 0, 0, 6.29); g.fill();
-  for (let i = 0; i < 26; i++){                                   // el abanico de gotas, hacia los lados del impacto
+  for (let i = 0; i < 18; i++){                                   // el abanico de gotas, hacia los lados del impacto
     const a = (rnd() - 0.5)*Math.PI*1.6 + Math.PI, d = 8 + rnd()*20, r = 0.7 + rnd()*2.2;
     g.fillStyle = rnd() < 0.6 ? C.os : C.cl;
     g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d, r*1.6, r, a, 0, 6.29); g.fill();
@@ -11481,7 +11491,7 @@ function vilEstrellaLlevado(x, y, dx, dy){
   const ang = Math.atan2(dy, dx);
   cadManchaMuro(x - Math.cos(ang)*6, y - Math.sin(ang)*6, ang);
   const C = cadColores();
-  addParticles(x, y, C.cl, 22, 220); addParticles(x, y, C.os, 12, 160); addParticles(x, y, '#efe6cc', 6, 180);
+  addParticles(x, y, C.cl, 16, 220); addParticles(x, y, C.os, 8, 160); addParticles(x, y, '#efe6cc', 6, 180);
   sfxEn('chof', x, y); sfxEn('crujido', x, y); shake(8, 0.18); hitstop(0.06);
   vil.manos = Math.min(1, (vil.manos || 0) + 0.35); vil._manosCol = C.cl;
   CADAV_CTX = { f:2, ang, v:120 };
@@ -11490,6 +11500,24 @@ function vilEstrellaLlevado(x, y, dx, dy){
     if (vil._presa === h) vilPresaFin();
     if (heldObject && heldObject.ref === h) heldObject = null;
   }
+}
+// ---- lo que queda bajo un techo no se ve: se recorta la silueta de los edificios cerrados ----
+function cadRecorta(x, y, r){
+  if (typeof buildings === 'undefined' || !buildings.length) return 0;
+  let L = null;
+  const c = edifCerca(x - r, y - r, x + r, y + r);
+  for (let i = 0; i < c.length; i++){
+    const b = buildings[c[i]];
+    if (!b || b.stage >= 2 || b._vista > 0.35) continue;
+    if (x + r < b.x || x - r > b.x + b.w || y + r < b.y || y - r > b.y + b.h) continue;
+    if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return -1;   // entero dentro: ni se pinta
+    (L || (L = [])).push(b);
+  }
+  if (!L) return 0;
+  ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 2e5);
+  for (const b of L){ const s = S(b.x, b.y); ctx.rect(s.x + b.w, s.y, -b.w, b.h); }   // al revés: agujero
+  ctx.clip('evenodd');
+  return 1;
 }
 // ---- pintado (en el suelo, por debajo de todo lo que se mueve) ----
 function drawCadaveres(){
@@ -11513,6 +11541,8 @@ function drawCadaveres(){
     const q = c.desl > 0 ? Math.min(1, c.t/c.desl) : 1, e = 1 - (1 - q)*(1 - q);
     const x = c.x0 + (c.x - c.x0)*e, y = c.y0 + (c.y - c.y0)*e;
     // el charco: aparece con el reguero y se extiende despacio
+    const rc = cadRecorta(x, y, Math.max(c.charco.width, c.cv.width, c.cv.height)/2 + 4);
+    if (rc < 0) continue;
     const sc = S(c.x, c.y), crece = 0.35 + 0.65*Math.min(1, c.t/2.6);
     ctx.globalAlpha = fin*Math.min(1, c.t*5)*0.95;
     ctx.save(); ctx.translate(sc.x, sc.y + 3); ctx.scale(crece, crece*0.8);
@@ -11523,8 +11553,190 @@ function drawCadaveres(){
     ctx.imageSmoothingEnabled = false;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(c.rot);
     ctx.drawImage(c.cv, -c.cv.width/2, -c.cv.height/2); ctx.restore();
+    if (rc) ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = suave;
+}
+
+// =====================================================================
+// Enemigos a resolución algo más baja: sus imágenes se pasan por una copia
+// pequeña y se agrandan sin suavizar (píxeles algo más gruesos). La copia
+// escalada 1:1 ya se guarda, así que no cuesta nada más por fotograma.
+// =====================================================================
+let _bajaRes = 0;
+var ENEM_RES = 0.7;
+let _brTmp = null, _brNuevos = 0, _brF = -1;
+var _brMap = new Map();
+function bajaResTmp(w, h){
+  if (!_brTmp){ const c = document.createElement('canvas'); _brTmp = { c, g: c.getContext('2d') }; }
+  if (_brTmp.c.width < w) _brTmp.c.width = w;
+  if (_brTmp.c.height < h) _brTmp.c.height = h;
+  return _brTmp;
+}
+// la copia escalada de dibujaImg, hecha desde una más pequeña
+function bajaResCopia(gg, img, sx, sy, sw, sh, pad, DW, DH){
+  const lw = Math.max(1, Math.round(DW*_bajaRes)), lh = Math.max(1, Math.round(DH*_bajaRes));
+  const t = bajaResTmp(lw, lh);
+  t.g.setTransform(1, 0, 0, 1, 0, 0); t.g.clearRect(0, 0, lw + 1, lh + 1);
+  t.g.imageSmoothingEnabled = true; t.g.imageSmoothingQuality = 'high';
+  t.g.drawImage(img, sx, sy, sw, sh, 0, 0, lw, lh);
+  gg.imageSmoothingEnabled = false;
+  gg.drawImage(t.c, 0, 0, lw, lh, pad, pad, DW, DH);
+  gg.imageSmoothingEnabled = true;
+}
+// girados o con la escala en movimiento: una copia pequeña por tamaño, agrandada sin suavizar
+function bajaResDirecto(img, sx, sy, sw, sh, dx, dy, dw, dh){
+  if (img._contorno || !(sw > 0) || !(sh > 0)) return false;
+  if (_brF !== _escF){ _brF = _escF; _brNuevos = 0; }
+  const m = ctx.getTransform(), kx = Math.hypot(m.a, m.b) || 1, ky = Math.hypot(m.c, m.d) || 1;
+  const lw = Math.max(1, Math.round(Math.abs(dw)*kx*_bajaRes)), lh = Math.max(1, Math.round(Math.abs(dh)*ky*_bajaRes));
+  if (lw*lh > 200000) return false;
+  if (!img._escId) img._escId = ++_escId;
+  const key = img._escId + '|' + sx + '|' + sy + '|' + sw + '|' + sh + '|' + lw + '|' + lh + '|' + (img._ver | 0);
+  let c = _brMap.get(key);
+  if (!c){
+    if (_brNuevos >= 12) return false;               // demasiadas copias nuevas en un fotograma: a resolución normal
+    _brNuevos++;
+    if (_brMap.size > 500) _brMap.clear();
+    c = document.createElement('canvas'); c.width = lw; c.height = lh;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, lw, lh);
+    _brMap.set(key, c);
+  }
+  const s0 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, dx, dy, dw, dh);
+  ctx.imageSmoothingEnabled = s0;
+  return true;
+}
+function drawEnemyBaja(e){
+  _bajaRes = ENEM_RES;
+  try { drawEnemy(e); } finally { _bajaRes = 0; }
+}
+
+// =====================================================================
+// Botones táctiles en baja resolución: cada botón se pinta, píxel a píxel,
+// en un lienzo pequeño (bisel oscuro, aro del color de la acción, relleno
+// con bandas tramadas, brillo y el dibujo con su contorno) y se agranda sin
+// suavizar. Solo se repinta cuando cambia el dibujo o el estado del botón.
+// =====================================================================
+var BTNPX_N = 48, BTNPX_R = 20;          // el lienzo (con margen para el halo) y el radio del botón
+var BTNPX_PAL = {
+  btnPunch:   { rim:[255,200,70],  c:['#fff0a8','#ffc63a','#d08410','#6e3d03'] },
+  btnPresa:   { rim:[205,222,242], c:['#f4f8fc','#b3bfcd','#66748a','#2c3442'] },
+  btnAction:  { rim:[90,255,145],  c:['#b4ffcc','#43dc7a','#15913f','#073f1b'] },
+  hold:       { rim:[255,150,90],  c:['#ffd2b0','#ff8446','#c93c10','#5e1704'] },
+  btnDisparo: { rim:[130,175,255], c:['#d6e4ff','#7fa6ff','#2a55b8','#0e2250'] },
+  btnArma:    { rim:[215,225,236], c:['#f2f5f8','#aab4c0','#5a6470','#262c34'] },
+  btnSierras: { rim:[255,110,80],  c:['#ffc6b4','#ff6a48','#a81e10','#440905'] },
+  btnIncinera:{ rim:[255,170,70],  c:['#fff0b0','#ffb23e','#c8480e','#561604'] },
+  def:        { rim:[190,255,215], c:['#cfe8da','#6f9a84','#355a47','#14261d'] },
+};
+var BTNPX_BAYER = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
+var _btnPxIco = {};
+let _btnPxObs = null;
+function btnPxHex(h){ const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function btnPxMez(a, b, k){ return [a[0] + (b[0] - a[0])*k, a[1] + (b[1] - a[1])*k, a[2] + (b[2] - a[2])*k]; }
+// el dibujo del botón (SVG) pasado a píxeles: blanco, sin medios tonos, con contorno oscuro
+function btnPxIcono(nombre, T){
+  const k = nombre + '|' + T;
+  const q = _btnPxIco[k];
+  if (q) return q.listo ? q.cv : null;
+  const o = _btnPxIco[k] = { listo:false, cv:null };
+  const cuerpo = (typeof ICONOS_BTN !== 'undefined' && ICONOS_BTN[nombre]) || '';
+  if (!cuerpo){ o.listo = true; return null; }
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' + T*4 + '" height="' + T*4 + '" color="#ffffff" style="color:#ffffff">' + cuerpo.replace(/currentColor/g, '#ffffff') + '</svg>';
+  const im = new Image();
+  im.onload = ()=>{
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = T;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, 0, T, T);
+      const d = g.getImageData(0, 0, T, T), p = d.data, lleno = new Uint8Array(T*T);
+      for (let i = 0; i < T*T; i++){
+        if (p[i*4 + 3] >= 96){ lleno[i] = 1; p[i*4 + 3] = 255; } else p[i*4 + 3] = 0;
+      }
+      // contorno de un píxel y una sombra un píxel más abajo
+      const C = document.createElement('canvas'); C.width = C.height = T + 4;
+      const G = C.getContext('2d'), D = G.createImageData(T + 4, T + 4), P = D.data;
+      const pon = (x, y, r, gg, b, a)=>{ const j = ((y + 2)*(T + 4) + x + 2)*4; if (P[j + 3] >= a) return; P[j] = r; P[j + 1] = gg; P[j + 2] = b; P[j + 3] = a; };
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++){
+        if (!lleno[y*T + x]) continue;
+        pon(x, y + 2, 0, 0, 0, 90);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){
+          if (Math.abs(dx) + Math.abs(dy) === 0) continue;
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= T || yy >= T || !lleno[yy*T + xx]) pon(xx, yy, 10, 12, 16, Math.abs(dx) + Math.abs(dy) === 2 ? 150 : 225);
+        }
+      }
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++){
+        const i = y*T + x; if (!lleno[i]) continue;
+        const j = ((y + 2)*(T + 4) + x + 2)*4;
+        P[j] = p[i*4]; P[j + 1] = p[i*4 + 1]; P[j + 2] = p[i*4 + 2]; P[j + 3] = 255;
+      }
+      G.putImageData(D, 0, 0);
+      o.cv = C;
+    } catch(err){}
+    o.listo = true;
+    document.querySelectorAll('#actionBtns .actbtn').forEach(b => { b._pxKey = ''; btnPx(b); });
+  };
+  im.onerror = ()=>{ o.listo = true; };
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return null;
+}
+function btnPxInit(){
+  if (_btnPxObs || typeof MutationObserver === 'undefined') return;
+  const raiz = document.getElementById('actionBtns'); if (!raiz) return;
+  _btnPxObs = new MutationObserver(L => { for (const r of L){ const t = r.target; if (t && t.classList && t.classList.contains('actbtn')) btnPx(t); } });
+  _btnPxObs.observe(raiz, { subtree:true, attributes:true, attributeFilter:['class'] });
+  raiz.querySelectorAll('.actbtn').forEach(btnPx);
+}
+function btnPx(b){
+  try {
+    if (!b) return;
+    btnPxInit();
+    const hold = b.classList.contains('holding');
+    const on = b.classList.contains('charging') || b.classList.contains('on') || b.classList.contains('lleva') || b.classList.contains('carga');
+    const s = b.querySelector('.acticon'), ic = s ? s.dataset.i || '' : '';
+    const pk = b.id === 'btnAction' && hold ? 'hold' : (BTNPX_PAL[b.id] ? b.id : 'def');
+    const T = 20, icv = ic ? btnPxIcono(ic, T) : null;
+    const key = pk + '|' + ic + '|' + (on ? 1 : 0) + '|' + (icv ? 1 : 0);
+    if (b._pxKey === key) return;
+    b._pxKey = key;
+    let cv = b.querySelector('canvas.actpx');
+    if (!cv){ cv = document.createElement('canvas'); cv.className = 'actpx'; cv.width = cv.height = BTNPX_N; b.insertBefore(cv, b.firstChild); }
+    b.classList.add('px');
+    const P = BTNPX_PAL[pk], rim = P.rim, col = P.c.map(btnPxHex), N = BTNPX_N, R = BTNPX_R, m = N/2;
+    const g = cv.getContext('2d'), d = g.createImageData(N, N), p = d.data;
+    const oscuro = [4, 8, 10], blanco = [255, 255, 255];
+    const hy = m - R + R*2*0.26;                               // el punto de luz del relleno
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+      const i = (y*N + x)*4, dx = x + 0.5 - m, dy = y + 0.5 - m, r = Math.hypot(dx, dy);
+      const bay = (BTNPX_BAYER[(y & 3)*4 + (x & 3)] + 0.5)/16;
+      let c = null, a = 0;
+      if (r > R){
+        const rs = Math.hypot(dx, dy - 2);                     // la sombra del botón, un poco abajo
+        if (on && r <= R + 3 && bay < (R + 3.2 - r)/3.2){ c = rim; a = 150; }
+        else if (rs <= R){ c = [0, 0, 0]; a = 85; }
+      } else if (r > R - 2){ c = [5, 9, 7]; a = 238; }          // bisel oscuro
+      else if (r > R - 4){                                       // el aro, más claro arriba
+        const k = clamp(-dy/R, -1, 1);
+        c = k > 0 ? btnPxMez(rim, blanco, k*0.35 + (bay < 0.25 ? 0.15 : 0)) : btnPxMez(rim, [0, 0, 0], -k*0.4);
+        a = 245;
+      } else {
+        const t = clamp(Math.hypot(dx, y + 0.5 - hy)/(R*1.18), 0, 1)*3 + (bay - 0.5)*0.9;
+        c = col[clamp(Math.floor(t + 0.5), 0, 3)];
+        c = btnPxMez(c, oscuro, 0.26);
+        if (r > R - 6) c = btnPxMez(c, [0, 0, 0], 0.22);       // sombra por dentro del aro
+        const gl = (dx/(R*0.7))*(dx/(R*0.7)) + ((y + 0.5 - (m - R*0.58))/(R*0.28))*((y + 0.5 - (m - R*0.58))/(R*0.28));
+        if (gl < 1 && bay < 0.55) c = btnPxMez(c, blanco, 0.3);   // el brillo de arriba, tramado
+        if (((y + 1) % 3) === 0) c = btnPxMez(c, [0, 0, 0], 0.08);   // líneas de barrido muy suaves
+        a = 255;
+      }
+      if (c){ p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = a; }
+    }
+    g.putImageData(d, 0, 0);
+    if (icv){ g.imageSmoothingEnabled = false; g.drawImage(icv, Math.round(m - icv.width/2), Math.round(m - icv.height/2 - 5)); }
+  } catch(err){}
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -12361,9 +12573,9 @@ function spawnEnemy(type, atX, atY){
   if (type==='military') Object.assign(base, {hp:70,maxhp:70,speed:54, w:28,h:36, grabbable:true, person:true});
   // cada uno con su cara: tono de piel, bigote, gafas o casco sin red
   if (type==='police' || type==='military' || type==='minigun') base.var = (Math.random()*16) | 0;
-  if (type==='tank')     Object.assign(base, {hp:220,maxhp:220,speed:34, w:74,h:56, grabbable:true});
-  if (type==='heli')     Object.assign(base, {hp:120,maxhp:120,speed:88, w:70,h:56, grabbable:true, alt:52, bob:rand(0,6)});
-  if (type==='gunship')  Object.assign(base, {hp:260,maxhp:260,speed:74, w:96,h:62, grabbable:true, alt:70, bob:rand(0,6)});
+  if (type==='tank')     Object.assign(base, {hp:360,maxhp:360,speed:34, w:74,h:56, grabbable:true});
+  if (type==='heli')     Object.assign(base, {hp:200,maxhp:200,speed:88, w:70,h:56, grabbable:true, alt:52, bob:rand(0,6)});
+  if (type==='gunship')  Object.assign(base, {hp:400,maxhp:400,speed:74, w:96,h:62, grabbable:true, alt:70, bob:rand(0,6)});
   if (type==='siege')    Object.assign(base, {hp:650,maxhp:650,speed:20, w:112,h:63, grabbable:true});
   // Mini jefe: apunta durante 3s, fija el objetivo 1s y suelta la llamarada.
   // Caza: pasada rasante. Vuela recto sobre ti, sigue de largo y da la vuelta.
@@ -12380,7 +12592,7 @@ function spawnEnemy(type, atX, atY){
   // MBT-MB92: tanque ligero de cañón de inducción. Apunta, marca la línea y
   // dispara un rayo de largo alcance. La versión azulada congela.
   if (type==='mbt' || type==='mbtFrio')
-                          Object.assign(base, {hp:150,maxhp:150,speed:40, w:112,h:76,
+                          Object.assign(base, {hp:240,maxhp:240,speed:40, w:112,h:76,
                             grabbable:true, rayoFase:'espera', rayoT:rand(2,4),
                             rayoAng:0, frio: type==='mbtFrio'});
   // OVNI: visitante despistado. No ataca ni te persigue, solo cruza la ciudad.
@@ -24895,7 +25107,7 @@ const VIL_SUPER_REACH = 168;
 const VIL_ONDA_R      = 210;    // alcance de la onda de viento
 const VIL_ONDA_DMG    = 95;
 const VIL_SPEED   = 210;    // a pie
-const VIL_FLY     = 620;    // en vuelo sónico
+const VIL_FLY     = 560;    // en vuelo sónico
 const VIL_STAM_USE= 26;     // estamina por segundo volando
 const DRA_STAM_VUELO = 20;  // el dragón, algo menos: planea con sus alas
 const VIL_STAM_REG= 18;     // recuperación por segundo en tierra
@@ -36662,6 +36874,7 @@ function iconoBtn(id, nombre){
   if (s.dataset.i === nombre) return;
   s.dataset.i = nombre;
   s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONOS_BTN[nombre] || '') + '</svg>';
+  btnPx(b);
 }
 Object.assign(ICONOS_BTN, iconosNuevos());
 const ICONO_ARMA_MAQ = ['espada', 'rafaga', 'escopeta', 'cohete'];
@@ -45429,7 +45642,7 @@ function draw(){
       case 3: drawTrash(d.o); break;
       case 4: drawBench(d.o); break;
       case 5: drawLampProp(d.o); break;
-      case 6: drawEnemy(d.o); break;
+      case 6: drawEnemyBaja(d.o); break;
       case 8: dibujaCompanero(); break;
       case 9: drawZombi(d.o); break;
       case 10: drawAveSuelo(d.o); break;
