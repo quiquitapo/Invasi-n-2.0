@@ -2347,6 +2347,25 @@
   body.movil #vidaPanel #shieldlabel { min-height:0; font-size:0.42rem; margin-top:2px; }
   body.movil #vidaPanel #shieldlabel:empty { display:none; }
 
+  #hud.vsmode .hud-right > .score-hud:not(.coin-hud) { pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  #hud .score-hud.codtoque { animation: codToque 0.18s ease-out; }
+  @keyframes codToque { 0% { transform:scale(0.94); filter:brightness(1.4); } 100% { transform:none; filter:none; } }
+  #codigosSecretos #codigosBtns { display:none; }
+  #codigosSecretos.botones #codigosIn { display:none; }
+  #codigosSecretos.botones #codigosBtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+  #codigosSecretos.botones > div:last-of-type:not(#codigosMsg):not(#codigosBtns) { display:none; }
+  #codigosSecretos .codbtn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 6px 8px; cursor:pointer;
+    background:linear-gradient(180deg, #10241a, #07120c); border:1.5px solid #2c7a52; border-radius:8px; color:#eafff2;
+    font:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #codigosSecretos .codbtn:active { transform:scale(0.96); border-color:#4dff9a; }
+  #codigosSecretos .codbtn .ci { font-size:1.3rem; line-height:1; }
+  #codigosSecretos .codbtn .cn { font-weight:bold; letter-spacing:2px; color:#4dff9a; font-size:12px; }
+  #codigosSecretos .codbtn .ct { font-size:10px; color:#9fbfae; line-height:1.2; }
+  #codigosSecretos .codbtn.ok { animation: codOk 0.5s ease-out; }
+  @keyframes codOk { 0% { background:#2b8f58; box-shadow:0 0 16px #4dff9a; } 100% { } }
+  body.movil #codigosSecretos.botones { top:50%; transform:translate(-50%,-50%); max-height:calc(100vh - 16px); overflow:auto; padding:10px 12px; }
+  @media (max-height:420px){ #codigosSecretos.botones #codigosBtns { grid-template-columns:repeat(4, 1fr); } }
+
 </style>
 </head>
 <body>
@@ -13692,6 +13711,55 @@ function updateEntradaAlc(dt){
   }
   if (t - dt < 0.5 && t >= 0.5 && alcAbierta){ sfx('hit'); addParticles(alcAbierta.tapaX, alcAbierta.tapaY, '#9a9a9e', 8, 110); }   // la tapa cae a su lado
   if (Math.random() < 0.12 && alcAbierta) addParticles(alcAbierta.x + rand(-8, 8), alcAbierta.y + rand(-6, 6), skin().c[1], 1, 40);
+}
+
+// ================= CÓDIGOS SECRETOS CON BOTONES (MÓVIL) =================
+// En el VS local, tocar 10 veces seguidas el recuadro del puntaje abre el
+// menú de códigos secretos en versión de botones: un toque y el código se
+// activa (sin teclado, que en el teléfono tapa media pantalla).
+var _codToques = { n: 0, t: 0 };
+var COD_BOTONES = [
+  { c: 'money', ico: '💰', nom: 'MONEY', txt: 'Jugador 2: 9999 monedas' },
+  { c: 'todo',  ico: '👾', nom: 'TODO',  txt: 'Todos los enemigos' },
+  { c: 'nextc', ico: '🌦️', nom: 'NEXTC', txt: 'Siguiente clima' },
+  { c: 'nexth', ico: '🕒', nom: 'NEXTH', txt: 'Siguiente hora del día' }
+];
+document.addEventListener('pointerdown', ev=>{
+  const sc = ev.target && ev.target.closest ? ev.target.closest('#hud .hud-right > .score-hud:not(.coin-hud)') : null;
+  if (!sc) return;
+  if (!running || pausedForQuit || codigosAbierto || !codigosPermitidos()){ _codToques.n = 0; return; }
+  const now = performance.now();
+  _codToques.n = now - _codToques.t < 1200 ? _codToques.n + 1 : 1;   // toques seguidos (con pausa, se empieza de cero)
+  _codToques.t = now;
+  sc.classList.remove('codtoque'); void sc.offsetWidth; sc.classList.add('codtoque');
+  if (_codToques.n >= 10){ _codToques.n = 0; abreCodigosBotones(); }
+}, true);
+function codigosBotonesEn(pn){
+  let caja = pn.querySelector('#codigosBtns');
+  if (caja) return caja;
+  caja = document.createElement('div'); caja.id = 'codigosBtns';
+  caja.innerHTML = COD_BOTONES.map(b => '<button type="button" class="codbtn" data-cod="' + b.c + '"><span class="ci">' + b.ico + '</span>' +
+    '<span class="cn">' + b.nom + '</span><span class="ct">' + b.txt + '</span></button>').join('');
+  const msg = pn.querySelector('#codigosMsg');
+  pn.insertBefore(caja, msg);
+  caja.addEventListener('click', ev=>{
+    const b = ev.target.closest('.codbtn'); if (!b) return;
+    aplicaCodigo(b.dataset.cod);
+    b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok');
+  });
+  return caja;
+}
+function abreCodigosBotones(){
+  if (codigosAbierto || !running) return;
+  codigosAbierto = true;
+  running = false;                                       // pausa mientras está abierto
+  for (const k in keys) keys[k] = false;
+  try { for (const j of [moveJoy, aimJoy]) if (j) j.active = false; } catch(e){}
+  const pn = codigosPanel(); pn.classList.add('botones'); pn.style.display = 'block';
+  codigosBotonesEn(pn);
+  pn.querySelector('#codigosMsg').textContent = 'Toca un código para activarlo';
+  pn.querySelector('#codigosMsg').style.color = '#9fe8bf';
+  sfx('ui');
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -51688,8 +51756,8 @@ function abreCodigos(){
   codigosAbierto = true;
   running = false;                                       // pausa mientras está abierto
   for (const k in keys) keys[k] = false;                 // nada se queda pulsado
-  const pn = codigosPanel(); pn.style.display = 'block';
-  pn.querySelector('#codigosMsg').textContent = '';
+  const pn = codigosPanel(); pn.classList.remove('botones'); pn.style.display = 'block';
+  pn.querySelector('#codigosMsg').textContent = ''; pn.querySelector('#codigosMsg').style.color = '';
   const inp = pn.querySelector('#codigosIn'); inp.value = ''; setTimeout(()=> inp.focus(), 0);
   sfx('ui');
 }
