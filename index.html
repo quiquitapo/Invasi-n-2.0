@@ -2387,6 +2387,21 @@
   #codigosSecretos .codcurar:hover { border-color:#4dff9a; }
   /* en el teléfono, el reloj del duelo no se mete debajo del panel de vida */
   body.movil #vsclock { left: max(calc((100% - var(--p2w, 0px)) / 2), calc(min(228px, 44vw) + 108px)); }
+  #codigosSecretos .codtiempo { flex:1 1 100%; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+  #codigosSecretos .codtiempo .lbl { flex:1 1 100%; color:#7fae94; font-size:10px; letter-spacing:1px; }
+  #codigosSecretos .codtiempo b { min-width:56px; color:#ffe066; font-size:17px; letter-spacing:1px; }
+  #codigosSecretos .codtbtn { padding:6px 12px; cursor:pointer; border-radius:7px; border:1.5px solid #2c7a52; color:#eafff2; font:bold 13px monospace;
+    background:linear-gradient(180deg, #10241a, #07120c); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #codigosSecretos .codtbtn:active { transform:scale(0.95); border-color:#4dff9a; }
+  #codigosSecretos .codtbtn:hover { border-color:#4dff9a; }
+  @media (max-height:420px){ #codigosSecretos .codtiempo .lbl { flex:0 0 auto; } #codigosSecretos #codigosExtra { gap:6px 10px; margin-top:7px; padding-top:7px; } }
+  @media (max-height:420px){
+    #codigosSecretos.botones { width:min(540px, calc(100vw - 24px)) !important; }
+    #codigosSecretos.botones .codbtn { padding:6px 4px 5px; }
+    #codigosSecretos.botones .codbtn .ci { font-size:1.05rem; }
+    #codigosSecretos .codtbtn { padding:4px 10px; }
+    #codigosSecretos .codcurar { padding:5px 10px; }
+  }
 
 </style>
 </head>
@@ -5659,11 +5674,15 @@ function edifEscombros(g, b, P, R){
 // tiendas con estanterías y caja; bares; banco con su cámara acorazada;
 // comisaría con calabozos; cine y fábrica. Se pinta una vez y se guarda.
 const INT_ESC = 1;
+// La planta se diseña a una escala menor y se pinta ampliada INT_TAM veces:
+// así camas, sofás, mesas y puertas guardan proporción con la gente (antes
+// eran de juguete al lado de un civil).
+const INT_TAM = 1.9;
 function edifInterior(b){
   if (b._int) return b._int;
   const R = mulberry32(((b.seed || 1)*313) | 0);
-  const w = b.w, h = b.h;
-  const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w*INT_ESC)); c.height = Math.max(1, Math.ceil(h*INT_ESC));
+  const IS = INT_TAM, w = b.w/IS, h = b.h/IS;
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(b.w*INT_ESC)); c.height = Math.max(1, Math.ceil(b.h*INT_ESC));
   const g = c.getContext('2d');
   g.scale(c.width/w, c.height/h);
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -5728,7 +5747,7 @@ function edifInterior(b){
     if (ww > hh){ const cx = Math.round(x + ww*(0.38 + R()*0.24)); parte(x, y, cx - x, hh, n - 1); parte(cx, y, x + ww - cx, hh, n - 1); }
     else { const cy = Math.round(y + hh*(0.38 + R()*0.24)); parte(x, y, ww, cy - y, n - 1); parte(x, cy, ww, y + hh - cy, n - 1); }
   };
-  parte(4, 4, w - 8, h - 8, set === 'A' ? 1 : set === 'O' || set === 'G' ? 2 : 3);
+  parte(4, 4, w - 8, h - 8, set === 'A' ? 1 : set === 'O' || set === 'G' ? 1 : 2);   // (la planta va a escala INT_TAM: menos salas, más grandes)
   if (set === 'A'){ const n = Math.max(1, Math.round(w/52)); salas.length = 0; for (let i = 0; i < n; i++){ const x0 = Math.round(i*w/n) + 2, x1 = Math.round((i + 1)*w/n) - 2, hm = Math.round(h*0.5); salas.push([x0 + 2, 4, x1 - x0 - 2, hm - 4]); salas.push([x0 + 2, hm, x1 - x0 - 2, h - hm - 4]); } }
   // tipo de cada sala
   const tipos = salas.map((s, i)=>{
@@ -5762,7 +5781,7 @@ function edifInterior(b){
     if (y + hh < h - 6){ eR(g, muroO, x, y + hh - 1, ww, 4); eR(g, muro, x, y + hh - 1, ww, 3); const px = Math.round(x + 6 + R()*Math.max(1, ww - 26)); eR(g, eMez(base, -0.05), px, y + hh - 1, 13, 4); eR(g, '#6a4a2e', px, y + hh + 2, 13, 1);
       muros.push([x, y + hh - 1, px - x, 4]); muros.push([px + 13, y + hh - 1, x + ww - px - 13, 4]); pasos.push([px + 6.5, y + hh + 1]); }
   }
-  b._muros = muros.filter(m=> m[2] > 0 && m[3] > 0); b._pasos = pasos;
+  b._muros = muros.filter(m=> m[2] > 0 && m[3] > 0).map(m=> m.map(v=> v*IS)); b._pasos = pasos.map(q=> [q[0]*IS, q[1]*IS]);   // en el tamaño real
   // muebles
   salas.forEach((s, i)=>{
     const [x, y, ww, hh] = s, t = tipos[i], cx = x + ww/2, cy = y + hh/2;
@@ -5886,6 +5905,7 @@ function edifInterior(b){
   eR(g, '#4a423c', 0, 0, w, 4); eR(g, '#4a423c', 0, h - 4, w, 4); eR(g, '#4a423c', 0, 0, 4, h); eR(g, '#4a423c', w - 4, 0, 4, h);
   for (let x = 14; x < w - 14; x += 26){ eR(g, '#9ac0d8', x, 1, 10, 2); eR(g, '#9ac0d8', x, h - 3, 10, 2); }
   for (let y = 14; y < h - 14; y += 26){ eR(g, '#9ac0d8', 1, y, 2, 10); eR(g, '#9ac0d8', w - 3, y, 2, 10); }
+  g.setTransform(c.width/b.w, 0, 0, c.height/b.h, 0, 0);   // lo que se pinte después (boquetes), en el tamaño real
   apagaColores(c);
   if (esInfierno()) tinteInfierno(c);
   skinCiudadPx(c, skinCiudad());
@@ -8185,11 +8205,16 @@ function agarrePesado(o, tip){
   const maxL = F().reach*1.2 + 20, dx = o._gx - player.x, dy = o._gy - player.y, dl = Math.hypot(dx, dy);
   if (dl > maxL){ o._gx = player.x + dx/dl*maxL; o._gy = player.y + dy/dl*maxL; }
   // lo pesado roza los muros en vez de atravesarlos
-  if (m >= 0.6 && F().breaker <= 0){
-    const e = { x:o._gx, y:o._gy }, r = Math.min(o.w || 30, o.h || 30)*0.35;
+  // (el mobiliario —árbol, farola, banca, basurero— también choca, aunque pese poco)
+  const mobiliario = o.kind === 'trash' || o.kind === 'tree' || o.kind === 'lamp' || o.kind === 'bench';
+  if ((m >= 0.6 || mobiliario) && F().breaker <= 0){
+    const e = { x:o._gx, y:o._gy }, r = mobiliario && !o.grande ? Math.max(7, Math.min(o.w || 20, o.h || 20)*0.32) : Math.min(o.w || 30, o.h || 30)*0.35;
     collideBuildings(e, r, dt, 0);
     if (Math.abs(e.x - o._gx) + Math.abs(e.y - o._gy) > 0.5){
-      if (Math.random() < dt*20) addParticles(e.x, e.y, '#ffd27a', 1, 120);
+      if (Math.random() < dt*20) addParticles(e.x, e.y, mobiliario && !o.grande ? (o.kind === 'tree' ? '#7a9a3a' : '#c8c0b0') : '#ffd27a', 1, 120);
+      // el golpe contra el muro frena lo que se balanceaba
+      const nx = e.x - o._gx, ny = e.y - o._gy, nl = Math.hypot(nx, ny) || 1, vn = (o._gvx*nx + o._gvy*ny)/nl;
+      if (vn < 0){ o._gvx -= vn*nx/nl*1.3; o._gvy -= vn*ny/nl*1.3; if (vn < -160 && mobiliario && Math.random() < 0.5) sfxEn('hit', e.x, e.y, 0.35); }
       if (m >= 1 && Math.random() < dt*3) golpeMuroEn(e.x, e.y, r + 10, 0.6);         // a fuerza de restregarlo, el muro cede
     }
     o._gx = e.x; o._gy = e.y;
@@ -13822,7 +13847,10 @@ function codigosExtras(pn){
   if (!ex){
     ex = document.createElement('div'); ex.id = 'codigosExtra';
     ex.innerHTML = '<label class="codchk"><input type="checkbox" id="codOcultaSel"><span class="caja"></span>Ocultar selector de unidades</label>' +
-                   '<button type="button" id="codCurar" class="codcurar">❤ CURAR AL JUGADOR</button>';
+                   '<button type="button" id="codCurar" class="codcurar">❤ CURAR AL JUGADOR</button>' +
+                   '<div class="codtiempo"><span class="lbl">TIEMPO DEL INVASOR</span>' +
+                   '<button type="button" class="codtbtn" data-dt="-30">−30s</button><b id="codTiempoVal">2:30</b>' +
+                   '<button type="button" class="codtbtn" data-dt="30">+30s</button></div>';
     pn.insertBefore(ex, pn.querySelector('#codigosMsg'));
     const msg = ()=> pn.querySelector('#codigosMsg');
     ex.querySelector('#codOcultaSel').addEventListener('change', ev=>{
@@ -13835,11 +13863,50 @@ function codigosExtras(pn){
       if (m){ m.style.color = '#7bffa0'; m.textContent = r; }
       sfx('coin');
     });
+    ex.querySelectorAll('.codtbtn').forEach(bt => bt.addEventListener('click', ()=>{
+      const m = msg(), r = cambiaTiempoVs(+bt.dataset.dt);
+      if (m){ m.style.color = '#ffe27a'; m.textContent = r; }
+      sfx(r.indexOf('límite') >= 0 ? 'deny' : 'ui');
+    }));
     // con el foco en la casilla o el botón, las teclas tampoco llegan al juego; Esc cierra
     pn.addEventListener('keydown', ev=>{ ev.stopPropagation(); if (ev.key === 'Escape') cierraCodigos(); });
   }
   ex.querySelector('#codOcultaSel').checked = p2Oculto;
+  pintaTiempoCod();
   return ex;
+}
+
+// El tiempo que le queda al invasor, de 30 en 30 s (entre 10 s y 30 min).
+var VS_T_MIN = 10, VS_T_MAX = 1800;
+function fmtTiempoVs(t){ t = Math.max(0, Math.ceil(t)); return Math.floor(t/60) + ':' + String(t % 60).padStart(2, '0'); }
+function pintaTiempoCod(){ const v = document.getElementById('codTiempoVal'); if (v) v.textContent = fmtTiempoVs(vsTimeLeft); }
+function cambiaTiempoVs(d){
+  const antes = vsTimeLeft;
+  vsTimeLeft = clamp(vsTimeLeft + d, VS_T_MIN, VS_T_MAX);
+  pintaTiempoCod();
+  try { pintaHUD(); } catch(e){}
+  try { hudTxt('vstime', fmtTiempoVs(vsTimeLeft)); document.getElementById('vsclock').classList.toggle('urgent', vsTimeLeft <= 15); } catch(e){}
+  if (Math.abs(vsTimeLeft - antes) < 0.01) return 'Tiempo al límite (' + fmtTiempoVs(vsTimeLeft) + ')';
+  return 'Tiempo del invasor: ' + fmtTiempoVs(vsTimeLeft) + (d > 0 ? ' (+' : ' (') + Math.round(vsTimeLeft - antes) + 's)';
+}
+
+// ================= EL TENTÁCULO NO ATRAVIESA LOS MUROS DESDE DENTRO =================
+// Dentro de un edificio, la punta del tentáculo de la cría se queda en el muro
+// (no sale a la calle a través de la pared); por un hueco o una puerta rota sí.
+function criaTipLimita(tip){
+  if (hero !== 'alien' || mapa !== 'ciudad' || F().breaker > 0 || buffActivo('gigante')) return tip;
+  const b = edifEn(player.x, player.y); if (!b) return tip;
+  const x0 = Math.min(b.x + 6, player.x), x1 = Math.max(b.x + b.w - 6, player.x);
+  const y0 = Math.min(b.y + 14, player.y), y1 = Math.max(b.y + b.h - 6, player.y);
+  if (tip.x >= x0 && tip.x <= x1 && tip.y >= y0 && tip.y <= y1) return tip;
+  const dx = tip.x - player.x, dy = tip.y - player.y;
+  let t = 1;
+  if (dx > 0) t = Math.min(t, (x1 - player.x)/dx); else if (dx < 0) t = Math.min(t, (x0 - player.x)/dx);
+  if (dy > 0) t = Math.min(t, (y1 - player.y)/dy); else if (dy < 0) t = Math.min(t, (y0 - player.y)/dy);
+  t = clamp(t, 0, 1);
+  const cx = player.x + dx*t, cy = player.y + dy*t, w = bordeEdif(b, cx, cy);
+  if (porAbertura(b, w.x, w.y, 30)) return tip;              // sale por el boquete o la puerta rota
+  return { x: cx, y: cy, angle: tip.angle, reach: Math.hypot(dx, dy)*t };
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -39199,7 +39266,7 @@ function tentacleTip(){
     const a = bor.est === 'agarre' ? bor.dirA : bor.mirA; return { x: player.x + Math.cos(a)*26, y: player.y - 10 + Math.sin(a)*18, angle: a, reach: 30 };
   }
   const av = aimVector(), rd = av.mag * F().reach, ang = Math.atan2(av.dy, av.dx);
-  return { x: player.x + Math.cos(ang)*rd, y: player.y + Math.sin(ang)*rd, angle:ang, reach:rd };
+  return criaTipLimita({ x: player.x + Math.cos(ang)*rd, y: player.y + Math.sin(ang)*rd, angle:ang, reach:rd });
 }
 
 // ================= ACTIONS =================
