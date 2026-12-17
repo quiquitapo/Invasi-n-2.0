@@ -13939,6 +13939,54 @@ function criaTipLimita(tip){
   return { x: cx, y: cy, angle: tip.angle, reach: Math.hypot(dx, dy)*t };
 }
 
+// ================= ALCANCE DEL AGARRE DEL VILTRUMITA (táctil) =================
+// Con las manos libres, el botón de acción del viltrumita es un joystick: al
+// arrastrarlo se ve hasta dónde llegan sus manos (el círculo donde agarra) y
+// se marca lo que agarraría; al soltar lo agarra hacia ese lado.
+var VIL_AGARRE_R = 34;                         // el mismo radio que usa vilGrab
+function agarreVilActivo(){ return isVil() && running && draJoy.tipo === 'agarra' && !heldObject && !vil.intro; }
+function drawAlcanceAgarre(){
+  if (!agarreVilActivo()) return;
+  const p = vilHoldPoint(), R = VIL_AGARRE_R, T = gameTime;
+  const s = S(p.x, p.y), hs = S(player.x, player.y - 8);
+  let obj = null;
+  try { obj = grabbablesNear(p, R); } catch(e){}
+  const apunta = draJoy.m > JOY_APUNTA;
+  const late = 0.5 + 0.5*Math.sin(T*9);
+  const col = obj ? '255,214,77' : '200,220,235';
+  ctx.save();
+  // el brazo: del hombro al centro del alcance
+  ctx.globalAlpha = apunta ? 0.55 : 0.3;
+  ctx.strokeStyle = 'rgba(' + col + ',0.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(hs.x, hs.y); ctx.lineTo(s.x, s.y); ctx.stroke();
+  // el círculo de alcance de las manos
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(' + col + ',' + (apunta ? 0.16 : 0.09) + ')';
+  ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI*2); ctx.fill();
+  ctx.setLineDash([5, 4]); ctx.lineDashOffset = -T*14;
+  ctx.strokeStyle = 'rgba(' + col + ',' + (apunta ? 0.85 : 0.5) + ')'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+  // la mano, en el centro
+  ctx.fillStyle = 'rgba(' + col + ',0.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 2.2, 0, Math.PI*2); ctx.fill();
+  // lo que agarraría: unas esquinas que laten a su alrededor
+  if (obj){
+    // el marco, del tamaño de lo que se ve: un auto en una calle vertical se pinta de frente (más estrecho y alto)
+    const ow = clamp(obj.w || 20, 10, 90), oh = clamp(obj.h || 20, 10, 90);
+    const esAuto = obj.kind === 'car', vert = esAuto && !!obj.sentidoV;
+    const oy = obj.y - (obj.kind ? 0 : (typeof alturaVisible === 'function' ? alturaVisible(obj) : 0));
+    const o = S(obj.x, esAuto ? oy - 3 : oy - oh*0.4);
+    const w = (vert ? oh : ow)*0.5 + 4 + late*2, h = (vert ? ow : oh)*0.5 + 4 + late*2;
+    ctx.strokeStyle = 'rgba(255,214,77,' + (0.75 + 0.25*late) + ')'; ctx.lineWidth = 2;
+    const L = Math.min(w, h)*0.45;
+    for (const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+      const cx = o.x + sx*w, cy = o.y + sy*h;
+      ctx.beginPath(); ctx.moveTo(cx - sx*L, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - sy*L); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
 // El banco: raro al generar la ciudad, algo más probable al reconstruirla.
@@ -38728,16 +38776,16 @@ function actionPressStart(pt){
       onGrab();                       // golpear con el objeto
       if (btn) btn.classList.remove('charging');
     }, ACT_LONG_MS);
-  }
+  } else if (pt && isVil() && !vil.intro) joyBotonEmpieza(btn, 'agarra', pt.x, pt.y, pt.id);   // manos libres: apuntar el agarre
 }
 function actionPressMove(pt){
-  if ((draJoy.tipo !== 'lanza' && draJoy.tipo !== 'muerde') || pt.id !== draJoy.id) return;
+  if ((draJoy.tipo !== 'lanza' && draJoy.tipo !== 'muerde' && draJoy.tipo !== 'agarra') || pt.id !== draJoy.id) return;
   joyBotonMueve(pt.x, pt.y);
   if (draJoy.m > JOY_APUNTA) clearTimeout(actTimer);
 }
 function actionPressCancel(){
   clearTimeout(actTimer); actLongFired = false; dra.muerdeMant = false;
-  if (draJoy.tipo === 'lanza' || draJoy.tipo === 'muerde') soltarDraJoy();
+  if (draJoy.tipo === 'lanza' || draJoy.tipo === 'muerde' || draJoy.tipo === 'agarra') soltarDraJoy();
   const b = document.getElementById('btnAction'); if (b){ b.classList.remove('pressed'); b.classList.remove('charging'); }
 }
 function actionPressEnd(conDedo){
@@ -38756,8 +38804,9 @@ function actionPressEnd(conDedo){
   // En táctil no hay clic derecho: el mismo botón de acción prueba primero a
   // levantar un edificio (solo puede con el regalo del OVNI) y, si no hay
   // ninguno a mano, agarra lo de siempre.
-  if (agarraEdificio()) return;
-  onGrab();
+  if (agarraEdificio()){ if (draJoy.tipo === 'agarra') soltarDraJoy(); return; }
+  onGrab();                                         // (con el joystick aún puesto: agarra hacia donde se arrastró)
+  if (draJoy.tipo === 'agarra') soltarDraJoy();
 }
 function bindActionBtn(){
   const b = document.getElementById('btnAction');
@@ -39263,7 +39312,7 @@ function aimAngle(){
 function aimVector(){
   if (_apCompa) return _apCompa;                        // dibujando al compañero
   if (_apRed && esVisorVs()) return _apRed;             // el tentáculo del anfitrión
-  if ((draJoy.tipo === 'lanza' || draJoy.tipo === 'golpe') && draJoy.m > JOY_APUNTA){
+  if ((draJoy.tipo === 'lanza' || draJoy.tipo === 'golpe' || draJoy.tipo === 'agarra') && draJoy.m > JOY_APUNTA){
     const m = Math.hypot(draJoy.dx, draJoy.dy) || 1;
     return { dx: draJoy.dx/m, dy: draJoy.dy/m, mag: draJoy.m };
   }
@@ -47877,7 +47926,7 @@ function draw(){
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
-  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawAmbInf(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
+  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawAmbInf(); drawAlcanceAgarre(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
   ctx.restore();
   escK = 0;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
