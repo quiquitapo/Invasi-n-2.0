@@ -2365,6 +2365,28 @@
   @keyframes codOk { 0% { background:#2b8f58; box-shadow:0 0 16px #4dff9a; } 100% { } }
   body.movil #codigosSecretos.botones { top:50%; transform:translate(-50%,-50%); max-height:calc(100vh - 16px); overflow:auto; padding:10px 12px; }
   @media (max-height:420px){ #codigosSecretos.botones #codigosBtns { grid-template-columns:repeat(4, 1fr); } }
+  /* el HUD del duelo, pegado al selector de unidades (o al borde si está oculto) */
+  #hud.vsmode { padding-right: calc(var(--p2w, 0px) + 4px); }
+  body.p2oculto #hud.vsmode { padding-right:12px; }
+  #p2panel.oculto { display:none !important; }
+  #vsclock { left: calc((100% - var(--p2w, 0px)) / 2); }
+  body.duelo #combo { left: calc((100% - var(--p2w, 0px)) / 2); }
+  /* casilla y cura en el menú de códigos */
+  #codigosSecretos #codigosExtra { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 12px; margin-top:10px;
+    padding-top:9px; border-top:1px solid rgba(77,255,154,0.25); }
+  #codigosSecretos .codchk { display:flex; align-items:center; gap:7px; cursor:pointer; color:#d8ffe8; font-size:12px; user-select:none; -webkit-user-select:none; }
+  #codigosSecretos .codchk input { position:absolute; opacity:0; width:0; height:0; }
+  #codigosSecretos .codchk .caja { width:18px; height:18px; flex:0 0 18px; border:2px solid #2c7a52; border-radius:4px; background:#02060a;
+    display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+  #codigosSecretos .codchk input:checked + .caja { background:#2b8f58; border-color:#4dff9a; }
+  #codigosSecretos .codchk input:checked + .caja::after { content:'✓'; color:#eafff2; font-weight:bold; font-size:13px; line-height:1; }
+  #codigosSecretos .codchk input:focus-visible + .caja { outline:2px solid #ffe27a; outline-offset:1px; }
+  #codigosSecretos .codcurar { padding:7px 12px; cursor:pointer; border-radius:7px; border:1.5px solid #3fae6a; color:#eafff2; font:bold 12px monospace; letter-spacing:1px;
+    background:linear-gradient(180deg, #1d5a36, #0d2a19); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #codigosSecretos .codcurar:active { transform:scale(0.96); }
+  #codigosSecretos .codcurar:hover { border-color:#4dff9a; }
+  /* en el teléfono, el reloj del duelo no se mete debajo del panel de vida */
+  body.movil #vsclock { left: max(calc((100% - var(--p2w, 0px)) / 2), calc(min(228px, 44vw) + 108px)); }
 
 </style>
 </head>
@@ -12538,6 +12560,9 @@ function drawAmbInf(){
   const W = VW, H = VH, T = gameTime;
   const late = 0.5 + 0.5*Math.pow(Math.max(0, Math.sin(T*2.4)), 6);    // latido: dos golpes y pausa
   ctx.save();
+  // fijo en la pantalla: el mundo tiembla por debajo, el tinte no (si no, sus
+  // bordes bailaban y dejaban franjas sin teñir)
+  ctx.translate(-temblorX, -temblorY);
   // el mundo, teñido de brasa (multiplica: el verde y el azul se apagan)
   ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = 0.72*k; ctx.fillStyle = 'rgb(255,92,64)'; ctx.fillRect(0, 0, W, H);
@@ -13717,7 +13742,7 @@ function updateEntradaAlc(dt){
 // En el VS local, tocar 10 veces seguidas el recuadro del puntaje abre el
 // menú de códigos secretos en versión de botones: un toque y el código se
 // activa (sin teclado, que en el teléfono tapa media pantalla).
-var _codToques = { n: 0, t: 0 };
+var _codToques = { n: 0, t: 0, listo: false };   // listo: ya se abrió una vez (basta un toque)
 var COD_BOTONES = [
   { c: 'money', ico: '💰', nom: 'MONEY', txt: 'Jugador 2: 9999 monedas' },
   { c: 'todo',  ico: '👾', nom: 'TODO',  txt: 'Todos los enemigos' },
@@ -13732,7 +13757,7 @@ document.addEventListener('pointerdown', ev=>{
   _codToques.n = now - _codToques.t < 1200 ? _codToques.n + 1 : 1;   // toques seguidos (con pausa, se empieza de cero)
   _codToques.t = now;
   sc.classList.remove('codtoque'); void sc.offsetWidth; sc.classList.add('codtoque');
-  if (_codToques.n >= 10){ _codToques.n = 0; abreCodigosBotones(); }
+  if (_codToques.n >= 10 || _codToques.listo){ _codToques.n = 0; _codToques.listo = true; abreCodigosBotones(); }
 }, true);
 function codigosBotonesEn(pn){
   let caja = pn.querySelector('#codigosBtns');
@@ -13756,10 +13781,65 @@ function abreCodigosBotones(){
   for (const k in keys) keys[k] = false;
   try { for (const j of [moveJoy, aimJoy]) if (j) j.active = false; } catch(e){}
   const pn = codigosPanel(); pn.classList.add('botones'); pn.style.display = 'block';
-  codigosBotonesEn(pn);
+  codigosBotonesEn(pn); codigosExtras(pn);
   pn.querySelector('#codigosMsg').textContent = 'Toca un código para activarlo';
   pn.querySelector('#codigosMsg').style.color = '#9fe8bf';
   sfx('ui');
+}
+
+// ================= VS: OCULTAR EL SELECTOR DE UNIDADES Y CURAR =================
+// Desde el menú de códigos secretos se puede ocultar el selector de unidades
+// del Jugador 2 (casilla) y curar al personaje del jugador (botón). Todo lo que
+// dependía del ancho del panel (puntaje, salir y clima, el reloj del duelo, el
+// combo, los botones táctiles y la flecha que señala al invasor) se recoloca
+// con él: --p2w es el ancho que ocupa ahora mismo (0 si no está).
+var p2Oculto = false;
+function vsPanelW(){
+  if (gameMode !== 'vs' || p2Oculto) return 0;
+  const pp = document.getElementById('p2panel');
+  return pp && !pp.classList.contains('hidden') ? pp.offsetWidth : 0;
+}
+function vsPanelAplica(){
+  const vs = gameMode === 'vs', pp = document.getElementById('p2panel');
+  if (pp) pp.classList.toggle('oculto', vs && p2Oculto);
+  document.body.classList.toggle('p2oculto', vs && p2Oculto);
+  document.documentElement.style.setProperty('--p2w', vsPanelW() + 'px');
+  try { applyUIPositions(); } catch(e){}
+  const chk = document.getElementById('codOcultaSel'); if (chk) chk.checked = p2Oculto;
+}
+function p2Ocultar(v){ p2Oculto = !!v; vsPanelAplica(); }
+window.addEventListener('resize', ()=> setTimeout(()=>{ try { vsPanelAplica(); } catch(e){} }, 80));
+window.addEventListener('orientationchange', ()=> setTimeout(()=>{ try { vsPanelAplica(); } catch(e){} }, 250));
+function curaJugadorCod(){
+  hp = maxHp();
+  try { addParticles(player.x, player.y - 10, '#7bffa0', 22, 140); } catch(e){}
+  try { pintaHUD(); pintaVidaPro(); } catch(e){}
+  return heroName(hero) + ': vida al máximo';
+}
+// La parte fija del menú de códigos (PC y botones): la casilla y la cura.
+function codigosExtras(pn){
+  let ex = pn.querySelector('#codigosExtra');
+  if (!ex){
+    ex = document.createElement('div'); ex.id = 'codigosExtra';
+    ex.innerHTML = '<label class="codchk"><input type="checkbox" id="codOcultaSel"><span class="caja"></span>Ocultar selector de unidades</label>' +
+                   '<button type="button" id="codCurar" class="codcurar">❤ CURAR AL JUGADOR</button>';
+    pn.insertBefore(ex, pn.querySelector('#codigosMsg'));
+    const msg = ()=> pn.querySelector('#codigosMsg');
+    ex.querySelector('#codOcultaSel').addEventListener('change', ev=>{
+      p2Ocultar(ev.target.checked);
+      const m = msg(); if (m){ m.style.color = '#ffe27a'; m.textContent = p2Oculto ? 'Selector de unidades oculto' : 'Selector de unidades visible'; }
+      sfx('ui');
+    });
+    ex.querySelector('#codCurar').addEventListener('click', ()=>{
+      const m = msg(), r = curaJugadorCod();
+      if (m){ m.style.color = '#7bffa0'; m.textContent = r; }
+      sfx('coin');
+    });
+    // con el foco en la casilla o el botón, las teclas tampoco llegan al juego; Esc cierra
+    pn.addEventListener('keydown', ev=>{ ev.stopPropagation(); if (ev.key === 'Escape') cierraCodigos(); });
+  }
+  ex.querySelector('#codOcultaSel').checked = p2Oculto;
+  return ex;
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -26266,21 +26346,21 @@ function flechaP2(tx, ty, txt, listo){
 
   // en píxeles de pantalla: el mundo se dibuja ampliado por ZOOM
   const sx = (tx - camX)*ZOOM, sy = (ty - camY)*ZOOM;
-  const m = FLECHA_M;
-  if (sx >= m && sx <= CW - m && sy >= m && sy <= CH - m){ ocultaFlechaP2(); return false; }
+  const m = FLECHA_M, CWv = CW - vsPanelW();     // sin contar lo que tapa el selector de unidades
+  if (sx >= m && sx <= CWv - m && sy >= m && sy <= CH - m){ ocultaFlechaP2(); return false; }
 
   // Se recorta el rayo desde el centro de la pantalla contra un marco
   // interior, así que la punta siempre cae dentro de la ventana.
-  const cx = CW/2, cy = CH/2;
+  const cx = CWv/2, cy = CH/2;
   const ang = Math.atan2(sy - cy, sx - cx);
   const dx = Math.cos(ang), dy = Math.sin(ang);
   let t = Infinity;
-  if (dx > 0.0001)  t = Math.min(t, (CW - m - cx) / dx);
+  if (dx > 0.0001)  t = Math.min(t, (CWv - m - cx) / dx);
   if (dx < -0.0001) t = Math.min(t, (m - cx) / dx);
   if (dy > 0.0001)  t = Math.min(t, (CH - m - cy) / dy);
   if (dy < -0.0001) t = Math.min(t, (m - cy) / dy);
   if (!isFinite(t)) t = 0;
-  const px2 = clamp(cx + dx*t, m, CW - m);
+  const px2 = clamp(cx + dx*t, m, CWv - m);
   const py2 = clamp(cy + dy*t, m, CH - m);
 
   // Solo se tocan los estilos cuando algo cambia de verdad.
@@ -38222,7 +38302,7 @@ function applyUIPositions(){
   const cont = document.getElementById('actionBtns');
   if (cont) cont.classList.add('free');
   const _pp = document.getElementById('p2panel');
-  const _pw = vsLocalTelefono() ? ((_pp && _pp.offsetWidth) || Math.min(190, innerWidth*0.32)) + 6 : 0;   // en el duelo del teléfono, a la izquierda del panel del J2
+  const _pw = vsLocalTelefono() && !p2Oculto ? ((_pp && _pp.offsetWidth) || Math.min(190, innerWidth*0.32)) + 6 : 0;   // en el duelo del teléfono, a la izquierda del panel del J2
   for (const p of piezasDe(hero, uiModo())){
     const el = document.getElementById(p.el);
     if (!el) continue;
@@ -51270,7 +51350,7 @@ function startGame(mode){
   actSig = ''; refreshActionBtn();
   const vs = gameMode === 'vs';
   document.getElementById('hud').classList.toggle('vsmode', vs);
-  document.getElementById('p2panel').classList.toggle('hidden', !vs);
+  document.getElementById('p2panel').classList.toggle('hidden', !vs); vsPanelAplica();
   document.getElementById('vsclock').classList.toggle('hidden', !vs);
   document.getElementById('bottomhud').classList.toggle('hidden', vs);
   if (vs){
@@ -51756,7 +51836,7 @@ function abreCodigos(){
   codigosAbierto = true;
   running = false;                                       // pausa mientras está abierto
   for (const k in keys) keys[k] = false;                 // nada se queda pulsado
-  const pn = codigosPanel(); pn.classList.remove('botones'); pn.style.display = 'block';
+  const pn = codigosPanel(); pn.classList.remove('botones'); codigosExtras(pn); pn.style.display = 'block';
   pn.querySelector('#codigosMsg').textContent = ''; pn.querySelector('#codigosMsg').style.color = '';
   const inp = pn.querySelector('#codigosIn'); inp.value = ''; setTimeout(()=> inp.focus(), 0);
   sfx('ui');
