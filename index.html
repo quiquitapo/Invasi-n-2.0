@@ -1821,8 +1821,9 @@
   @media (prefers-reduced-motion: reduce){ #vidaPanel, #vidaPanel *, #vidaPanel.baja, #vidaPanel.golpe { animation:none !important; } }
   /* solo la ciudad, solo un jugador: fuera pestañas y selectores de mapa */
   #leyMapaIzq, #leyMapaDer { display:none !important; }
-  /* 2 jugadores: solo en PC */
-  @media (pointer: coarse), (hover: none){ #modeselect .mstabs, #panel2J { display:none !important; } }
+  /* 2 jugadores: también en el móvil, con el aviso de que mejor en PC */
+  .vspc { display:none; }
+  @media (pointer: coarse), (hover: none){ .vspc { display:block; } }
 
   /* ================================================================
      INVASIÓN 2.0 · INTERFAZ REDISEÑADA
@@ -2302,6 +2303,31 @@
   /* el panel del menú: sin desenfoque de lo de detrás (recalcularlo cada fotograma sobre un fondo vivo es carísimo) */
   #menu .panel { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; background:rgba(6,14,10,0.82); }
 
+  /* el viltrumita: busto pintado en el lienzo del retrato */
+  #vidaPanel.h-vil .vp-retrato { flex:0 0 42px; width:42px; height:46px; overflow:hidden; border-radius:12px 12px 10px 10px; background:#0a1230;
+    box-shadow:inset 0 0 6px rgba(0,0,0,0.7), 0 0 12px rgba(90,140,255,0.4), 0 0 0 2px #070a18, 0 0 0 3px rgba(110,150,255,0.55); animation:none; }
+  #vidaPanel.h-vil .vp-retrato::before, #vidaPanel.h-vil .vp-retrato::after { display:none; }
+  #vidaPanel.h-vil .vp-ojo, #vidaPanel.h-vil .vp-boca, #vidaPanel.h-vil .vp-ant { display:none; }
+  #vidaPanel.h-vil .vp-cv { display:block; width:50px; height:50px; margin:-25px 0 0 -25px; }
+  #vidaPanel.h-vil.baja .vp-retrato { animation:none; filter:none; box-shadow:inset 0 0 6px rgba(0,0,0,0.7), 0 0 14px rgba(255,60,40,0.5), 0 0 0 2px #180606, 0 0 0 3px rgba(255,80,60,0.7); }
+  #vidaPanel.h-vil.golpe .vp-retrato { filter:brightness(1.5) sepia(0.6) saturate(2.2) hue-rotate(-25deg); }
+
+  /* VS local en el móvil: aviso de que se juega mejor en PC */
+  .vspc { margin:4px auto 0; padding:3px 8px; width:fit-content; border-radius:6px; font-size:0.5rem; letter-spacing:1px; font-weight:800;
+          color:#ffd27a; background:rgba(60,36,4,0.7); border:1px solid #b88a2a; }
+  #avisoVsPc { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.72); }
+  #avisoVsPc.hidden { display:none; }
+  #avisoVsPc .avpc { width:min(92vw, 420px); padding:18px 18px 14px; border-radius:14px; text-align:center; color:#d8ffe4;
+          background:linear-gradient(180deg, rgba(14,26,18,0.97), rgba(6,12,8,0.97)); border:2px solid #d8a42a;
+          box-shadow:0 0 0 1px #000, 0 0 26px rgba(255,190,60,0.35); font-family:inherit; }
+  #avisoVsPc .avpcico { width:64px; height:44px; margin:0 auto 8px; display:block; }
+  #avisoVsPc h3 { margin:0 0 8px; font-size:0.95rem; letter-spacing:2px; color:#ffd27a; }
+  #avisoVsPc p { margin:0 0 8px; font-size:0.62rem; line-height:1.5; color:#bfe8cc; }
+  #avisoVsPc .avpcbtns { display:flex; gap:10px; justify-content:center; margin-top:12px; }
+  #avisoVsPc button { font-family:inherit; font-weight:800; letter-spacing:1px; font-size:0.66rem; padding:9px 14px; border-radius:9px; cursor:pointer; }
+  #avisoVsPc .avpcsi { background:linear-gradient(180deg,#ffcf5a,#c8861a); color:#2a1602; border:1px solid #ffe7a0; box-shadow:0 4px 0 #7a4c08; }
+  #avisoVsPc .avpcno { background:#0f2418; color:#7bffa0; border:1px solid #2fe86e; }
+
 </style>
 </head>
 <body>
@@ -2734,6 +2760,7 @@
       <div class="modecard" id="cardVs">
         <div class="modename">CONTRA OTRO JUGADOR</div>
         <div class="modetag">Duelo local · 2:30 · mismo dispositivo</div>
+        <div class="vspc">RECOMENDADO EN PC</div>
         <div class="modedesc" id="descVs">Tú contra un <b>amigo</b>: uno invade y el otro manda al ejército.</div>
         <div class="playrow">
           <canvas class="modeanim" id="animVs" width="230" height="130"></canvas>
@@ -8181,7 +8208,7 @@ function updateZoomLugar(dt){
 }
 function resetCiudadViva(){
   basuraSuelo.length = 0; _cp.n = 0; _ev.prev = 0; _ev.aviso = null; _ev.sirenaT = 6; vaporesCallejon.length = 0; _marcasArrastre.length = 0;
-  edifDentro = null; _vistas.length = 0; zoomLugarK = 1; portalesM = null; portalesI = null;
+  edifDentro = null; _vistas.length = 0; zoomLugarK = 1; portalesM = null; portalesI = null; arbolesAplastados.length = 0;
   for (const b of buildings){ b._aber = null; b._pst = null; b._grietas = null; b._vista = 0; b._poblado = false; }
 }
 // La partida de la cría empieza dentro de un callejón: la cámara lo encuadra.
@@ -8225,6 +8252,7 @@ function pintaVidaPro(){
     panel.style.setProperty('--vc0', SK.c[0]); panel.style.setProperty('--vc1', SK.c[1]); panel.style.setProperty('--vc2', SK.c[2]);
   }
   if (hero !== 'viltrum' && SK && SK.c && now - (_vp.cvT || 0) > 70){ _vp.cvT = now; retratoCria(SK, now/1000); }
+  else if (hero === 'viltrum' && now - (_vp.cvT || 0) > 70){ _vp.cvT = now; retratoVil(now/1000, f); }
 }
 // El retrato de la barra: la cría de verdad, en miniatura, dando pasitos.
 function retratoCria(SK, t){
@@ -12507,6 +12535,517 @@ function drawAmbInf(){
   ctx.restore();
 }
 
+// ================= RETRATO DEL VILTRUMITA (barra de vida) =================
+// Busto de frente pintado en el lienzo del retrato: traje con los colores de
+// la skin, cara con luz azul de lado, pelo negro de pinchos, ceño serio y
+// ojos que parpadean (y arden en rojo con los rayos). Con la vida baja se ve
+// el castigo: corte en la mejilla, moratón, sangre y dientes apretados.
+var _rvBg = null;
+function retratoVilFondo(W){
+  if (_rvBg && _rvBg.width === W) return _rvBg;
+  const c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(W*0.42, W*0.3, W*0.05, W*0.5, W*0.5, W*0.75);
+  gr.addColorStop(0, '#3a62c8'); gr.addColorStop(0.45, '#1a2c6a'); gr.addColorStop(1, '#060a1c');
+  g.fillStyle = gr; g.fillRect(0, 0, W, W);
+  g.fillStyle = 'rgba(200,220,255,0.7)';                       // unas estrellas
+  for (let i = 0; i < 14; i++){ const x = (Math.sin(i*91.7)*0.5 + 0.5)*W, y = (Math.sin(i*37.3 + 2)*0.5 + 0.5)*W*0.6; g.fillRect(x, y, 1.4, 1.4); }
+  return _rvBg = c;
+}
+function retratoVil(t, f){
+  const c = hudEl('vpCria'); if (!c) return;
+  const g = c.getContext('2d'), W = c.width;
+  let P; try { P = vilPaleta(); } catch(e){ return; }
+  const L = P.linea || '#1a1420', baja = f < 0.3, media = f < 0.6;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, W, W);
+  g.drawImage(retratoVilFondo(W), 0, 0);
+  g.scale(W/52, W/52);
+  const res = Math.sin(t*(baja ? 7 : 2.2));                     // respira (y jadea si está mal)
+  g.lineJoin = 'round'; g.lineCap = 'round';
+
+  // ---- hombros y traje ----
+  g.save(); g.translate(0, res*0.25);
+  g.fillStyle = P.traje;
+  g.beginPath(); g.moveTo(-2, 54); g.lineTo(-1, 46); g.quadraticCurveTo(4, 40.5, 15, 39.5); g.lineTo(37, 39.5);
+  g.quadraticCurveTo(48, 40.5, 53, 46); g.lineTo(54, 54); g.closePath(); g.fill();
+  g.strokeStyle = L; g.lineWidth = 0.9; g.stroke();
+  g.fillStyle = P.sombra;                                       // sombra del lado sin luz
+  g.beginPath(); g.moveTo(37, 39.5); g.quadraticCurveTo(48, 40.5, 53, 46); g.lineTo(54, 54); g.lineTo(40, 54); g.quadraticCurveTo(41, 46, 37, 39.5); g.fill();
+  g.fillStyle = P.banda || P.oscuro;                            // cuello del traje
+  g.beginPath(); g.moveTo(17.5, 39.6); g.quadraticCurveTo(26, 44.5, 34.5, 39.6); g.lineTo(33, 37.6); g.quadraticCurveTo(26, 41.6, 19, 37.6); g.closePath(); g.fill();
+  g.strokeStyle = L; g.lineWidth = 0.6; g.stroke();
+  g.strokeStyle = P.oscuro; g.lineWidth = 0.8;                  // costuras del pecho
+  g.beginPath(); g.moveTo(10, 46); g.quadraticCurveTo(18, 49, 22, 54); g.moveTo(42, 46); g.quadraticCurveTo(34, 49, 30, 54); g.stroke();
+  g.strokeStyle = 'rgba(150,190,255,0.45)'; g.lineWidth = 0.8;  // luz azul en el hombro
+  g.beginPath(); g.moveTo(-0.5, 46); g.quadraticCurveTo(4, 41.2, 14, 40.2); g.stroke();
+  g.restore();
+
+  g.save(); g.translate(0, res*0.45);
+  // ---- cuello ----
+  g.fillStyle = P.piel; g.fillRect(20.5, 30, 11, 10);
+  g.fillStyle = P.pielO;
+  g.beginPath(); g.moveTo(20.5, 31); g.quadraticCurveTo(26, 36.5, 31.5, 31); g.lineTo(31.5, 34.5); g.quadraticCurveTo(26, 38, 20.5, 34.5); g.fill();
+  g.fillRect(28.8, 30, 2.7, 10);
+  // ---- orejas ----
+  for (const s of [-1, 1]){
+    g.fillStyle = s < 0 ? P.piel : P.pielO;
+    g.beginPath(); g.ellipse(26 + s*10.6, 23.5, 1.9, 3.1, s*0.15, 0, Math.PI*2); g.fill();
+    g.strokeStyle = L; g.lineWidth = 0.55; g.stroke();
+    g.strokeStyle = shade(P.pielO, 0.8); g.lineWidth = 0.6;
+    g.beginPath(); g.arc(26 + s*10.6, 23.6, 1, s < 0 ? 1.8 : -1.3, s < 0 ? 4.4 : 1.3); g.stroke();
+  }
+  // ---- cara ----
+  const cara = ()=>{ g.beginPath(); g.moveTo(16, 17); g.quadraticCurveTo(15.6, 24, 16.8, 27.5); g.quadraticCurveTo(19, 33, 23, 35);
+    g.quadraticCurveTo(26, 36.2, 29, 35); g.quadraticCurveTo(33, 33, 35.2, 27.5); g.quadraticCurveTo(36.4, 24, 36, 17); g.closePath(); };
+  cara(); g.fillStyle = P.piel; g.fill();
+  g.save(); cara(); g.clip();
+  const sg = g.createLinearGradient(20, 0, 37, 0);              // sombra del lado derecho
+  sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.6, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(70,30,20,0.42)');
+  g.fillStyle = sg; g.fillRect(14, 10, 24, 28);
+  g.fillStyle = 'rgba(120,50,30,0.18)';                         // bajo los pómulos y la mandíbula
+  g.beginPath(); g.ellipse(32.2, 28.5, 2.4, 3.6, -0.3, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(26, 35.4, 6, 1.6, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = 'rgba(255,240,225,0.35)';                       // brillo en la frente y el pómulo
+  g.beginPath(); g.ellipse(22.5, 18.5, 3.2, 1.4, -0.2, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(20.2, 27, 1.6, 1.1, 0, 0, Math.PI*2); g.fill();
+  g.restore();
+  cara(); g.strokeStyle = L; g.lineWidth = 0.8; g.stroke();
+  g.strokeStyle = 'rgba(150,190,255,0.6)'; g.lineWidth = 0.7;   // luz azul del borde
+  g.beginPath(); g.moveTo(16.2, 18); g.quadraticCurveTo(15.8, 24, 16.9, 27.5); g.quadraticCurveTo(18.6, 31.6, 21.4, 33.8); g.stroke();
+
+  // ---- ojos ----
+  const parpadea = (t % 4.3) < 0.12, rayos = typeof rayosOn !== 'undefined' && rayosOn;
+  for (const s of [-1, 1]){
+    const ox = 26 + s*4.6, oy = 23.6;
+    if (parpadea && !rayos){
+      g.strokeStyle = L; g.lineWidth = 0.9; g.beginPath(); g.moveTo(ox - 2.6, oy); g.quadraticCurveTo(ox, oy + 0.9, ox + 2.6, oy); g.stroke();
+      continue;
+    }
+    g.fillStyle = '#f4efe8';
+    g.beginPath(); g.moveTo(ox - 2.8, oy + 0.1); g.quadraticCurveTo(ox - s*0.6, oy - 1.9, ox + 2.8, oy - 0.2); g.quadraticCurveTo(ox, oy + 1.5, ox - 2.8, oy + 0.1); g.fill();
+    g.fillStyle = rayos ? '#ff3a24' : '#3c5a8a';
+    g.beginPath(); g.arc(ox + s*0.1, oy - 0.1, 1.25, 0, Math.PI*2); g.fill();
+    g.fillStyle = rayos ? '#ffe0c8' : '#10131c';
+    g.beginPath(); g.arc(ox + s*0.1, oy - 0.1, 0.6, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(ox - 0.6 + s*0.1, oy - 1, 0.6, 0.6);
+    g.strokeStyle = L; g.lineWidth = 0.95;                      // párpado de arriba, marcado
+    g.beginPath(); g.moveTo(ox - 3, oy + 0.2); g.quadraticCurveTo(ox - s*0.6, oy - 2.1, ox + 3, oy - 0.3); g.stroke();
+    if (rayos){
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const k = 0.6 + 0.4*Math.sin(t*30);
+      g.fillStyle = 'rgba(255,60,30,' + 0.45*k + ')'; g.beginPath(); g.arc(ox, oy, 3.6, 0, Math.PI*2); g.fill();
+      g.fillStyle = 'rgba(255,200,170,' + 0.5*k + ')'; g.beginPath(); g.arc(ox, oy, 1.6, 0, Math.PI*2); g.fill();
+      g.restore();
+    }
+  }
+  // ---- cejas: hundidas hacia el centro, gesto serio ----
+  g.fillStyle = P.pelo;
+  for (const s of [-1, 1]){
+    g.beginPath(); g.moveTo(26 + s*1.4, 21.4); g.lineTo(26 + s*7.6, 19.4); g.lineTo(26 + s*7.8, 20.4); g.lineTo(26 + s*1.6, 22.5); g.closePath(); g.fill();
+  }
+  g.strokeStyle = 'rgba(90,40,30,0.35)'; g.lineWidth = 0.6;     // entrecejo
+  g.beginPath(); g.moveTo(25.3, 21.6); g.lineTo(25.6, 23); g.moveTo(26.7, 21.6); g.lineTo(26.4, 23); g.stroke();
+  // ---- nariz ----
+  g.strokeStyle = shade(P.pielO, 0.85); g.lineWidth = 0.75;
+  g.beginPath(); g.moveTo(27.2, 23.8); g.quadraticCurveTo(28.2, 27, 28.1, 28.4); g.quadraticCurveTo(27, 29.2, 25.2, 28.7); g.stroke();
+  g.fillStyle = 'rgba(255,240,225,0.4)'; g.fillRect(25.6, 24.2, 0.8, 3.4);
+  // ---- boca ----
+  if (baja){                                                    // dientes apretados
+    g.fillStyle = '#4a1a14'; g.beginPath(); g.ellipse(26, 31.4, 3.4, 1.3, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#eee6da'; g.fillRect(23.2, 30.8, 5.6, 1.2);
+    g.strokeStyle = 'rgba(80,60,50,0.6)'; g.lineWidth = 0.3;
+    g.beginPath(); for (let x = 24.2; x < 28.6; x += 1.1){ g.moveTo(x, 30.8); g.lineTo(x, 32); } g.stroke();
+  } else {
+    g.strokeStyle = '#7a3a2e'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(23, 31.4); g.quadraticCurveTo(26, 30.7, 29.2, 31.6); g.stroke();
+    g.strokeStyle = 'rgba(120,50,35,0.35)'; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(24.6, 32.8); g.lineTo(27.6, 32.8); g.stroke();
+  }
+  if (P.regente){                                               // bigote del regente
+    g.fillStyle = P.pelo; g.beginPath(); g.moveTo(22.2, 31.2); g.quadraticCurveTo(24, 28.6, 26, 29.6); g.quadraticCurveTo(28, 28.6, 29.8, 31.2);
+    g.quadraticCurveTo(28, 30.4, 26, 30.6); g.quadraticCurveTo(24, 30.4, 22.2, 31.2); g.fill();
+  }
+  // ---- daño ----
+  if (media){
+    g.strokeStyle = 'rgba(170,20,20,0.85)'; g.lineWidth = 0.6;   // corte en la mejilla
+    g.beginPath(); g.moveTo(31.4, 26.2); g.lineTo(33.4, 27.6); g.stroke();
+  }
+  if (baja){
+    g.fillStyle = 'rgba(110,40,90,0.35)';                        // moratón en el ojo
+    g.beginPath(); g.ellipse(21.4, 24.6, 3.4, 2.4, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#b01818';                                     // un hilo de sangre desde la frente
+    g.beginPath(); g.moveTo(31, 16.5); g.quadraticCurveTo(32.2, 19, 31.8, 21.6); g.quadraticCurveTo(31.6, 22.6, 31.2, 21.6); g.quadraticCurveTo(30.8, 19.4, 30.2, 17); g.fill();
+    const gota = (t*0.6) % 1;                                    // y otro de la comisura
+    g.beginPath(); g.moveTo(28.6, 31.8); g.lineTo(29.2, 33 + gota*2.4); g.lineTo(28.4, 33 + gota*2.4); g.closePath(); g.fill();
+  }
+
+  // ---- pelo: casco negro de pinchos, con flequillo en mechones ----
+  const pelo = P.regente
+    ? [[15.4,22],[14.6,16],[16,10.4],[20,6.6],[26,5.4],[32,6.6],[36,10.4],[37.4,16],[36.6,22],[35.6,17.6],[33,14.6],[29,13.8],[26,14.6],[22,14],[18.6,15],[16.4,17.8]]
+    : [[15.2,22.6],[14,17.4],[11.8,14.6],[14.8,13.4],[13.6,9.6],[17.6,9.4],[17.8,5.4],[21.6,7.4],[24.4,3.2],[27,6.6],[30.6,3.6],[32,7.6],[36.4,6.4],
+       [35.6,10.2],[39.6,11.2],[37.4,14.2],[38.4,18],[36.8,22.4],[35.6,18.6],[34.6,17.6],[33.6,19.4],[32,16],[30.4,18.4],[29,15.6],[27.2,18.6],
+       [25.6,15.8],[23.6,18.8],[22.4,16],[20.4,18.6],[19.4,16.4],[17.6,18.4],[16.6,17.8]];
+  g.fillStyle = P.pelo;
+  g.beginPath(); pelo.forEach((q, i)=> i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill();
+  g.strokeStyle = L; g.lineWidth = 0.7; g.stroke();
+  g.strokeStyle = 'rgba(120,140,190,0.55)'; g.lineWidth = 0.7;  // reflejos azulados en los mechones
+  g.beginPath();
+  if (P.regente){ g.moveTo(19, 9.6); g.quadraticCurveTo(25, 7, 31, 8.6); g.moveTo(17.4, 12.6); g.quadraticCurveTo(24, 9.6, 33, 11.4); }
+  else { g.moveTo(18.6, 10.6); g.lineTo(21, 13.4); g.moveTo(24, 6.8); g.lineTo(24.6, 11.6); g.moveTo(29.6, 7.2); g.lineTo(28.6, 11.4); g.moveTo(16, 14.4); g.lineTo(18, 15.4); }
+  g.stroke();
+  g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ================= LOS JEFES PESADOS APLASTAN ÁRBOLES =================
+// El tanque de fuego, el Omnidroide, el Artillero y el cañón de asedio pasan
+// por encima de los árboles: el árbol cruje, cae hacia un lado, queda
+// aplastado contra el suelo (con sus astillas y hojas) y en la acera queda el
+// alcorque vacío. El árbol tumbado se pinta una sola vez en su propio lienzo.
+var APLASTA_TIPOS = { flametank:[0.42, 0.34], omni:[0.46, 0.4], artillero:[0.42, 0.34], siege:[0.44, 0.42] };
+var arbolesAplastados = [];
+var ARB_APL_T = 45, ARB_APL_MAX = 40;
+
+function arbolAplastadoCv(t, lado){
+  const w = t.w || 40, h = t.h || 54;
+  const W = Math.ceil(h*1.25 + 16), H = Math.ceil(w*0.9 + 14);
+  const c = document.createElement('canvas'); c.width = W*2; c.height = H*2;
+  const g = c.getContext('2d'); g.scale(2, 2);
+  let R = (t.x*13.7 + t.y*7.3) % 1; const rnd = ()=>{ R = (R*9301 + 0.49297) % 1; return R; };
+  const bx = lado > 0 ? 8 : W - 8, by = H*0.55;               // la base del tronco
+  // sombra aplastada
+  g.fillStyle = 'rgba(0,0,0,0.22)';
+  g.beginPath(); g.ellipse(W/2, by + 3, W*0.46, H*0.3, 0, 0, Math.PI*2); g.fill();
+  // el árbol, tumbado hacia un lado y chafado
+  const s = typeof sprites !== 'undefined' && sprites.tree;
+  g.save();
+  g.translate(bx, by); g.rotate(lado*Math.PI/2*0.94); g.scale(0.62, 1);
+  if (s && s.img && s.img.complete && s.img.naturalWidth && !esAlien() && !esInfierno()){
+    g.drawImage(s.img, -w/2, -h*0.92, w, h);
+  } else {
+    g.fillStyle = esAlien() ? '#8a5ad8' : esInfierno() ? '#3a2a22' : '#5c8a3a';
+    g.beginPath(); g.arc(0, -h*0.6, w*0.42, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#6b4a2a'; g.fillRect(-2.5, -h*0.35, 5, h*0.35);
+  }
+  g.restore();
+  // oscurecido: ya no le da el sol por arriba
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(30,24,16,0.32)'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  // astillas del tronco partido
+  g.fillStyle = '#8a6a44';
+  for (let i = 0; i < 5; i++) g.fillRect(bx - 4 + rnd()*8, by - 3 + rnd()*6, 2 + rnd()*2, 1.2);
+  g.fillStyle = 'rgba(30,26,22,0.18)';                         // la copa, chafada: una mancha más oscura en el centro
+  g.beginPath(); g.ellipse(W/2 + lado*W*0.08, by - 1, W*0.22, H*0.2, 0, 0, Math.PI*2); g.fill();
+  // hojas y ramitas sueltas
+  for (let i = 0; i < 16; i++){
+    g.fillStyle = esInfierno() ? '#4a3026' : esAlien() ? '#b07aff' : (rnd() < 0.5 ? '#5f8a3a' : '#7aa046');
+    g.fillRect(rnd()*W, rnd()*H, 2, 1.5);
+  }
+  g.strokeStyle = '#6b4a2a'; g.lineWidth = 1;
+  for (let i = 0; i < 3; i++){ const x = rnd()*W, y = rnd()*H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd()*8 - 4, y + rnd()*4 - 2); g.stroke(); }
+  return { cv: c, W, H };
+}
+
+function aplastaArbol(t, e){
+  if (t.dead) return;
+  const lado = (t.x >= e.x ? 1 : -1);
+  t.dead = true;
+  if (!t.uprooted){ t.uprooted = true; planters.push({ x: t.x, y: t.y, w: 44, h: 20 }); }
+  const im = arbolAplastadoCv(t, lado);
+  arbolesAplastados.push({ x: t.x + lado*im.W*0.36, y: t.y + 2, im, t: 0 });
+  if (arbolesAplastados.length > ARB_APL_MAX) arbolesAplastados.shift();
+  addParticles(t.x, t.y - 20, esInfierno() ? '#4a3026' : esAlien() ? '#b07aff' : '#5c8a3a', 14, 160);
+  addParticles(t.x, t.y - 4, '#6b4a2a', 8, 120);
+  sfxEn('crack', t.x, t.y, 0.8);
+  if (dist(player.x, player.y, t.x, t.y) < 380) shake(3, 0.12);
+}
+
+function updateAplastaArboles(dt){
+  for (let i = arbolesAplastados.length - 1; i >= 0; i--){
+    const a = arbolesAplastados[i]; a.t += dt;
+    if (a.t > ARB_APL_T) arbolesAplastados.splice(i, 1);
+  }
+  if (!trees.length) return;
+  for (let j = 0; j < enemies.length; j++){
+    const e = enemies[j], k = APLASTA_TIPOS[e.type];
+    if (!k || e.dead || e.held || e.thrown || (e.alt || 0) > 4) continue;
+    const kk = e.esc || 1, rx = (e.w || 100)*k[0]*kk, ry = (e.h || 80)*k[1]*kk;
+    for (let i = 0; i < trees.length; i++){
+      const t = trees[i];
+      if (t.dead || t.held || t.thrown) continue;
+      const dx = (t.x - e.x)/rx, dy = (t.y - e.y)/ry;
+      if (dx*dx + dy*dy < 1) aplastaArbol(t, e);
+    }
+  }
+}
+
+function drawArbolesAplastados(){
+  if (!arbolesAplastados.length) return;
+  for (const a of arbolesAplastados){
+    const W = a.im.W, H = a.im.H;
+    if (a.x + W < camX || a.x - W > camX + VW || a.y + H < camY || a.y - H > camY + VH) continue;
+    const s = S(a.x, a.y), al = Math.min(1, (ARB_APL_T - a.t)/3, a.t/0.15);
+    if (al <= 0) continue;
+    ctx.globalAlpha = al;
+    ctx.drawImage(a.im.cv, s.x - W/2, s.y - H*0.55, W, H);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ================= EL ARTILLERO: NUEVO CICLO DE ATAQUE =================
+// 1) ZONA: marca en el suelo un área donde estás (aviso de un segundo).
+// 2) RÁFAGAS: la minigun la llena de balas en ráfagas rapidísimas.
+// 3) MISILES: suelta su andanada marcada alrededor tuyo.
+// 4) SE MUEVE: rueda a un flanco, arrasando lo que pisa.
+// 5) EMBESTIDA: avisa el pasillo y lo arrasa; luego se repara un momento
+//    (un golpe le corta la reparación) y vuelve a empezar con otra zona.
+var ART_ZONA_RX = 140, ART_ZONA_RY = 92;
+var ART_ZONA_AVISO = 1.0;
+var ART_RAF_N = 4, ART_RAF_BALAS = 10, ART_RAF_DT = 0.042, ART_RAF_PAUSA = 0.3;
+var ART_RAF_VEL = 660, ART_RAF_DMG = 7;
+var ART_MUEVE_T = 2.6, ART_MUEVE_VEL = 3.2;     // veces su velocidad
+var ART_CURA_MAX = 3.5;
+
+function artEmpiezaZona(e){
+  e.fase = 'zona'; e.faseT = ART_ZONA_AVISO;
+  e.zona = { x: clamp(player.x, 60, WORLD_W - 60), y: clamp(player.y, 60, WORLD_H - 60), t: 0, fin: -1 };
+  sfxEn('deny', e.x, e.y, 0.6);
+}
+function artLanzaMisiles(e){
+  for (let i = 0; i < ART_MIS_N; i++){
+    const a3 = rand(0, Math.PI*2), r3 = rand(0, 190);
+    e.marcas.push({ x: clamp(player.x + Math.cos(a3)*r3, 40, WORLD_W-40),
+                    y: clamp(player.y + Math.sin(a3)*r3, 40, WORLD_H-40),
+                    t: ART_MIS_AVISO + i*0.12 });
+  }
+  sfx('shoot');
+}
+function artMarcasUpdate(e, dt){
+  for (let i = e.marcas.length - 1; i >= 0; i--){
+    const m = e.marcas[i];
+    m.t -= dt;
+    if (m.t > 0) continue;
+    e.marcas.splice(i, 1);
+    bumDisparo(()=> explode(m.x, m.y, ART_MIS_R, ART_MIS_DMG, false, true));
+    artFuego(m.x, m.y, ART_MIS_R);
+  }
+}
+function artImpactosUpdate(e, dt){
+  if (!e.impactos) return;
+  for (let i = e.impactos.length - 1; i >= 0; i--){
+    const m = e.impactos[i];
+    m.t -= dt;
+    if (m.t > 0) continue;
+    e.impactos.splice(i, 1);
+    addParticles(m.x, m.y, Math.random() < 0.5 ? '#ffd36b' : '#b8ad98', 2, 90);
+  }
+}
+function artTiroZona(e){
+  const Z = e.zona, m = artBoca(e);
+  const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random());
+  const tx = Z.x + Math.cos(a)*ART_ZONA_RX*r, ty = Z.y + Math.sin(a)*ART_ZONA_RY*r;
+  const d = Math.hypot(tx - m.x, ty - m.y);
+  const b = mkBullet(e, Math.atan2(ty - m.y, tx - m.x), ART_RAF_VEL, ART_RAF_DMG, '#ffe27b', 4);
+  b.x = m.x; b.y = m.y; b.life = d/ART_RAF_VEL + 0.03;
+  bullets.push(b);
+  (e.impactos || (e.impactos = [])).push({ x: tx, y: ty, t: b.life });
+  e.flashT = 0.07;
+  sfxEn('tiroTF', m.x, m.y, 0.75);
+}
+function artRetrocede(e, dt, d, ang){
+  if (d >= ART_HUIR) return;
+  e.x = clamp(e.x - Math.cos(ang)*e.speed*dt, 60, WORLD_W-60);
+  e.y = clamp(e.y - Math.sin(ang)*e.speed*dt, 60, WORLD_H-60);
+  artPolvo(e, dt, -Math.cos(ang), -Math.sin(ang));
+}
+
+function updateArtillero(e, dt, d, ang){
+  if (e.golpeadoT > 0) e.golpeadoT -= dt;
+  if (e.flashT > 0) e.flashT -= dt;
+  artMarcasUpdate(e, dt);
+  artImpactosUpdate(e, dt);
+  if (e.zona && e.zona.fin >= 0){ e.zona.fin -= dt; if (e.zona.fin < 0) e.zona = null; }
+
+  // ---- embestida en curso ----
+  if (e.fase === 'aviso'){
+    e.faseT -= dt;
+    if (e.faseT <= 0){
+      e.fase = 'arrasa';
+      e.faseT = ART_CARGA_LEN / ART_CARGA_VEL;
+      sfx('bigboom'); shake(14, 0.4);
+    }
+    return;                                  // quieto mientras avisa
+  }
+  if (e.fase === 'arrasa'){
+    e.faseT -= dt;
+    e.x = clamp(e.x + e.rumboX*ART_CARGA_VEL*dt, 60, WORLD_W-60);
+    e.y = clamp(e.y + e.rumboY*ART_CARGA_VEL*dt, 60, WORLD_H-60);
+    e.facing = e.rumboX >= 0 ? 1 : -1;
+    if (Math.random() < 0.6) addParticles(e.x - e.rumboX*70, e.y - e.rumboY*70, '#ff8a2b', 2, 200);
+    artPolvo(e, dt*2.5, e.rumboX, e.rumboY);
+    const rr = ART_CARGA_W/2;
+    for (const pool of [civilians, enemies]){
+      for (let i = 0; i < pool.length; i++){ const t = pool[i];
+        if (t.dead || t.held || t === e) continue;
+        if (dist(t.x, t.y, e.x, e.y) > rr + 30) continue;
+        damageEnemy(t, esBlindado(t) ? 260*dt : 9999, t.x, t.y);
+      }
+    }
+    for (let i = 0; i < cars.length; i++){ const c = cars[i];
+      if (c.dead || c.held) continue;
+      if (dist(c.x, c.y, e.x, e.y) < rr + 30) autoAbatido(c);
+    }
+    for (const pool of [lamps, trash, benches]){
+      for (let i = 0; i < pool.length; i++){ const o = pool[i];
+        if (o.dead || o.held || o.thrown) continue;
+        if (dist(o.x, o.y, e.x, e.y) < rr) propAbatido(o);
+      }
+    }
+    for (let i = 0; i < trees.length; i++){ const o = trees[i];
+      if (!o.dead && !o.held && !o.thrown && dist(o.x, o.y, e.x, e.y) < rr) aplastaArbol(o, e);
+    }
+    artAplasta(e, dt, 520);
+    if (dist(player.x, player.y, e.x, e.y) < rr + 20){
+      hp = clamp(hp - recibe(ART_CARGA_DMG*dt), 0, maxHp());
+      p2Gain(ART_CARGA_DMG*dt); shake(10, 0.2);
+    }
+    if (e.faseT <= 0){ e.fase = 'curando'; e.curando = 0; }
+    return;
+  }
+  if (e.fase === 'curando'){
+    if (e.golpeadoT > 0){ artEmpiezaZona(e); return; }
+    e.curando += dt;
+    e.hp = Math.min(e.maxhp, e.hp + ART_CURA_DPS*dt);
+    if (Math.random() < 0.35) addParticles(e.x + rand(-40,40), e.y + rand(-30,20), '#7bffa0', 1, 80);
+    if (e.hp >= e.maxhp || e.curando > ART_CURA_MAX) artEmpiezaZona(e);
+    return;
+  }
+
+  artAplasta(e, dt, 150);
+  if (!e.fase || e.fase === 'quieto') artEmpiezaZona(e);
+
+  // ---- 1) marca la zona ----
+  if (e.fase === 'zona'){
+    e.faseT -= dt; e.zona.t += dt;
+    e.facing = e.zona.x >= e.x ? 1 : -1;
+    artRetrocede(e, dt, d, ang);
+    if (e.faseT <= 0){ e.fase = 'rafagas'; e.rafN = ART_RAF_N; e.rafB = ART_RAF_BALAS; e.rafT = 0; }
+    return;
+  }
+  // ---- 2) ráfagas que llenan la zona de balas ----
+  if (e.fase === 'rafagas'){
+    e.zona.t += dt;
+    e.facing = e.zona.x >= e.x ? 1 : -1;
+    e.rafT -= dt;
+    while (e.rafT <= 0 && e.rafN > 0){
+      artTiroZona(e);
+      if (--e.rafB <= 0){ e.rafN--; e.rafB = ART_RAF_BALAS; e.rafT += ART_RAF_PAUSA; }
+      else e.rafT += ART_RAF_DT;
+    }
+    if (e.rafN <= 0){
+      e.zona.fin = 0.45;
+      e.fase = 'misiles'; e.faseT = 0;
+      artLanzaMisiles(e);
+    }
+    return;
+  }
+  // ---- 3) misiles: espera a que caigan ----
+  if (e.fase === 'misiles'){
+    e.faseT += dt;
+    e.facing = Math.cos(ang) >= 0 ? 1 : -1;
+    artRetrocede(e, dt, d, ang);
+    if (e.marcas.length === 0 && e.faseT > 0.4){
+      // 4) a un flanco, a buena distancia
+      const a0 = Math.atan2(e.y - player.y, e.x - player.x) + (Math.random() < 0.5 ? -1 : 1)*rand(0.8, 1.3);
+      e.destX = clamp(player.x + Math.cos(a0)*360, 80, WORLD_W - 80);
+      e.destY = clamp(player.y + Math.sin(a0)*360, 80, WORLD_H - 80);
+      e.fase = 'mueve'; e.faseT = ART_MUEVE_T;
+    }
+    return;
+  }
+  // ---- 4) se mueve ----
+  if (e.fase === 'mueve'){
+    e.faseT -= dt;
+    const dx = e.destX - e.x, dy = e.destY - e.y, dd = Math.hypot(dx, dy);
+    if (dd > 12){
+      const v = Math.min(dd, e.speed*ART_MUEVE_VEL*dt);
+      e.x = clamp(e.x + dx/dd*v, 60, WORLD_W-60); e.y = clamp(e.y + dy/dd*v, 60, WORLD_H-60);
+      e.facing = dx >= 0 ? 1 : -1;
+      artPolvo(e, dt*1.6, dx, dy);
+    }
+    if (dd <= 12 || e.faseT <= 0){
+      // ---- 5) embestida ----
+      e.fase = 'aviso'; e.faseT = ART_CARGA_AVI;
+      const a2 = Math.atan2(player.y - e.y, player.x - e.x);
+      e.rumboX = Math.cos(a2); e.rumboY = Math.sin(a2);
+      e.facing = e.rumboX >= 0 ? 1 : -1;
+      sfx('deny');
+    }
+    return;
+  }
+}
+
+// La zona marcada: se dibuja creciendo con un borde discontinuo que gira y
+// una mira; durante las ráfagas late en rojo y se llena de agujeros de bala.
+function drawArtZona(e){
+  const Z = e.zona; if (!Z) return;
+  const s = S(Z.x, Z.y), rx = ART_ZONA_RX, ry = ART_ZONA_RY;
+  const fin = Z.fin >= 0 ? Z.fin/0.45 : 1;
+  const disp = e.fase === 'rafagas' || Z.fin >= 0;
+  const p = disp ? 1 : clamp(Z.t/ART_ZONA_AVISO, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = (disp ? 0.2 + 0.1*Math.sin(gameTime*26) : 0.08 + p*0.14)*fin;
+  ctx.fillStyle = disp ? '#ff3a1a' : '#ff6a2b';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y, rx*(disp ? 1 : p), ry*(disp ? 1 : p), 0, 0, Math.PI*2); ctx.fill();
+  // rayado de peligro
+  ctx.globalAlpha = (disp ? 0.22 : 0.12)*fin;
+  ctx.save(); ctx.beginPath(); ctx.ellipse(s.x, s.y, rx, ry, 0, 0, Math.PI*2); ctx.clip();
+  ctx.strokeStyle = '#ffd257'; ctx.lineWidth = 5;
+  const off = (gameTime*30) % 22;
+  ctx.beginPath(); for (let x = -rx - ry; x < rx + ry; x += 22){ ctx.moveTo(s.x + x + off, s.y - ry); ctx.lineTo(s.x + x + off - ry*2, s.y + ry); } ctx.stroke();
+  ctx.restore();
+  // borde
+  ctx.globalAlpha = (0.65 + 0.3*Math.sin(gameTime*(disp ? 30 : 12)))*fin;
+  ctx.strokeStyle = disp ? '#ff4a2a' : '#ffd257'; ctx.lineWidth = 3;
+  ctx.setLineDash(disp ? [] : [16, 10]); ctx.lineDashOffset = -gameTime*40;
+  ctx.beginPath(); ctx.ellipse(s.x, s.y, rx, ry, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+  // mira
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff0c0';
+  const c = 12 + (1 - p)*20;
+  ctx.beginPath(); ctx.moveTo(s.x - c - 8, s.y); ctx.lineTo(s.x - c + 4, s.y); ctx.moveTo(s.x + c + 8, s.y); ctx.lineTo(s.x + c - 4, s.y);
+  ctx.moveTo(s.x, s.y - c*0.66 - 6); ctx.lineTo(s.x, s.y - c*0.66 + 3); ctx.moveTo(s.x, s.y + c*0.66 + 6); ctx.lineTo(s.x, s.y + c*0.66 - 3); ctx.stroke();
+  ctx.restore();
+}
+
+// ================= VS LOCAL EN EL MÓVIL =================
+// Se puede jugar, pero antes avisa de que en PC se juega mejor (una vez por sesión).
+var _avisoVsVisto = false;
+function vsEnMovil(){
+  try { return esTelefono() || tactil() || matchMedia('(pointer: coarse)').matches; } catch(e){ return false; }
+}
+function avisoVsMovil(sigue){
+  if (!vsEnMovil() || _avisoVsVisto){ sigue(); return; }
+  let el = document.getElementById('avisoVsPc');
+  if (!el){
+    el = document.createElement('div'); el.id = 'avisoVsPc'; el.className = 'hidden';
+    el.innerHTML = '<div class="avpc" role="dialog" aria-modal="true">' +
+      '<svg class="avpcico" viewBox="0 0 64 44" aria-hidden="true"><rect x="6" y="3" width="52" height="30" rx="3" fill="#0b1a10" stroke="#7bffa0" stroke-width="2.5"/>' +
+      '<path d="M22 41h20M32 33v8" stroke="#7bffa0" stroke-width="2.5" stroke-linecap="round"/><path d="M16 24l8-9 7 6 9-10 8 8" fill="none" stroke="#ffd27a" stroke-width="2.5" stroke-linejoin="round"/></svg>' +
+      '<h3>RECOMENDADO EN PC</h3>' +
+      '<p>El duelo local se disfruta mucho más en un computador: pantalla grande, teclado y ratón, y cada jugador con su propio control.</p>' +
+      '<p>En el móvil, el <b>Jugador 1</b> usa los controles táctiles y el <b>Jugador 2</b> manda al ejército tocando las unidades de su panel.</p>' +
+      '<div class="avpcbtns"><button type="button" class="avpcno" id="avisoVsNo">VOLVER</button><button type="button" class="avpcsi" id="avisoVsSi">JUGAR IGUAL</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector('#avisoVsNo').addEventListener('click', ()=>{ sfx('ui'); el.classList.add('hidden'); });
+  }
+  el.querySelector('#avisoVsSi').onclick = ()=>{ sfx('ui'); _avisoVsVisto = true; el.classList.add('hidden'); sigue(); };
+  el.classList.remove('hidden');
+  sfx('ui');
+}
+
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
 // El banco: raro al generar la ciudad, algo más probable al reconstruirla.
@@ -14478,8 +15017,8 @@ const BOSS_REST    = 45;      // segundos de tregua tras derrotarlo
 // y con más probabilidad cada segundo.
 const BOSS_SCORE_CIUDAD = 5600, BOSS_REST_CIUDAD = 30, BOSS_CHANCE_CIUDAD = 1.45;
 function enCiudad(){ return !esAlien() && !esInfierno(); }
-const FLAME_AIM    = 3.0;    // segundos calculando
-const FLAME_LOCK   = 1.0;    // segundos con el objetivo fijo
+const FLAME_AIM    = 2.3;    // segundos calculando
+const FLAME_LOCK   = 0.75;    // segundos con el objetivo fijo
 const FLAME_FIRE   = 1.1;    // duración de la llamarada
 const FLAME_LEN    = 430;    // alcance del cono
 const FLAME_SPREAD = 0.34;   // medio ángulo del cono
@@ -15227,6 +15766,7 @@ function drawArtAvisos(){
         ctx.globalAlpha = 1;
       }
     }
+    drawArtZona(e);
     if (e.fase === 'aviso'){
       const p = clamp(1 - e.faseT / ART_CARGA_AVI, 0, 1);
       const s2 = S(e.x, e.y);
@@ -16769,7 +17309,7 @@ function updateSuperX(e, dt, d, ang){
 }
 
 // Rutina completa del ARTILLERO.
-function updateArtillero(e, dt, d, ang){
+function updateArtilleroViejo(e, dt, d, ang){
   if (e.golpeadoT > 0) e.golpeadoT -= dt;
 
   // ---- embestida en curso ----
@@ -22679,10 +23219,10 @@ const BESTIARY = [
     states:[['superx','En vuelo']] },
   { id:'artillero', name:'EL ARTILLERO', hp:1800, dmg:'misiles, minigun y embestida', sprite:'artOk',
     verb:'DERROTADOS',
-    desc:'Huye ametrallándote, llena el suelo de zonas en llamas y arrasa un pasillo a toda velocidad. <b>Golpéalo mientras se repara</b> con los ojos cerrados: un golpe le corta la reparación.',
+    desc:'Marca una zona y la llena de balas con ráfagas de minigun, suelta sus misiles, se reposiciona y arrasa un pasillo a toda velocidad. <b>Golpéalo mientras se repara</b> con los ojos cerrados: un golpe le corta la reparación.',
     states:[['artOk','En guardia'],['artRun','Arrasando'],['artHeal','Reparándose']] },
   { id:'flametank', name:'TANQUE DE FUEGO', hp:2000, dmg:'46/s + quemadura · ametralladora', sprite:'flametank',
-    desc:'Mini jefe desde los 6.850 puntos: frena los refuerzos mientras vive. Te sigue con un cono 3 segundos, lo fija y suelta la llamarada. <b>Pégate a él</b> o bombardéalo con objetos.' },
+    desc:'Mini jefe desde los 6.850 puntos: frena los refuerzos mientras vive. Te sigue con un cono un par de segundos mientras te ametralla, lo fija y suelta la llamarada. <b>Pégate a él</b> o bombardéalo con objetos.' },
   { id:'plane', name:'CAZA', hp:90, dmg:'28 por misil (recto)', sprite:'plane',
     desc:'Pasa como un rayo, da la vuelta y suelta un misil recto. Frágil y agarrable si calculas el momento.' },
   { id:'omni', name:'OMNIDROIDE', hp:2300, dmg:'52/s el rayo', sprite:null,
@@ -36965,6 +37505,8 @@ function piezasDe(h, modo){
 function applyUIPositions(){
   const cont = document.getElementById('actionBtns');
   if (cont) cont.classList.add('free');
+  const _pp = document.getElementById('p2panel');
+  const _pw = vsLocalTelefono() ? ((_pp && _pp.offsetWidth) || Math.min(190, innerWidth*0.32)) + 6 : 0;   // en el duelo del teléfono, a la izquierda del panel del J2
   for (const p of piezasDe(hero, uiModo())){
     const el = document.getElementById(p.el);
     if (!el) continue;
@@ -36972,7 +37514,7 @@ function applyUIPositions(){
     const w = el.offsetWidth  || (p.id === 'p2btn' ? 200 : p.id === 'p2cam' ? 46 : (p.id === 'p2joy' ? JOY_SIZE : ACT_SIZE));
     const h = el.offsetHeight || (p.id === 'p2btn' ? 46  : p.id === 'p2cam' ? 46 : (p.id === 'p2joy' ? JOY_SIZE : ACT_SIZE));
     el.style.position = 'absolute';
-    el.style.left = (clamp(fx, 0.02, 0.98)*CW - w/2) + 'px';
+    el.style.left = (clamp(fx, 0.02, 0.98)*(CW - _pw) - w/2) + 'px';
     el.style.top  = (clamp(fy, 0.02, 0.98)*CH - h/2) + 'px';
     el.style.right = 'auto'; el.style.bottom = 'auto';
   }
@@ -45827,7 +46369,7 @@ function drawEnemyBase(e){
       }
     }
     if (e.type === 'artillero'){
-      const k = e.fase === 'arrasa' ? 'artRun' : e.fase === 'curando' ? 'artHeal' : 'artOk';
+      const k = (e.fase === 'arrasa' || e.fase === 'mueve') ? 'artRun' : e.fase === 'curando' ? 'artHeal' : 'artOk';
       if (drawSpriteAnim(k, sprAnimPaso(e, e.flashT > 0), s.x, dy, e.w, e.h, e.facing, e.rot)){
         if (e.flashT > 0 && luzAmarilla){              // fogonazo en la boca del cañón
           const kk = e.esc || 1, bx = s.x + (e.facing || 1)*96*kk, by = dy + 32*kk;
@@ -46370,7 +46912,7 @@ function draw(){
   drawPlanters(); drawLamps();
   // Las zonas marcadas del Artillero van DESPUÉS de los edificios: si no, los
   // escombros las tapaban justo donde más falta hace verlas.
-  drawRestosSuelo(); drawFuegos(); drawArtAvisos(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
+  drawRestosSuelo(); drawArbolesAplastados(); drawFuegos(); drawArtAvisos(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
 
   // Solo se encolan los objetos visibles: con ~200 props fuera de pantalla,
   // esto evita cientos de entradas y llamadas de dibujo por fotograma.
@@ -48237,7 +48779,7 @@ function pasoBucle(t){
   Online.dtDib = dtReal; dtRealUlt = dtReal;
   if (running && dt > 0){
     updateZoom(dt); if (vil.preFade > 0) vil.preFade -= dt; updateSonic(dt); updateFocos(dt); updateWind(dt); comboUpdate(dt);
-    updateFuegos(dt); updateHumos(dt); updateRelampagos(dt); updateVeneno(dt); updateEstados(dt); updateRayos(dt);
+    updateFuegos(dt); updateAplastaArboles(dt); updateHumos(dt); updateRelampagos(dt); updateVeneno(dt); updateEstados(dt); updateRayos(dt);
     updateClima(dt);
     updateViento(dt); updateReposo(dt); updateBuff(dt); updateOvniSpawn(dt); updateRayosOjos(dt); updateAura(dt);
     // Mientras cae en la entrada nada puede tocarle: se anota la vida antes
@@ -51157,7 +51699,7 @@ function hay2J(){
   catch(e){ return false; }
 }
 function ponModoTab(t, animar){
-  modoTab = t === '2' && hay2J() ? '2' : '1';
+  modoTab = t === '2' ? '2' : '1';            // el duelo local también en el móvil (con su aviso)
   document.querySelectorAll('.mstab').forEach(b=>{
     const on = b.dataset.tab === modoTab;
     b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -52949,7 +53491,7 @@ async function loadMapa(){
   if (puntMapa !== mapaElegido){ puntMapa = mapaElegido; pintaMapasPuntaje(); if (scoreTab === 'global') showGlobal(false); else renderScoreList(); }
 }
 document.getElementById('btnModeInvasion').addEventListener('click', ()=> crackAndStart('btnModeInvasion', ()=> startGame('invasion')));
-document.getElementById('btnModeVs').addEventListener('click', ()=> crackAndStart('btnModeVs', ()=> startGame('vs')));
+document.getElementById('btnModeVs').addEventListener('click', ()=> avisoVsMovil(()=> crackAndStart('btnModeVs', ()=> startGame('vs'))));
 document.getElementById('btnModeVsOnline').addEventListener('click', ()=>{});
 document.getElementById('btnRetry').addEventListener('click', ()=>{
   if (gameMode === 'leyenda'){                     // la pantalla de derrota se cierra: debajo sale la VS
