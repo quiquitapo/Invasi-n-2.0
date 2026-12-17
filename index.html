@@ -2188,6 +2188,39 @@
     #menu #btnInvadir .mbf { width:34px; height:34px; border-radius:8px; }
   }
   @media (orientation: portrait) and (max-width: 640px){ #menu #btnInvadir.mbtn { padding:14px 18px 14px 28px; } }
+  /* el título del menú: el emblema del juego, grande, con el 2.0 a un lado */
+  #menu .logofila { grid-area:logo; position:relative; display:inline-block; line-height:0; margin:0 0 2px; animation:ivEntra .5s ease-out both; }
+  #menu .logofila #gamelogo { width:min(196px, 27vh) !important; height:auto !important; object-fit:contain; border:none; border-radius:0;
+      box-shadow:none; margin:0; animation:none; image-rendering:auto;
+      filter:drop-shadow(0 0 20px rgba(57,255,136,0.38)) drop-shadow(0 10px 16px rgba(0,0,0,0.85)); }
+  #menu .logofila #gamelogo:hover { transform:scale(1.04) rotate(-2deg); }
+  #menu .logo-ver { position:absolute; left:95%; top:42%; transform:translateY(-50%) rotate(8deg); pointer-events:none;
+      font-family:var(--disp); font-weight:900; font-size:clamp(1.3rem, 4.4vh, 2.3rem); line-height:1; letter-spacing:2px; white-space:nowrap;
+      color:#03160a; background:linear-gradient(180deg, #e8ffb0 0%, var(--ac2) 45%, #4fae1c 100%); padding:6px 12px 4px; border-radius:8px;
+      border:2px solid #03160a; box-shadow:0 0 0 2px rgba(182,255,58,0.6), 0 0 22px rgba(182,255,58,0.55), 0 8px 14px rgba(0,0,0,0.7);
+      animation:logoVer .7s .35s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes logoVer { from { opacity:0; transform:translateY(-50%) rotate(-20deg) scale(2.2); } to { opacity:1; transform:translateY(-50%) rotate(8deg) scale(1); } }
+  @media (orientation: portrait) and (max-width: 640px){
+    #menu .logofila #gamelogo { width:min(150px, 38vw, 22vh) !important; }
+    #menu .logo-ver { font-size:clamp(1rem, 5vw, 1.5rem); padding:4px 9px 3px; }
+  }
+  @media (orientation: landscape) and (max-height: 640px){
+    #menu .logofila #gamelogo { width:min(96px, 22vh) !important; }
+    #menu .logo-ver { font-size:clamp(0.8rem, 4.2vh, 1.2rem); padding:3px 7px 2px; border-width:1.5px; }
+  }
+  /* el aviso de logro, por encima de los menús */
+  #achtoast { z-index:60; }
+  #achtoast.enmenu { left:auto; right:18px; top:74px; transform:translateX(24px); }
+  #achtoast.enmenu.show { transform:translateX(0); }
+  @media (orientation: portrait) and (max-width: 640px){
+    #achtoast.enmenu { left:50%; right:auto; top:auto; bottom:calc(4px + env(safe-area-inset-bottom,0px)); transform:translate(-50%,16px); white-space:nowrap; padding:5px 12px; gap:8px; }
+    #achtoast.enmenu .achicon { font-size:1.2rem; }
+    #achtoast.enmenu.show { transform:translate(-50%,0); }
+  }
+  @media (orientation: landscape) and (max-height: 640px){
+    #achtoast.enmenu { right:12px; top:58px; }
+  }
+
 </style>
 </head>
 <body>
@@ -2481,8 +2514,7 @@
       <svg class="ico-abrir" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
       <svg class="ico-cerrar" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg>
     </button>
-    <img id="gamelogo" class="gamelogo" alt="Invasión">
-    <div class="mtitulo" aria-hidden="true"><span class="mt-fila"><span class="mt-main" data-t="INVASIÓN">INVASIÓN</span><span class="mt-ver">2.0</span></span></div>
+    <div class="logofila"><img id="gamelogo" class="gamelogo" alt="Invasión 2.0"><span class="logo-ver" aria-hidden="true">2.0</span></div>
     <div class="subtitle" id="menuLema">La ciudad es tuya. Devórala.</div>
     <button type="button" class="tablabtn" id="btnTabla" aria-expanded="false" aria-controls="tablaPanel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2h3v3a5 5 0 0 1-4.6 5A6 6 0 0 1 13 15.9V19h4v3H7v-3h4v-3.1A6 6 0 0 1 7.6 12 5 5 0 0 1 3 7V4h3V2zm0 4H5v1a3 3 0 0 0 1.4 2.5A6 6 0 0 1 6 8V6zm12 0v2a6 6 0 0 1-.4 1.5A3 3 0 0 0 19 7V6h-1z"/></svg>
@@ -10160,7 +10192,10 @@ var VSF_CLIMA = {
            ven:['#ffd98a', '#9fd0ff', '#ffe9b0'], vp:0.42, nube:[52, 62, 82], nubeA:0.92, niebla:'rgba(70,92,124,0.3)', calle:'#070a10' },
   // el menú: la ciudad en ruinas, de noche, ardiendo bajo la invasión
   ruina: { cielo:['#05030b', '#150818', '#3a1022', '#7a2418'], luz:'#ff8a4a', far:'#3a1a24', mid:'#1e0e16', near:'#0b0609',
-           ven:['#ffb05a', '#ff8a3a', '#ffd27a'], vp:0.1, nube:[70, 34, 40], nubeA:0.8, niebla:'rgba(255,90,40,0.24)', calle:'#0b0709', ruina:true }
+           ven:['#ffb05a', '#ff8a3a', '#ffd27a'], vp:0.1, nube:[70, 34, 40], nubeA:0.8, niebla:'rgba(255,90,40,0.24)', calle:'#0b0709', ruina:true },
+  // el menú de día: la misma ciudad en ruinas bajo un cielo de humo y ceniza
+  ruinaDia: { cielo:['#4a6a8e', '#8094a8', '#c4ad8e', '#e09a62'], luz:'#ffd8a8', far:'#6a6670', mid:'#3e3840', near:'#171315',
+           ven:['#9fb4c4', '#7d8e9c', '#c4a47a'], vp:0.1, nube:[96, 86, 86], nubeA:0.75, niebla:'rgba(214,160,110,0.26)', calle:'#17120f', ruina:true, dia:true, sem:'ruina' }
 };
 function vsfNuevo(){ return { el:null, cv:null, W:0, H:0, clima:'', capas:null, nubes:null, gotas:null, raf:0, ult:0, rayo:0, prox:3, perno:null, humo:null,
                              fuegos:[[], [], []], ascuas:[], platillos:null, bum:[], proxBum:2 }; }
@@ -10286,7 +10321,7 @@ function vsfNube(C, ancho, rnd){
   return c;
 }
 function vsfPrepara(V){
-  const C = VSF_CLIMA[V.clima] || VSF_CLIMA.sol, W = V.W, H = V.H, rnd = vsfAzar(7331 + V.clima.length*101);
+  const C = VSF_CLIMA[V.clima] || VSF_CLIMA.sol, W = V.W, H = V.H, rnd = vsfAzar(7331 + (C.sem || V.clima).length*101);
   V.humo = []; V.fuegos = [[], [], []];
   // el cielo (con el sol, si lo hay) va en su propio lienzo
   const cielo = document.createElement('canvas'); cielo.width = W; cielo.height = H;
@@ -10306,8 +10341,18 @@ function vsfPrepara(V){
   } else {
     // estrellas apenas visibles entre las nubes de tormenta
     if (V.clima === 'lluvia'){ g.fillStyle = 'rgba(200,220,255,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(rnd()*W, rnd()*H*0.35, 1, 1); }
-    if (C.ruina){
-      g.fillStyle = 'rgba(255,230,220,0.6)'; for (let i = 0; i < 90; i++){ const z = rnd() < 0.15 ? 2 : 1; g.fillRect(rnd()*W, rnd()*H*0.45, z*(H/720), z*(H/720)); }
+    if (C.dia){
+      // un sol pálido, velado por el humo de los incendios
+      const sx = W*0.8, sy = H*0.2, R = H*0.07;
+      const halo = g.createRadialGradient(sx, sy, R*0.4, sx, sy, H*0.6);
+      halo.addColorStop(0, 'rgba(255,236,200,0.7)'); halo.addColorStop(0.3, 'rgba(255,200,150,0.25)'); halo.addColorStop(1, 'rgba(255,180,120,0)');
+      g.fillStyle = halo; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fff4dc'; g.globalAlpha = 0.9; g.beginPath(); g.arc(sx, sy, R, 0, Math.PI*2); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = 'rgba(110,90,90,0.3)';
+      for (let k = 0; k < 3; k++) g.fillRect(sx - R*1.8, sy - R*0.1 + k*R*0.4, R*3.6, R*0.12);
+    } else if (C.ruina){
+      const r2 = vsfAzar(4242);
+      g.fillStyle = 'rgba(255,230,220,0.6)'; for (let i = 0; i < 90; i++){ const z = r2() < 0.15 ? 2 : 1; g.fillRect(r2()*W, r2()*H*0.45, z*(H/720), z*(H/720)); }
       const lx = W*0.8, ly = H*0.19, lr = H*0.085;
       const halo = g.createRadialGradient(lx, ly, lr*0.8, lx, ly, lr*4); halo.addColorStop(0, 'rgba(255,150,110,0.35)'); halo.addColorStop(1, 'rgba(255,120,90,0)');
       g.fillStyle = halo; g.fillRect(0, 0, W, H);
@@ -10321,10 +10366,10 @@ function vsfPrepara(V){
   V.cielo = cielo;
   V.capas = [0, 1, 2].map(k => vsfCapa(W, H, C, k, rnd, V));
   V.calle = vsfCalle(W, H, C, V.capas[2]);
-  const nN = V.clima === 'sol' ? 5 : V.clima === 'nube' ? 9 : V.clima === 'ruina' ? 8 : 11;
+  const nN = V.clima === 'sol' ? 5 : V.clima === 'nube' ? 9 : C.ruina ? 8 : 11;
   V.fuegoSp = null;
   if (C.ruina){
-    V.platillos = [0, 1, 2].map(i => ({ x: rnd()*W, y: H*(0.12 + rnd()*0.3), v: (30 + rnd()*40)*(H/720)*(i % 2 ? -1 : 1), s: (0.6 + rnd()*0.6)*(H/720), f: rnd()*10 }));
+    V.platillos = V.menu ? null : [0, 1, 2].map(i => ({ x: rnd()*W, y: H*(0.12 + rnd()*0.3), v: (30 + rnd()*40)*(H/720)*(i % 2 ? -1 : 1), s: (0.6 + rnd()*0.6)*(H/720), f: rnd()*10 }));
     V.ascuas = [];
     for (let i = 0; i < 70; i++) V.ascuas.push({ x: rnd()*W, y: H*(0.4 + rnd()*0.6), vy: -(20 + rnd()*50)*(H/720), vx: (rnd() - 0.3)*20*(H/720), f: rnd()*10, z: (1 + rnd()*1.6)*(H/720) });
     V.bum = []; V.proxBum = 1.5;
@@ -10332,7 +10377,7 @@ function vsfPrepara(V){
   V.nubes = [];
   for (let i = 0; i < nN; i++){
     const an = W*(0.28 + rnd()*0.32);
-    V.nubes.push({ img: vsfNube(C, an | 0, rnd), x: rnd()*W*1.4 - W*0.2, y: H*(0.02 + rnd()*(V.clima === 'sol' ? 0.3 : V.clima === 'ruina' ? 0.5 : 0.42)), v: (8 + rnd()*14)*(H/720)*(i % 3 === 0 ? 1.6 : 1) });
+    V.nubes.push({ img: vsfNube(C, an | 0, rnd), x: rnd()*W*1.4 - W*0.2, y: H*(0.02 + rnd()*(V.clima === 'sol' ? 0.3 : C.ruina ? 0.5 : 0.42)), v: (8 + rnd()*14)*(H/720)*(i % 3 === 0 ? 1.6 : 1) });
   }
   V.gotas = [];
   if (V.clima === 'lluvia') for (let i = 0; i < 260; i++) V.gotas.push({ x: rnd()*W, y: rnd()*H, v: (900 + rnd()*500)*(H/720), l: (14 + rnd()*20)*(H/720), a: 0.25 + rnd()*0.4 });
@@ -10357,7 +10402,8 @@ function vsfPinta(V, dt, t){
     }
     g.restore();
   }
-  // la nave nodriza, lejos, entre las nubes
+  // la nave nodriza, lejos, entre las nubes (en el menú solo pasa el OVNI del juego)
+  if (!V.menu){
   const nx = W*0.26 + Math.sin(t*0.15)*W*0.02, ny = H*0.2 + Math.sin(t*0.5)*4*esc, nr = W*0.11;
   g.save(); g.globalAlpha = V.clima === 'sol' ? 0.55 : 0.7;
   g.fillStyle = vsfMezcla(C.far, '#000000', 0.35);
@@ -10370,6 +10416,7 @@ function vsfPinta(V, dt, t){
   g.globalAlpha = 0.6 + 0.25*Math.sin(t*1.3); g.fillStyle = haz;
   g.beginPath(); g.moveTo(nx - nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.45, H*0.72); g.lineTo(nx - nr*0.45, H*0.72); g.closePath(); g.fill();
   g.restore();
+  }
   // nubes que pasan (las de atrás, por detrás de la ciudad)
   for (const n of V.nubes){
     n.x += n.v*dt; if (n.x > W*1.1) n.x = -n.img.width;
@@ -10389,7 +10436,7 @@ function vsfPinta(V, dt, t){
     g.restore();
   }
   // focos del ejército que barren el cielo
-  if (V.clima !== 'sol'){
+  if (V.clima !== 'sol' && !C.dia){
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 2; i++){
       const bx = W*(0.32 + i*0.42), by = H*0.8, a = -Math.PI/2 + Math.sin(t*0.35 + i*2.1)*0.5;
@@ -10595,17 +10642,34 @@ function vsfExplosiones(V, g, dt, W, H, esc){
   }
 }
 // El fondo del menú: la misma ciudad pintada, en ruinas, sobre el lienzo del juego.
-var MENUF = vsfNuevo();
+// Pasa del día a la noche y vuelta: cada uno dura un rato y se funden despacio.
+var MENUF = vsfNuevo(), MENUD = vsfNuevo();
+MENUF.menu = MENUD.menu = true;
+var MENU_CICLO = { dia:32, funde:7 };
+function menuDiaNoche(t){                                     // 1 = de día, 0 = de noche
+  const D = MENU_CICLO.dia, F = MENU_CICLO.funde, P = 2*(D + F), q = ((t % P) + P) % P;
+  const s = k => k*k*(3 - 2*k);
+  if (q < D) return 1;
+  if (q < D + F) return 1 - s((q - D)/F);
+  if (q < 2*D + F) return 0;
+  return s((q - 2*D - F)/F);
+}
+function menuFondoCapa(V, clima, w, h, dt, t){
+  if (!V.cv || V.W !== w || V.H !== h){
+    V.cv = V.cv || document.createElement('canvas');
+    V.cv.width = w; V.cv.height = h; V.W = w; V.H = h; V.clima = clima;
+    vsfPrepara(V); V.ult = -1; V.acum = 0;
+  }
+  V.acum = (V.acum || 0) + dt;
+  if (V.ult < 0 || V.acum >= 1/30){ vsfPinta(V, Math.min(0.05, V.acum || 0.016), t); V.acum = 0; V.ult = 1; }
+}
 function menuCiudadPinta(W, H, dt, t){
   const q = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(320, Math.round(W*q)), h = Math.max(200, Math.round(H*q));
-  if (!MENUF.cv || MENUF.W !== w || MENUF.H !== h){
-    MENUF.cv = MENUF.cv || document.createElement('canvas');
-    MENUF.cv.width = w; MENUF.cv.height = h; MENUF.W = w; MENUF.H = h; MENUF.clima = 'ruina';
-    vsfPrepara(MENUF); MENUF.ult = -1; MENUF.acum = 0;
-  }
-  MENUF.acum = (MENUF.acum || 0) + dt;
-  if (MENUF.ult < 0 || MENUF.acum >= 1/30){ vsfPinta(MENUF, Math.min(0.05, MENUF.acum || 0.016), t); MENUF.acum = 0; MENUF.ult = 1; }
-  ctx.drawImage(MENUF.cv, 0, 0, W, H);
+  const dia = menuDiaNoche(t);
+  if (dia < 1) menuFondoCapa(MENUF, 'ruina', w, h, dt, t);
+  if (dia > 0) menuFondoCapa(MENUD, 'ruinaDia', w, h, dt, t);
+  if (dia < 1) ctx.drawImage(MENUF.cv, 0, 0, W, H);
+  if (dia > 0){ ctx.globalAlpha = dia; ctx.drawImage(MENUD.cv, 0, 0, W, H); ctx.globalAlpha = 1; }
 }
 
 // ================= UNIDADES ALIEN: REDISEÑO =================
@@ -22059,6 +22123,7 @@ function achNext(){
   el.innerHTML = `<span class="achicon">${a.icon}</span>
     <span class="achtxt"><b>¡LOGRO DESBLOQUEADO!</b><span>${esc(a.name)}</span></span>`;
   el.classList.toggle('abajo', !!running);            // en partida, abajo: arriba está la racha
+  el.classList.toggle('enmenu', !running);           // en el menú, a un lado: al centro está el logo
   el.classList.add('show');
   setTimeout(()=>{
     el.classList.remove('show');
@@ -46027,7 +46092,8 @@ function drawEscenaMenu(dt){
   preparaMenuEsc();
   const W = menuEsc.W, H = menuEsc.H;
   menuEsc.t += dt;
-  if (!MENU_ORDEN.includes(mapaElegido) || mapaElegido === 'ciudad'){ menuCiudadPinta(W, H, dt, menuEsc.t); return; }
+  if (!MENU_ORDEN.includes(mapaElegido) || mapaElegido === 'ciudad') menuCiudadPinta(W, H, dt, menuEsc.t);
+  else {
   // solo el mapa elegido; al elegir otro, se funde hacia él
   const elegido = MENU_ORDEN.includes(mapaElegido) ? mapaElegido : 'ciudad';
   if (menuEsc.mapa !== elegido){
@@ -46050,6 +46116,8 @@ function drawEscenaMenu(dt){
     else { ctx.globalAlpha = 1 - k; ctx.fillStyle = p.m === 'alien' ? '#d0a8ff' : '#ffb04a'; ctx.fillRect(p.x, p.y, p.r, p.r); }
   }
   ctx.globalAlpha = 1;
+  }
+  const t = menuEsc.t;
   // el OVNI cruza el cielo y, a ratos, enciende su haz
   if (!menuEsc.ovni) menuEsc.ovni = { x: -120, y: H*0.24, v: 70, haz: 0 };
   const o = menuEsc.ovni;
