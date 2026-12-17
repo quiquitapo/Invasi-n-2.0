@@ -2227,7 +2227,7 @@
      cristal y el dibujo grande y blanco en el centro, con el nombre debajo.
      Al cargar o mantener una acción, un halo del mismo color late alrededor. */
   body.touch-ui #actionBtns .actbtn, body.movil #actionBtns .actbtn {
-    --rim:190,255,215; opacity:0.94; border:0; color:#fff; justify-content:center; gap:0;
+    --rim:190,255,215; opacity:0.76; border:0; color:#fff; justify-content:center; gap:0;
     box-shadow:
       0 0 0 2.5px rgba(5,9,7,0.92), 0 0 0 4.5px rgba(var(--rim),0.9), 0 0 16px 3px rgba(var(--rim),0.32),
       0 9px 16px rgba(0,0,0,0.55),
@@ -2238,15 +2238,16 @@
     background:
       radial-gradient(ellipse 78% 46% at 50% 13%, rgba(255,255,255,0.5), rgba(255,255,255,0.1) 58%, rgba(255,255,255,0) 72%),
       radial-gradient(ellipse 60% 30% at 50% 96%, rgba(255,255,255,0.16), rgba(255,255,255,0) 70%),
-      repeating-linear-gradient(180deg, rgba(0,0,0,0.09) 0 1px, rgba(0,0,0,0) 1px 3px);
+      repeating-linear-gradient(180deg, rgba(0,0,0,0.09) 0 1px, rgba(0,0,0,0) 1px 3px),
+      linear-gradient(rgba(4,8,10,0.24), rgba(4,8,10,0.24));
     box-shadow:none; animation:none; }
-  body.touch-ui #actionBtns .actbtn::after, body.movil #actionBtns .actbtn::after { opacity:0.55; }
+  body.touch-ui #actionBtns .actbtn::after, body.movil #actionBtns .actbtn::after { opacity:0.45; z-index:4; }
   body.touch-ui #actionBtns .actbtn .acticon, body.movil #actionBtns .actbtn .acticon {
-    width:calc(var(--act)*0.5); height:calc(var(--act)*0.5); margin:0 0 1px; color:#fff; position:relative; z-index:1; }
+    width:calc(var(--act)*0.5); height:calc(var(--act)*0.5); margin:0 0 1px; color:#fff; position:relative; z-index:3; }
   body.touch-ui #actionBtns .acticon svg, body.movil #actionBtns .acticon svg {
     filter:drop-shadow(0 0 0.7px rgba(0,0,0,0.95)) drop-shadow(0 1.6px 0 rgba(0,0,0,0.42)) drop-shadow(0 0 7px rgba(var(--rim),0.55)); }
   body.touch-ui #actionBtns .actbtn .actlabel, body.movil #actionBtns .actbtn .actlabel {
-    position:relative; z-index:1; font-size:calc(var(--act)*0.105); letter-spacing:1.4px; line-height:1; color:#fff;
+    position:relative; z-index:3; font-size:calc(var(--act)*0.105); letter-spacing:1.4px; line-height:1; color:#fff;
     text-shadow:0 1px 0 rgba(0,0,0,0.75), 0 0 6px rgba(0,0,0,0.55); }
   /* la pista solo aparece cuando dice algo nuevo (espera, lleva, carga), como una etiqueta bajo el botón */
   body.touch-ui #actionBtns .actbtn .acthint, body.movil #actionBtns .actbtn .acthint { display:none; }
@@ -2256,9 +2257,9 @@
     padding:2px 7px; border-radius:7px; white-space:nowrap; font-size:0.42rem; letter-spacing:0.5px; font-weight:700; opacity:1;
     color:#fff; background:rgba(4,8,6,0.88); border:1px solid rgba(var(--rim),0.7); text-shadow:none; }
   body.touch-ui #actionBtns .actbtn:active, body.movil #actionBtns .actbtn:active,
-  body.touch-ui #actionBtns .actbtn.pressed, body.movil #actionBtns .actbtn.pressed { transform:scale(0.91); filter:brightness(1.18); }
+  body.touch-ui #actionBtns .actbtn.pressed, body.movil #actionBtns .actbtn.pressed { transform:scale(0.91); filter:brightness(1.18); opacity:0.95; }
   #actionBtns .actbtn.charging, #actionBtns .actbtn.on, #actionBtns .actbtn.lleva, #actionBtns .actbtn.carga {
-    --anillo:0 0 0 9px rgba(var(--rim),0.38); animation:btnLate .55s ease-in-out infinite alternate; }
+    --anillo:0 0 0 9px rgba(var(--rim),0.38); opacity:0.92; animation:btnLate .55s ease-in-out infinite alternate; }
   @keyframes btnLate { from { filter:brightness(1); } to { filter:brightness(1.25); } }
   #actionBtns .actbtn.espera { animation:none; }
   /* colores de cada acción */
@@ -2271,6 +2272,8 @@
   #actionBtns #btnArma    { --rim:215,225,236; color:#fff; background:radial-gradient(circle at 50% 26%, #f2f5f8 0%, #aab4c0 34%, #5a6470 72%, #262c34 100%); }
   #actionBtns #btnSierras { --rim:255,110,80; background:radial-gradient(circle at 50% 26%, #ffc6b4 0%, #ff6a48 34%, #a81e10 72%, #440905 100%); }
   #actionBtns #btnIncinera { --rim:255,170,70; color:#fff; background:radial-gradient(circle at 50% 26%, #fff0b0 0%, #ffb23e 34%, #c8480e 72%, #561604 100%); }
+  /* Solo queda el duelo local: sin doble invasión ni partidas en línea */
+  #cardDoble, #btnModeVsOnline, #btnVsOnline, #uiEdEj { display:none !important; }
 
 </style>
 </head>
@@ -2703,7 +2706,7 @@
     <div class="modelist hidden" id="panel2J">
       <div class="modecard" id="cardVs">
         <div class="modename">CONTRA OTRO JUGADOR</div>
-        <div class="modetag">Duelo · 2:30</div>
+        <div class="modetag">Duelo local · 2:30 · mismo dispositivo</div>
         <div class="modedesc" id="descVs">Tú contra un <b>amigo</b>: uno invade y el otro manda al ejército.</div>
         <div class="playrow">
           <canvas class="modeanim" id="animVs" width="230" height="130"></canvas>
@@ -11247,6 +11250,7 @@ Object.assign(AL_HD, { caza40k:2 });            // del rediseño se queda el dro
 // para la PRESA y una mano abierta, a punto de cerrarse, para AGARRAR.
 function iconosNuevos(){
   const T = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  const D = 'fill="none" stroke="rgba(0,0,0,0.5)" stroke-linecap="round" stroke-linejoin="round"';
   const L = 'fill="none" stroke="rgba(0,0,0,0.42)" stroke-linecap="round" stroke-linejoin="round"';
   return {
     // un puño visto de frente, con los nudillos marcados y el estallido del impacto
@@ -11267,8 +11271,260 @@ function iconosNuevos(){
       + '<path fill="currentColor" d="M4.2 15.2c0-1 .7-1.6 1.6-1.6h5.6c1 0 1.8.7 1.8 1.7v2.6c0 2.6-2 4.6-4.5 4.6s-4.5-2-4.5-4.6z"/>'
       + '<path ' + T + ' stroke-width="2.1" d="M5.2 14.4l-.6-3.6M7.4 13.8l.3-4.2M9.6 13.8l1.4-3.8M11.8 14.6l2.4-3"/>'
       + '<path ' + T + ' stroke-width="1.6" stroke-dasharray="1.6 1.8" d="M3.6 7.2Q7 2.6 12 3.4"/>'
-      + '<path ' + T + ' stroke-width="1.5" d="M18.6 13.6l2.6 1.4M17 15.8l1.6 2.4"/>'
+      + '<path ' + T + ' stroke-width="1.5" d="M18.6 13.6l2.6 1.4M17 15.8l1.6 2.4"/>',
+    // la cría: sus tentáculos enroscados en una persona que patalea
+    criaAgarra: '<path ' + D + ' stroke-width="4.6" d="M0.8 23.2C2.6 17.8 6.4 13.8 11.4 12.2C14 11 17.2 10.2 18.8 11"/><path ' + T + ' stroke-width="3" d="M0.8 23.2C2.6 17.8 6.4 13.8 11.4 12.2C14 11 17.2 10.2 18.8 11"/><circle fill="currentColor" cx="15.2" cy="3.3" r="2.3"/><path ' + T + ' stroke-width="2.1" d="M14 8L10.6 3.2M16.4 8L20 3.6"/><path ' + T + ' stroke-width="1.2" d="M10.6 3.2l-1-.9M10.6 3.2l-.2-1.3M20 3.6l.4-1.3M20 3.6l1.2-.6"/><path fill="currentColor" d="M13 6.6h4.4l.5 8.4h-5.4z"/><path ' + T + ' stroke-width="2.2" d="M14 14.8l-1.4 5.4M16.6 14.8l1.8 5"/><path ' + D + ' stroke-width="3.8" d="M18.8 11C19.8 12 18.4 13.8 15.4 14.6C13.4 15.1 11.8 14.8 11.5 13.8C11.3 13 12 12.6 12.6 13"/><path ' + T + ' stroke-width="2.3" d="M18.8 11C19.8 12 18.4 13.8 15.4 14.6C13.4 15.1 11.8 14.8 11.5 13.8C11.3 13 12 12.6 12.6 13"/><path ' + D + ' stroke-width="3.4" d="M23.2 23C22.2 21.2 20.8 20.2 19.2 20.1C17.8 20 17.4 18.8 18.4 18.4C19.2 18.1 19.8 18.7 19.5 19.3"/><path ' + T + ' stroke-width="2" d="M23.2 23C22.2 21.2 20.8 20.2 19.2 20.1C17.8 20 17.4 18.8 18.4 18.4C19.2 18.1 19.8 18.7 19.5 19.3"/><g fill="rgba(0,0,0,0.45)"><circle cx="3" cy="19.4" r=".6"/><circle cx="5.2" cy="16.6" r=".55"/><circle cx="7.8" cy="14.5" r=".5"/><circle cx="15.6" cy="14.2" r=".45"/><circle cx="21.6" cy="21.2" r=".45"/></g><path ' + T + ' stroke-width="1.1" opacity="0.75" d="M8.4 5.6l1.3.3M21.8 6.4l-1.2-.1"/>',
+    // la cría lanza a quien lleva de un latigazo
+    criaLanza: '<path ' + D + ' stroke-width="4.2" d="M1.2 22.6C4 18 8 15.6 12 15.4"/><path ' + T + ' stroke-width="2.7" d="M1.2 22.6C4 18 8 15.6 12 15.4"/><g transform="rotate(38 17 9)"><circle fill="currentColor" cx="17" cy="3.6" r="2"/><path fill="currentColor" d="M15.3 6.4h3.4l.4 5.8h-4.2z"/><path ' + T + ' stroke-width="1.9" d="M15.4 7.2l-2.8-2.4M18.6 7.2l2.6-2.6M16 12l-1.2 4M18 12l1.4 3.6"/></g><path ' + T + ' stroke-width="1.5" opacity="0.75" d="M5.4 9.6l4.2-1.4M6.6 13l4-.6M9 5.8l3.4-2"/>'
   };
+}
+
+// ================= CADÁVERES =================
+// La gente ya no se esfuma al morir: el soldado o el civil queda tirado en el
+// suelo con su ropa de verdad, oscurecido, y la sangre se le va extendiendo
+// debajo. Cuánto queda de él depende de cómo murió:
+//   0 · muerte corriente: tumbado, con su charco.
+//   1 · brutal (lanzado, un golpe que lo revienta): sale despedido por el
+//       suelo dejando un reguero, con la ropa empapada.
+//   2 · destrozado (estampado contra un muro, machacado en la presa): partido
+//       en dos, un miembro arrancado, hueso y vísceras al aire.
+// Cada cuerpo se pinta UNA vez en su propio lienzo pequeño; luego solo se
+// vuelca. Hay un tope y los más viejos se desvanecen.
+var CADAV = [], CADAV_MANCHAS = [];
+var CADAV_MAX = 38, CADAV_MANCHAS_MAX = 26, CADAV_VIDA = 26, CADAV_FUNDE = 4;
+var CADAV_TROPA = { police:1, military:1, minigun:1, centinela:1, centElite:1 };
+let CADAV_CTX = null;          // { f, ang } mientras se resuelve un golpe que sabe cómo mata
+function cadLimpia(){ CADAV.length = 0; CADAV_MANCHAS.length = 0; CADAV_CTX = null; }
+function cadEsCuerpo(e){
+  if (!e || e.alma || e.deforme || e.esc) return false;
+  return e.kind === 'civ' || !!CADAV_TROPA[e.type];
+}
+function cadColores(){
+  return esAlien() ? { os:'#173f12', me:'#2f6e22', cl:'#5fc24a', br:'#9be07f' }
+                   : { os:'#3a0303', me:'#6e0808', cl:'#a3121a', br:'#d8343a' };
+}
+function cadAzar(seed){ let s = seed >>> 0 || 7; return ()=>{ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; }; }
+
+// ---- la figura tumbada (su propio sprite, de lado) ----
+function cadFigura(e){
+  if (e.kind === 'civ'){
+    const h = civHoja(e), c = document.createElement('canvas');
+    c.width = CIV_H; c.height = CIV_W;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.translate(CIV_H/2, CIV_W/2); g.rotate(Math.PI/2);
+    g.drawImage(h, 11*CIV_W, 0, CIV_W, CIV_H, -CIV_W/2, -CIV_H/2, CIV_W, CIV_H);
+    return { cv:c, k:1 };
+  }
+  return { cv: tropaFrame(e.type, e.var | 0, 'stun', 4, 0), k: TROPA_K };
+}
+// Recorta los márgenes vacíos: así las piezas se colocan sobre el cuerpo.
+function cadCaja(cv){
+  const g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data;
+  let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++){
+    if (d[(y*cv.width + x)*4 + 3] > 40){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return { x:0, y:0, w:cv.width, h:cv.height };
+  return { x:x0, y:y0, w:x1 - x0 + 1, h:y1 - y0 + 1 };
+}
+// ---- el cuerpo, ya muerto, en su lienzo ----
+function cadSprite(e, f, rnd){
+  const F = cadFigura(e), box = cadCaja(F.cv), C = cadColores();
+  const M = 22, W = Math.ceil(box.w*F.k) + M*2, H = Math.ceil(box.h*F.k) + M*2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const bw = box.w*F.k, bh = box.h*F.k, ox = M, oy = M;
+  const pieza = (sx, sw, dx, dy, rot)=>{             // un trozo del cuerpo (en el eje largo)
+    g.save(); g.translate(ox + (sx + sw/2)*F.k + dx, oy + bh/2 + dy); g.rotate(rot || 0);
+    g.drawImage(F.cv, box.x + sx, box.y, sw, box.h, -sw*F.k/2, -bh/2, sw*F.k, bh);
+    g.restore();
+  };
+  if (f < 2){
+    g.save(); if (f >= 1){ g.translate(W/2, H/2); g.scale(1.06, 0.9); g.translate(-W/2, -H/2); }
+    pieza(0, box.w, 0, 0, 0); g.restore();
+  } else {
+    // destrozado: partido por la cintura, la mitad de los pies desplazada y torcida
+    const corte = Math.round(box.w*(0.42 + rnd()*0.14));
+    pieza(0, corte, -3, 0, -0.08);
+    pieza(corte, box.w - corte, 6 + rnd()*3, (rnd() - 0.5)*7, 0.18 + rnd()*0.2);
+    // un trozo arrancado (la punta de una pierna o un brazo) tirado al lado
+    const tw = Math.max(5, Math.round(box.w*0.2));
+    g.save(); g.translate(ox + bw*(0.2 + rnd()*0.6), oy + (rnd() < 0.5 ? -8 : bh + 8)); g.rotate(rnd()*6.28);
+    g.drawImage(F.cv, box.x + box.w - tw, box.y + box.h*0.15, tw, box.h*0.5, -tw*F.k/2, -box.h*0.25*F.k, tw*F.k, box.h*0.5*F.k);
+    g.fillStyle = C.cl; g.beginPath(); g.ellipse(-tw*F.k/2, 0, 2.2, 3, 0, 0, 6.29); g.fill();
+    g.fillStyle = '#efe6cc'; g.fillRect(-tw*F.k/2 - 2.5, -0.8, 3, 1.6);
+    g.restore();
+    // la herida abierta en el corte: carne, costillas, tripas
+    const cx = ox + corte*F.k + 1, cy = oy + bh/2;
+    g.fillStyle = C.os; g.beginPath(); g.ellipse(cx, cy, 5.5, bh*0.42, 0, 0, 6.29); g.fill();
+    g.fillStyle = C.me; g.beginPath(); g.ellipse(cx, cy, 4, bh*0.34, 0, 0, 6.29); g.fill();
+    g.fillStyle = C.cl; for (let i = 0; i < 4; i++){ g.beginPath(); g.arc(cx + (rnd() - 0.5)*5, cy + (rnd() - 0.5)*bh*0.5, 1.4 + rnd()*1.4, 0, 6.29); g.fill(); }
+    g.strokeStyle = '#efe6cc'; g.lineWidth = 1.1; g.lineCap = 'round';          // costillas y espinazo asomando
+    for (let i = 0; i < 3; i++){ const yy = cy - bh*0.22 + i*bh*0.2; g.beginPath(); g.moveTo(cx - 2.5, yy); g.quadraticCurveTo(cx + 1, yy - 1.6, cx + 3.5, yy + 0.6); g.stroke(); }
+    g.strokeStyle = esAlien() ? '#7ab860' : '#c75a6a'; g.lineWidth = 1.8;       // tripas fuera
+    g.beginPath(); g.moveTo(cx + 2, cy + 1);
+    for (let i = 1; i <= 5; i++) g.quadraticCurveTo(cx + 3 + i*2.6, cy + (i % 2 ? 6 : -4), cx + 2 + i*3, cy + (i % 2 ? 3 : -1));
+    g.stroke();
+  }
+  // empapado: la ropa y la piel se oscurecen y se tiñen de sangre (solo sobre el cuerpo)
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(20,6,6,' + (0.22 + f*0.08) + ')'; g.fillRect(0, 0, W, H);
+  const manchas = 3 + f*5;
+  for (let i = 0; i < manchas; i++){
+    g.globalAlpha = 0.45 + rnd()*0.45; g.fillStyle = rnd() < 0.5 ? C.me : C.cl;
+    g.beginPath(); g.ellipse(ox + rnd()*bw, oy + rnd()*bh, 2 + rnd()*(3 + f*2), 1.5 + rnd()*3, rnd()*3, 0, 6.29); g.fill();
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  return c;
+}
+// ---- el charco (y el reguero, si salió despedido) ----
+function cadCharco(f, rnd, ang, largo){
+  const C = cadColores(), R = 17 + f*7, L = largo || 0, S = Math.ceil((R + L)*2 + 16);
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), m = S/2;
+  if (L > 4 && ang !== null && ang !== undefined){                 // el reguero: de donde vino hasta donde quedó
+    const bx = -Math.cos(ang), by = -Math.sin(ang), nx = -by, ny = bx;
+    g.fillStyle = C.os; g.globalAlpha = 0.85;
+    g.beginPath();
+    g.moveTo(m + nx*R*0.55, m + ny*R*0.55);
+    for (let i = 1; i <= 8; i++){ const q = i/8, w = R*0.55*(1 - q*0.75) + (rnd() - 0.5)*2; g.lineTo(m + bx*L*q + nx*w, m + by*L*q + ny*w); }
+    for (let i = 8; i >= 0; i--){ const q = i/8, w = R*0.55*(1 - q*0.75) + (rnd() - 0.5)*2; g.lineTo(m + bx*L*q - nx*w, m + by*L*q - ny*w); }
+    g.closePath(); g.fill();
+    g.fillStyle = C.me; g.globalAlpha = 0.6;                         // marcas de arrastre dentro del reguero
+    for (let k = -1; k <= 1; k += 2){ g.beginPath(); g.moveTo(m + nx*k*R*0.25, m + ny*k*R*0.25); g.lineTo(m + bx*L*0.9 + nx*k*R*0.08, m + by*L*0.9 + ny*k*R*0.08); g.lineWidth = 1.6; g.strokeStyle = C.me; g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  // charco irregular: varias gotas grandes solapadas
+  const n = 6 + f*3;
+  g.fillStyle = C.os;
+  for (let i = 0; i < n; i++){ const a = rnd()*6.28, d = rnd()*R*0.55, r = R*(0.35 + rnd()*0.4); g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d*0.7, r, r*0.72, 0, 0, 6.29); g.fill(); }
+  g.fillStyle = C.me; g.globalAlpha = 0.85;
+  for (let i = 0; i < n - 2; i++){ const a = rnd()*6.28, d = rnd()*R*0.4, r = R*(0.22 + rnd()*0.3); g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d*0.7, r, r*0.7, 0, 0, 6.29); g.fill(); }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 6 + f*6; i++){                                   // salpicaduras alrededor
+    const a = rnd()*6.28, d = R*(0.9 + rnd()*0.9), r = 0.8 + rnd()*1.8;
+    g.fillStyle = rnd() < 0.5 ? C.os : C.me; g.beginPath(); g.arc(m + Math.cos(a)*d, m + Math.sin(a)*d*0.75, r, 0, 6.29); g.fill();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.14)';                              // brillo húmedo
+  g.beginPath(); g.ellipse(m - R*0.25, m - R*0.2, R*0.3, R*0.12, -0.3, 0, 6.29); g.fill();
+  if (f >= 2){                                                         // esquirlas de hueso y carne en el charco
+    for (let i = 0; i < 6; i++){
+      const a = rnd()*6.28, d = rnd()*R*0.9;
+      g.fillStyle = rnd() < 0.4 ? '#efe6cc' : C.cl;
+      g.save(); g.translate(m + Math.cos(a)*d, m + Math.sin(a)*d*0.7); g.rotate(rnd()*3); g.fillRect(-1.6, -0.8, 3.2, 1.6); g.restore();
+    }
+  }
+  return c;
+}
+// ---- crear el cadáver al morir ----
+function cadaverDe(e, dmg, hp0){
+  if (!cadEsCuerpo(e)) return;
+  try {
+    let f = 0, ang = null, v = 0;
+    const X = CADAV_CTX;
+    if (X){ f = X.f; ang = X.ang; v = X.v || 0; }
+    else if (e.thrown){ f = 1; ang = Math.atan2(e.vy || 0, e.vx || 1); v = 260; }
+    else {
+      const sobra = (dmg || 0) - Math.max(0, hp0 || 0);
+      if (sobra > 90 || (dmg || 0) >= 80) f = 1;
+      if (culpaJug > 0 && player && Math.hypot(e.x - player.x, e.y - player.y) < 170){
+        ang = Math.atan2(e.y - player.y, e.x - player.x); v = f ? 240 : 120;
+      }
+    }
+    if ((e._destrozo || 0) >= 1 || (e._presaGolpes || 0) >= 4) f = 2;
+    if (dmg >= 9000 && f < 1) f = 1;
+    const rnd = cadAzar((e.x*73 + e.y*31 + gameTime*997) | 0);
+    // se desliza por el suelo hasta pararse (sin meterse en un edificio)
+    let x1 = e.x, y1 = e.y;
+    if (ang !== null && v > 0){
+      const L = v*0.22;
+      for (let k = 6; k >= 1; k--){ const tx = e.x + Math.cos(ang)*L*k/6, ty = e.y + Math.sin(ang)*L*k/6; if (!dentroDeEdificio(tx, ty, 6)){ x1 = tx; y1 = ty; break; } }
+    }
+    const largo = Math.hypot(x1 - e.x, y1 - e.y);
+    const cv = cadSprite(e, f, rnd), charco = cadCharco(f, rnd, ang, largo);
+    const rot = ang !== null ? ang + (rnd() - 0.5)*0.9 : (rnd() - 0.5)*1.2 + (rnd() < 0.5 ? 0 : Math.PI);
+    if (CADAV.length >= CADAV_MAX) CADAV.shift();
+    CADAV.push({ x0:e.x, y0:e.y, x:x1, y:y1, cv, charco, rot, f, b:gameTime, desl:largo > 2 ? 0.28 : 0 });
+    // al morir: la sangre salta, y si es brutal, trozos y un crujido
+    const C = cadColores();
+    addParticles(e.x, e.y - 8, C.cl, 8 + f*10, 120 + f*60);
+    addParticles(e.x, e.y - 8, C.os, 4 + f*6, 90 + f*40);
+    if (f >= 1){ addParticles(e.x, e.y - 8, C.br, 4 + f*3, 170); sfxEn('chof', e.x, e.y); }
+    if (f >= 2){ addParticles(e.x, e.y - 8, '#efe6cc', 6, 160); sfxEn('crujido', e.x, e.y); }
+  } catch(err){}
+}
+// ---- una salpicadura contra el muro (cuando el cuerpo se estampa) ----
+function cadManchaMuro(x, y, ang){
+  const C = cadColores(), rnd = cadAzar((x*13 + y*7 + gameTime*101) | 0), S = 64;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), m = S/2;
+  g.fillStyle = C.os; g.beginPath(); g.ellipse(m, m, 11, 8, 0, 0, 6.29); g.fill();
+  g.fillStyle = C.me; g.beginPath(); g.ellipse(m - 1, m - 1, 7, 5, 0, 0, 6.29); g.fill();
+  for (let i = 0; i < 26; i++){                                   // el abanico de gotas, hacia los lados del impacto
+    const a = (rnd() - 0.5)*Math.PI*1.6 + Math.PI, d = 8 + rnd()*20, r = 0.7 + rnd()*2.2;
+    g.fillStyle = rnd() < 0.6 ? C.os : C.cl;
+    g.beginPath(); g.ellipse(m + Math.cos(a)*d, m + Math.sin(a)*d, r*1.6, r, a, 0, 6.29); g.fill();
+  }
+  g.strokeStyle = C.os; g.lineCap = 'round';                       // chorretones que escurren
+  for (let i = 0; i < 4; i++){ const xx = m - 8 + rnd()*16; g.lineWidth = 1 + rnd()*1.4; g.beginPath(); g.moveTo(xx, m); g.lineTo(xx + (rnd() - 0.5)*2, m + 8 + rnd()*14); g.stroke(); }
+  if (CADAV_MANCHAS.length >= CADAV_MANCHAS_MAX) CADAV_MANCHAS.shift();
+  CADAV_MANCHAS.push({ x, y, cv:c, rot: ang, b:gameTime });
+}
+// ---- el viltrumita estampa contra el edificio a quien lleva ----
+function vilEstrellaLlevado(x, y, dx, dy){
+  if (!isVil() || !vil.flying) return;
+  const h = heldObject && heldObject.ref;
+  if (!h || h.dead || !cadEsCuerpo(h)) return;
+  if (h._muroT !== undefined && gameTime - h._muroT < 0.25) return;
+  h._muroT = gameTime;
+  h._destrozo = (h._destrozo || 0) + 1;
+  const ang = Math.atan2(dy, dx);
+  cadManchaMuro(x - Math.cos(ang)*6, y - Math.sin(ang)*6, ang);
+  const C = cadColores();
+  addParticles(x, y, C.cl, 22, 220); addParticles(x, y, C.os, 12, 160); addParticles(x, y, '#efe6cc', 6, 180);
+  sfxEn('chof', x, y); sfxEn('crujido', x, y); shake(8, 0.18); hitstop(0.06);
+  vil.manos = Math.min(1, (vil.manos || 0) + 0.35); vil._manosCol = C.cl;
+  CADAV_CTX = { f:2, ang, v:120 };
+  try { porJugador(()=> damageEnemy(h, 99999, x, y)); } finally { CADAV_CTX = null; }
+  if (h.dead){
+    if (vil._presa === h) vilPresaFin();
+    if (heldObject && heldObject.ref === h) heldObject = null;
+  }
+}
+// ---- pintado (en el suelo, por debajo de todo lo que se mueve) ----
+function drawCadaveres(){
+  if (!CADAV.length && !CADAV_MANCHAS.length) return;
+  for (const m of CADAV_MANCHAS) m.t = gameTime - m.b;
+  for (const c of CADAV) c.t = gameTime - c.b;
+  while (CADAV_MANCHAS.length && (CADAV_MANCHAS[0].t > CADAV_VIDA*1.4 + CADAV_FUNDE || CADAV_MANCHAS[0].t < 0)) CADAV_MANCHAS.shift();
+  while (CADAV.length && (CADAV[0].t > CADAV_VIDA + CADAV_FUNDE || CADAV[0].t < 0)) CADAV.shift();
+  const x0 = camX - 120, y0 = camY - 120, x1 = camX + VW + 120, y1 = camY + VH + 120;
+  const suave = ctx.imageSmoothingEnabled;
+  for (const m of CADAV_MANCHAS){
+    if (m.x < x0 || m.x > x1 || m.y < y0 || m.y > y1) continue;
+    const s = S(m.x, m.y), a = Math.min(1, m.t*8)*Math.min(1, (CADAV_VIDA*1.4 + CADAV_FUNDE - m.t)/CADAV_FUNDE);
+    ctx.globalAlpha = a*0.92; ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(m.rot);
+    ctx.drawImage(m.cv, -m.cv.width/2, -m.cv.height/2); ctx.restore();
+  }
+  for (const c of CADAV){
+    if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) continue;
+    const fin = Math.min(1, (CADAV_VIDA + CADAV_FUNDE - c.t)/CADAV_FUNDE);
+    // se desliza al principio (frenando), luego se queda
+    const q = c.desl > 0 ? Math.min(1, c.t/c.desl) : 1, e = 1 - (1 - q)*(1 - q);
+    const x = c.x0 + (c.x - c.x0)*e, y = c.y0 + (c.y - c.y0)*e;
+    // el charco: aparece con el reguero y se extiende despacio
+    const sc = S(c.x, c.y), crece = 0.35 + 0.65*Math.min(1, c.t/2.6);
+    ctx.globalAlpha = fin*Math.min(1, c.t*5)*0.95;
+    ctx.save(); ctx.translate(sc.x, sc.y + 3); ctx.scale(crece, crece*0.8);
+    ctx.drawImage(c.charco, -c.charco.width/2, -c.charco.height/2); ctx.restore();
+    // el cuerpo
+    const s = S(x, y);
+    ctx.globalAlpha = fin;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(c.rot);
+    ctx.drawImage(c.cv, -c.cv.width/2, -c.cv.height/2); ctx.restore();
+  }
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = suave;
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -11625,7 +11881,7 @@ function resetGame(){
   civilians=[]; enemies=[]; cars=[]; trees=[]; planters=[]; trash=[]; benches=[]; bullets=[]; booms=[]; heldObject=null;
   partN = 0; polvos.length = 0; avesVuelo.length = 0; avesSuelo.length = 0; plumas.length = 0; avesMuertas.length = 0; for (const q of parques){ q.avesSuelo = undefined; q.avesN = 0; q.avesT = 0; }                      // el depósito de chispas se reutiliza, no se tira
   sonicRings.length = 0; windRings.length = 0; fuegos.length = 0; rayos.length = 0; bossTrack = null;
-  limpiaPresentacion(); charcosAgua.length = 0; marcasLaser.length = 0; evoT = 0; numsDano.length = 0; bocadillos.length = 0;
+  limpiaPresentacion(); charcosAgua.length = 0; marcasLaser.length = 0; cadLimpia(); evoT = 0; numsDano.length = 0; bocadillos.length = 0;
   humosNegros.length = 0;
   planters = [];
   lamps = lampSpots.map((l,i)=>({ si:i, kind:'lamp', x:l.x, y:l.y, w:26, h:58, hp:30, maxhp:30,
@@ -15853,6 +16109,7 @@ function damageEnemy(e, dmg, fx, fy){
   chispasImpacto(e, fx, fy, dmg);
   if (e.hp > 0) return;
   e.dead = true;
+  cadaverDe(e, dmg, hp0);
   if (e.locaGig) locaGiganteCae(e);               // oleada loca: cada gigante derribado da monedas
   if (culpaJug > 0 && !Online.culpaInv) vilSalpica(e, e.kind === 'civ' ? 'civ' : e.type);   // el viltrumita se mancha
   if (e.type === 'tripode') triSueltaPresa(e);   // lo que arrastraba queda libre
@@ -17759,6 +18016,8 @@ const SFX = {
   // Boros: un grito grave y áspero con un zumbido de energía debajo
   gritoBor:  ()=> { grunido(170, 80, 1.1, 0.2, 'sawtooth', 23, 0); grunido(340, 150, 0.9, 0.09, 'square', 31, 0.06);
                     noise(0.55, 0.16, 520, 0.8); tone(58, 1.1, 'sine', 0.24, 34); tone(880, 0.5, 'sine', 0.04, 1760); },
+  // carne aplastada: un golpe húmedo y grave con un chasquido
+  chof:      ()=> { noise(0.2, 0.3, 420, 1.1); noise(0.05, 0.2, 2600, 2); tone(95, 0.18, 'sine', 0.24, 42); noise(0.04, 0.16, 4600, 2.6); },
   crack:     ()=> { noise(0.22, 0.22, 1600, 1); tone(150,0.18,'square',0.14,60); },
   // crujido de cuello o nudillos: dos chasquidos secos y muy cortos
   crujido:   ()=> { noise(0.03, 0.26, 5200, 2.5); noise(0.05, 0.14, 2600, 3); tone(1900, 0.02, 'square', 0.04, 900); },
@@ -36465,8 +36724,8 @@ function habilidadesDe(h){
     { n:'Teletransporte', ico:'salto', key:()=> skTecla('magTel'), cd:()=> mag.teleCd, coste:()=> MAG_TELE_MANA, act:()=> mag.teleApunta }
   ];
   return [                                                  // la cría
-    { n:'Agarrar / golpear', ico:'agarrar', key:()=> skTecla('grab', SK_CLIC), act:()=> !!heldObject },
-    { n:'Lanzar', ico:'lanzar', key:()=> skTecla('throw', SK_CLICD) }
+    { n:'Agarrar / golpear', ico:'criaAgarra', key:()=> skTecla('grab', SK_CLIC), act:()=> !!heldObject },
+    { n:'Lanzar', ico:'criaLanza', key:()=> skTecla('throw', SK_CLICD) }
   ];
 }
 const SKB = { sig:'', lista:[], els:[], t:0 };
@@ -36564,7 +36823,7 @@ function refreshActionBtn(){
     if (ph) ph.textContent = vil.presaFase === 'lleva' ? 'toca: lanzar' : 'mantén, apunta, suelta';
   }
   if (lab)  lab.textContent  = holding ? 'LANZAR' : 'AGARRAR';
-  iconoBtn('btnAction', isVil() ? (holding ? 'lanzarMano' : 'mano') : (holding ? 'lanzar' : 'agarrar'));
+  iconoBtn('btnAction', isVil() ? (holding ? 'lanzarMano' : 'mano') : (holding ? 'criaLanza' : 'criaAgarra'));
   if (hint) hint.textContent = isVil() ? (holding ? 'toca' : 'toca')
                                        : (holding ? 'mantén: golpear' : 'toca');
   if (btn)  btn.classList.toggle('holding', holding);
@@ -39064,6 +39323,7 @@ function vilPresaAgarra(t){
   sfx('grab'); sfxEn('hit', t.x, t.y); shake(8, 0.15); hitstop(0.05);
 }
 function vilPresaGolpe(o){
+  o._presaGolpes = (o._presaGolpes || 0) + 1;
   vil.golpeLado = vil.golpeLado > 0 ? -1 : 1; vil.punchT = 0.12;
   if (o.hp > 1) porJugador(()=> damageEnemy(o, Math.min(VIL_PRESA_DMG, o.hp - 1), o.x, o.y));
   const carne = o.kind === 'civ' || (o.person && o.type !== 'droide') || VIL_SANGRA[o.type];
@@ -39278,7 +39538,7 @@ function vilAtraviesa(st, x0, y0, x1, y1, r, golpe){
   const b = edifEn(x1, y1);
   if (b === st.edif) return;
   if (st.edif && st.edif.stage < 2){ const p = bordeEdif(st.edif, x1, y1); edifBoquete(st.edif, p.x, p.y, r, golpe); }   // sale
-  if (b){ const p = bordeEdif(b, x0, y0); edifBoquete(b, p.x, p.y, r, golpe); }                                          // entra
+  if (b){ const p = bordeEdif(b, x0, y0); edifBoquete(b, p.x, p.y, r, golpe); if (st === vilPaso) vilEstrellaLlevado(p.x, p.y, x1 - x0, y1 - y0); }                                          // entra
   st.edif = b;
 }
 function edifBoquete(b, x, y, r, golpe){
@@ -41412,7 +41672,10 @@ function updateThrown(dt){
           porJugador(()=> damageEnemy(o, o.maxhp*AGUANTA_LANZADO[o.type], impact.x, impact.y));
           if (!o.dead) o.aguanta = 1;
         } else {
-          porJugador(()=> damageEnemy(o, 99999, impact.x, impact.y));
+          if (cadEsCuerpo(o)){ const _a = Math.atan2(o.vy, o.vx), _muro = !(impact.target || impact.car);
+            if (_muro) cadManchaMuro(impact.x - Math.cos(_a)*6, impact.y - Math.sin(_a)*6, _a);
+            CADAV_CTX = { f: _muro ? 2 : 1, ang:_a, v: _muro ? 0 : 260 }; }
+          try { porJugador(()=> damageEnemy(o, 99999, impact.x, impact.y)); } finally { CADAV_CTX = null; }
         }
       }
       // ¿Le queda recorrido? Lo pesado atraviesa varias cosas antes de caer.
@@ -45109,7 +45372,7 @@ function draw(){
   drawMarcasArrastre(); drawBasuraSuelo();
   drawBuildings();
   if (esInfierno()) drawCharcosLava(true); else drawCharcosAgua(true);   // los de los solares derribados, encima de sus escombros
-  drawMarcasLaser();
+  drawMarcasLaser(); drawCadaveres();
   drawPlanters(); drawLamps();
   // Las zonas marcadas del Artillero van DESPUÉS de los edificios: si no, los
   // escombros las tapaban justo donde más falta hace verlas.
@@ -46496,7 +46759,7 @@ function limpiaRestosPartida(){
   const ts = document.getElementById('toast'); if (ts){ ts.style.opacity = '0'; ts.textContent = ''; }
   quitaAvisoRegalo();
   const im = document.getElementById('introMapa'); if (im) im.classList.add('hidden');
-  limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; polvos.length = 0;
+  limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; cadLimpia(); polvos.length = 0;
   const tp = document.getElementById('tutPanel');
   refz = null; refzRed = null; tela = null; electroT = 0; gravT = 0; if (tp && !TUT.activo) tp.classList.add('hidden');
 }
@@ -48825,7 +49088,7 @@ async function endGame(){
   const gs = q('#gameover .subtitle');
   // Cada desenlace tiene su lámina: derrota, victoria del alien o del J2.
   const gimg = document.getElementById('derrotaimg');
-  limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; polvos.length = 0; evoT = 0;
+  limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; cadLimpia(); polvos.length = 0; evoT = 0;
   const retirada = gameMode === 'leyenda' && hp > 0;            // te retiras del VS Legendario: sin música de derrota
   if (!retirada) fanfarria(gameMode === 'vs' ? 'victoria' : 'derrota');
   if (gameMode === 'leyenda'){
@@ -51625,11 +51888,11 @@ function recibeMensaje(otro, m){
 }
 
 // ---- botones de modos y sala ----
-document.getElementById('btnModeDoble').addEventListener('click', ()=> crackAndStart('btnModeDoble', ()=> abrirSala('doble')));
+document.getElementById('btnModeDoble').addEventListener('click', ()=>{});
 document.getElementById('btnVsLocal').addEventListener('click', ()=>{
   hide('vselige'); crackAndStart('btnModeVs', ()=> startGame('vs'));
 });
-document.getElementById('btnVsOnline').addEventListener('click', ()=>{ sfx('ui'); hide('vselige'); abrirSala('vs'); });
+document.getElementById('btnVsOnline').addEventListener('click', ()=>{});
 document.getElementById('btnVsElegirNo').addEventListener('click', ()=>{ sfx('ui'); hide('vselige'); });
 document.getElementById('salaHeroeAlien').addEventListener('click', ()=> cambiaHeroeSala('alien'));
 for (const [id, v] of [['salaRolInv','invasor'],['salaRolEje','ejercito'],['salaRolInv2','invasor'],['salaRolEje2','ejercito']])
@@ -51681,7 +51944,7 @@ async function loadMapa(){
 }
 document.getElementById('btnModeInvasion').addEventListener('click', ()=> crackAndStart('btnModeInvasion', ()=> startGame('invasion')));
 document.getElementById('btnModeVs').addEventListener('click', ()=> crackAndStart('btnModeVs', ()=> startGame('vs')));
-document.getElementById('btnModeVsOnline').addEventListener('click', ()=> crackAndStart('btnModeVsOnline', ()=> abrirSala('vs')));
+document.getElementById('btnModeVsOnline').addEventListener('click', ()=>{});
 document.getElementById('btnRetry').addEventListener('click', ()=>{
   if (gameMode === 'leyenda'){                     // la pantalla de derrota se cierra: debajo sale la VS
     sfx('ui'); hide('gameover');
