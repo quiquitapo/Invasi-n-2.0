@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b120d">
-<link rel="icon" type="image/png" sizes="192x192" href="/iconos/icono-192.png">
-<link rel="apple-touch-icon" href="/iconos/icono-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -513,6 +513,11 @@
               box-shadow:0 6px 26px rgba(0,0,0,0.6), 0 0 18px rgba(255,210,87,0.25);
               opacity:0; transition:opacity .4s ease, transform .4s ease; }
   #achtoast.show { opacity:1; transform:translate(-50%,0); }
+  #achtoast.abajo { top:auto; bottom:calc(16% + 30px); transform:translate(-50%,16px); }
+  #achtoast.abajo.show { transform:translate(-50%,0); }
+  @media (max-height:560px){ #achtoast { padding:6px 12px; gap:8px; } #achtoast .achicon { font-size:1.2rem; }
+    #achtoast .achtxt b { font-size:0.42rem; } #achtoast .achtxt span { font-size:0.6rem; }
+    #achtoast.abajo { bottom:calc(26% + 20px); } }
   #achtoast .achicon { font-size:1.7rem; }
   #achtoast .achtxt { display:flex; flex-direction:column; line-height:1.35; text-align:left; }
   #achtoast .achtxt b { color:#ffd257; font-size:0.56rem; letter-spacing:2px; }
@@ -707,7 +712,7 @@
   body.no-anim .leybg { animation:none; }
   .leybg.vsfvivo { filter:brightness(0.86) saturate(1.05); image-rendering:auto; }
   .leybg .vsfcv { width:100%; height:100%; display:block; }
-  #boot20 { position:absolute; left:62%; top:68%; width:31%; image-rendering:pixelated; opacity:0; transform:scale(2.4) rotate(-7deg); pointer-events:none; }
+  #boot20 { position:absolute; left:73%; top:43%; width:30%; image-rendering:pixelated; opacity:0; transform:scale(2.4) rotate(-7deg); pointer-events:none; }
   #boot20.pega { animation:boot20Sello .45s cubic-bezier(.2,.9,.3,1.3) forwards, boot20Brillo 1.8s .5s ease-in-out infinite; }
   @keyframes boot20Sello { 0% { opacity:0; transform:scale(2.6) rotate(-16deg); } 55% { opacity:1; transform:scale(0.9) rotate(-5deg); } 100% { opacity:1; transform:scale(1) rotate(-7deg); } }
   @keyframes boot20Brillo { 0%, 100% { filter:drop-shadow(0 0 2px rgba(123,255,160,0.45)); } 50% { filter:drop-shadow(0 0 9px rgba(123,255,160,0.95)); } }
@@ -1166,7 +1171,22 @@
   #tutPanel.hidden { display:none; }
   #nameinput.nombremalo { border-color:#ff5a4a !important; box-shadow:0 0 8px rgba(255,90,74,0.6); }
   /* en el móvil el HUD de la derecha baja más: el panel va debajo para no taparlo */
-  body.touch-ui #tutPanel { top:182px; padding:8px 12px; }
+  body.touch-ui #tutPanel { top:auto; bottom:calc(40px + env(safe-area-inset-bottom, 0px)); width:min(420px, 54vw); padding:4px 10px 5px;
+                            border-width:1.5px; border-radius:9px; background:rgba(6,16,10,0.72); }
+  body.touch-ui #tutPanel .tutpaso { font-size:0.36rem; letter-spacing:1px; }
+  body.touch-ui #tutPanel .tuttit { font-size:0.56rem; letter-spacing:1px; margin:1px 0; }
+  body.touch-ui #tutPanel .tuttxt { font-size:0.46rem; line-height:1.35; }
+  body.touch-ui #tutPanel .tutbtns { margin-top:3px; gap:6px; }
+  body.touch-ui #tutPanel .tutbtns button { font-size:0.38rem; padding:2px 8px; }
+  @media (pointer:coarse) and (max-height:560px){
+    html #tutPanel { top:auto; bottom:calc(40px + env(safe-area-inset-bottom, 0px)); width:min(420px, 54vw); padding:4px 10px 5px;
+                            border-width:1.5px; border-radius:9px; background:rgba(6,16,10,0.72); }
+    html #tutPanel .tutpaso { font-size:0.36rem; letter-spacing:1px; }
+    html #tutPanel .tuttit { font-size:0.56rem; letter-spacing:1px; margin:1px 0; }
+    html #tutPanel .tuttxt { font-size:0.46rem; line-height:1.35; }
+    html #tutPanel .tutbtns { margin-top:3px; gap:6px; }
+    html #tutPanel .tutbtns button { font-size:0.38rem; padding:2px 8px; }
+  }
   #tutPanel .tutpaso { font-size:0.5rem; letter-spacing:2px; color:#8fbfa2; }
   #tutPanel .tuttit { font-size:0.85rem; letter-spacing:2px; color:#7bffa0; font-weight:900; margin:3px 0; }
   #tutPanel .tutcuenta { color:#ffe14a; margin-left:8px; }
@@ -2149,6 +2169,25 @@
   /* 2 jugadores: títulos que caben en una línea */
   #panel2J .modename { font-size:clamp(1.05rem, 2.3vw, 1.6rem); letter-spacing:3px; white-space:nowrap; }
 
+  /* INVADIR: cristal verde oscuro con biseles, marco de neón de esquinas cortadas y la flecha en su recuadro */
+  #menu #btnInvadir.mbtn { clip-path:none; border-radius:0; overflow:visible; gap:14px; padding:18px 24px 18px 34px;
+      background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 92' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231d6644'/%3E%3Cstop offset='0.48' stop-color='%230e3a25'/%3E%3Cstop offset='1' stop-color='%23051a0f'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c8ffe0'/%3E%3Cstop offset='1' stop-color='%232fd27a'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='0.3'/%3E%3Cstop offset='1' stop-color='%23ffffff' stop-opacity='0.02'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='0.35' cy='0.55' r='0.6'%3E%3Cstop offset='0' stop-color='%233dff9a' stop-opacity='0.28'/%3E%3Cstop offset='1' stop-color='%233dff9a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M14 1.5H366L378.5 14V78L366 90.5H14L1.5 78V14Z' fill='none' stroke='%235dffa0' stroke-opacity='0.5' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M20 7H360L373 20V72L360 85H20L7 72V20Z' fill='url(%23f)' stroke='url(%23b)' stroke-width='2.4' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M20 7H360L373 20V72L360 85H20L7 72V20Z' fill='url(%23r)'/%3E%3Cpath d='M21 9H359L371 21V43H9V21Z' fill='url(%23h)'/%3E%3Cpath d='M25 12.5H355L366.5 24V68L355 79.5H25L13.5 68V24Z' fill='none' stroke='%238dffbc' stroke-opacity='0.28' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M110 1.5H200L195 6.5H115Z' fill='%239dffc6'/%3E%3Cpath d='M190 90.5H275L270 85.5H195Z' fill='%239dffc6' fill-opacity='0.65'/%3E%3Cpath d='M1.5 32V14L14 1.5H44' fill='none' stroke='%23e0fff0' stroke-width='2.2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M378.5 60V78L366 90.5H336' fill='none' stroke='%23e0fff0' stroke-width='2.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat !important;
+      box-shadow:none; color:#d6ffe6; filter:drop-shadow(0 0 12px rgba(57,255,136,0.42)) drop-shadow(0 10px 22px rgba(0,0,0,0.65)); }
+  #menu #btnInvadir.mbtn::after { top:10px; bottom:10px; left:8px; width:22%; opacity:0.28; background:linear-gradient(100deg, transparent, rgba(200,255,225,0.9), transparent); }
+  #menu #btnInvadir.mbtn:hover { filter:drop-shadow(0 0 20px rgba(57,255,136,0.7)) drop-shadow(0 12px 24px rgba(0,0,0,0.65)) brightness(1.12); }
+  #menu #btnInvadir .mbi { display:none; }
+  #menu #btnInvadir .mbt b { background:linear-gradient(180deg, #f4fff9 0%, #c6ffdd 55%, #7cf0ac 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+      text-shadow:none; filter:drop-shadow(0 0 9px rgba(70,255,150,0.65)); letter-spacing:5px; }
+  #menu #btnInvadir .mbt small { color:#b4ecc8; opacity:0.92; letter-spacing:1.5px; }
+  #menu #btnInvadir .mbf { flex:0 0 auto; width:46px; height:46px; font-size:0; opacity:1; border-radius:11px; animation:none;
+      border:1.5px solid rgba(157,255,198,0.8); background:rgba(5,28,16,0.75) url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.5L20 12L6 20.5L9.5 12Z' fill='%23d6ffe8'/%3E%3C/svg%3E") center/62% no-repeat;
+      box-shadow:0 0 14px rgba(57,255,136,0.55), inset 0 0 12px rgba(57,255,136,0.25); }
+  #menu #btnInvadir.mbtn:hover .mbf { transform:translateX(3px); transition:transform .15s; }
+  @media (orientation: landscape) and (max-height: 640px){
+    #menu #btnInvadir.mbtn { padding:10px 16px 10px 24px; }
+    #menu #btnInvadir .mbf { width:34px; height:34px; border-radius:8px; }
+  }
+  @media (orientation: portrait) and (max-width: 640px){ #menu #btnInvadir.mbtn { padding:14px 18px 14px 28px; } }
 </style>
 </head>
 <body>
@@ -9114,14 +9153,26 @@ function cruceCalle(cx, cy, i, j){
 // que se vea lo que señala la flecha y, si aun así queda fuera, una flecha en
 // el borde indica hacia dónde está.
 var _tutPanelY = { t: -1, y: 190 };
-function tutBordeArriba(){
+// Dónde está el panel del tutorial: arriba (PC) o en una franja abajo (móvil).
+var _tutPanelR = { t:0, top:0, bot:0 };
+function tutPanelRect(){
   const ahora = performance.now();
-  if (ahora - _tutPanelY.t > 400){
-    _tutPanelY.t = ahora;
+  if (ahora - _tutPanelR.t > 400){
+    _tutPanelR.t = ahora; _tutPanelR.top = _tutPanelR.bot = 0;
     const el = document.getElementById('tutPanel');
-    if (el && !el.classList.contains('hidden')){ const r = el.getBoundingClientRect(); if (r.height > 0) _tutPanelY.y = r.bottom; }
+    if (el && !el.classList.contains('hidden')){ const r = el.getBoundingClientRect(); if (r.height > 0){ _tutPanelR.top = r.top; _tutPanelR.bot = r.bottom; } }
   }
-  return Math.min(_tutPanelY.y + 28, CH*0.45);
+  return _tutPanelR;
+}
+function tutPanelAbajo(){ const r = tutPanelRect(); return r.bot > 0 && (r.top + r.bot)/2 > CH*0.5; }
+function tutBordeArriba(){
+  const r = tutPanelRect();
+  if (!r.bot || tutPanelAbajo()) return Math.min(96, CH*0.3);                  // el HUD de arriba
+  return Math.min(r.bot + 28, CH*0.45);
+}
+function tutBordeAbajo(){
+  const r = tutPanelRect();
+  return tutPanelAbajo() ? Math.min(CH*0.45, CH - r.top + 24) : 110;
 }
 function tutObjetivo(){
   try {
@@ -9135,7 +9186,7 @@ function zoomTutorial(z){
   if (!m) return z;
   const alt = m.alt ? alturaVisible(m) : 0;
   const dx = Math.abs(m.x - player.x), dy = (m.y - alt - (m.h || 30)*0.5) - player.y;
-  const lado = 90, abajo = 110, arriba = tutBordeArriba();
+  const lado = telaTactil() ? 135 : 90, abajo = tutBordeAbajo(), arriba = tutBordeArriba();
   let zz = z;
   if (dx > 1) zz = Math.min(zz, (CW/2 - lado)/dx);
   if (dy < -1) zz = Math.min(zz, Math.max(40, CH/2 - arriba)/(-dy));
@@ -9148,10 +9199,11 @@ function drawMarcaTutorialBorde(){
   if (!m) return;
   const alt = m.alt ? alturaVisible(m) : 0, s = S(m.x, m.y - alt);
   const k = 1/ZOOM, mar = 34*k, top = tutBordeArriba()*k;
-  if (s.x > mar && s.x < VW - mar && s.y > top && s.y < VH - mar) return;
+  const bot = VH - Math.max(mar, tutBordeAbajo()*k - 10*k);
+  if (s.x > mar && s.x < VW - mar && s.y > top && s.y < bot) return;
   const p = S(player.x, player.y);
   let ang = Math.atan2(s.y - p.y, s.x - p.x);
-  const x = clamp(s.x, mar, VW - mar), y = clamp(s.y, top, VH - mar);
+  const x = clamp(s.x, mar, VW - mar), y = clamp(s.y, top, bot);
   const lat = 1 + Math.abs(Math.sin(gameTime*6))*0.18;
   ctx.save();
   ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k*lat, k*lat);
@@ -10105,16 +10157,21 @@ var VSF_CLIMA = {
   nube:  { cielo:['#232a35', '#3d4653', '#68727f', '#959ea8'], luz:'#e4ebf2', far:'#5a636f', mid:'#2c333d', near:'#12161c',
            ven:['#ffe6a8', '#d6e6ff', '#ffd27a'], vp:0.3, nube:[196, 204, 214], nubeA:0.75, niebla:'rgba(170,180,192,0.26)', calle:'#14181d' },
   lluvia:{ cielo:['#05080f', '#101827', '#1e2a3d', '#2d3c52'], luz:'#a8c4ff', far:'#263244', mid:'#121a25', near:'#05080c',
-           ven:['#ffd98a', '#9fd0ff', '#ffe9b0'], vp:0.42, nube:[52, 62, 82], nubeA:0.92, niebla:'rgba(70,92,124,0.3)', calle:'#070a10' }
+           ven:['#ffd98a', '#9fd0ff', '#ffe9b0'], vp:0.42, nube:[52, 62, 82], nubeA:0.92, niebla:'rgba(70,92,124,0.3)', calle:'#070a10' },
+  // el menú: la ciudad en ruinas, de noche, ardiendo bajo la invasión
+  ruina: { cielo:['#05030b', '#150818', '#3a1022', '#7a2418'], luz:'#ff8a4a', far:'#3a1a24', mid:'#1e0e16', near:'#0b0609',
+           ven:['#ffb05a', '#ff8a3a', '#ffd27a'], vp:0.1, nube:[70, 34, 40], nubeA:0.8, niebla:'rgba(255,90,40,0.24)', calle:'#0b0709', ruina:true }
 };
-var VSF = { el:null, cv:null, W:0, H:0, clima:'', capas:null, nubes:null, gotas:null, raf:0, ult:0, rayo:0, prox:3, perno:null, humo:null };
+function vsfNuevo(){ return { el:null, cv:null, W:0, H:0, clima:'', capas:null, nubes:null, gotas:null, raf:0, ult:0, rayo:0, prox:3, perno:null, humo:null,
+                             fuegos:[[], [], []], ascuas:[], platillos:null, bum:[], proxBum:2 }; }
+var VSF = vsfNuevo();
 function vsfAzar(seed){ let s = seed >>> 0 || 1; return ()=>{ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; }; }
 function vsfMezcla(a, b, k){
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), m = (x, y)=> Math.round(x + (y - x)*k);
   return 'rgb(' + m(pa >> 16, pb >> 16) + ',' + m((pa >> 8) & 255, (pb >> 8) & 255) + ',' + m(pa & 255, pb & 255) + ')';
 }
 // Una capa de edificios en su propio lienzo. capa 0: lejana y brumosa; 2: la de delante.
-function vsfCapa(W, H, C, capa, rnd){
+function vsfCapa(W, H, C, capa, rnd, V){
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const base = H*(0.7 + capa*0.07), col = [C.far, C.mid, C.near][capa];
@@ -10129,8 +10186,17 @@ function vsfCapa(W, H, C, capa, rnd){
     const gr = g.createLinearGradient(x, 0, x + w, 0);
     gr.addColorStop(0, vsfMezcla(col, C.luz, 0.06 + (2 - capa)*0.03)); gr.addColorStop(0.55, col); gr.addColorStop(1, vsfMezcla(col, '#000000', 0.3));
     g.fillStyle = gr; g.fillRect(x, top, w, H - top);
+    // en ruinas: la parte de arriba arrancada a mordiscos, con vigas al aire
+    const roto = C.ruina && rnd() < [0.35, 0.6, 0.55][capa];
+    if (roto){
+      g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(x - 1, top - 2);
+      for (let k = 0; k <= 6; k++) g.lineTo(x + w*k/6, top + rnd()*h*0.3 + (k % 2 ? h*0.08 : 0));
+      g.lineTo(x + w + 1, top - 2); g.closePath(); g.fill(); g.restore();
+      g.strokeStyle = col; g.lineWidth = 1.4*esc;
+      for (let k = 0; k < 3; k++){ const bx = x + w*(0.2 + rnd()*0.6), by = top + h*(0.12 + rnd()*0.12); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + (rnd() - 0.5)*10*esc, by - (8 + rnd()*14)*esc); g.stroke(); }
+    }
     // remates del tejado
-    const tipo = rnd();
+    const tipo = roto ? 1 : rnd();
     g.fillStyle = col;
     if (tipo < 0.22){ g.fillRect(x + w*0.18, top - h*0.08, w*0.64, h*0.08); g.fillRect(x + w*0.34, top - h*0.15, w*0.32, h*0.07); }
     else if (tipo < 0.36){ g.beginPath(); g.moveTo(x + w*0.3, top); g.lineTo(x + w*0.5, top - h*0.22); g.lineTo(x + w*0.7, top); g.fill(); g.fillRect(x + w*0.49, top - h*0.34, 2*esc, h*0.13); }
@@ -10159,7 +10225,8 @@ function vsfCapa(W, H, C, capa, rnd){
       }
     }
     // un edificio ardiendo de vez en cuando (la invasión)
-    if (capa === 1 && rnd() < 0.16) ardiendo.push([x + w/2, top + h*0.25, w]);
+    const pf = C.ruina ? [0.2, 0.3, 0.14][capa] : capa === 1 ? 0.16 : 0;
+    if (rnd() < pf) ardiendo.push([x + w*(0.3 + rnd()*0.4), C.ruina ? top + h*(roto ? 0.2 : 0.02) : top + h*0.25, w]);
     if (capa === 2) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x, top, 1.5*esc, H - top); }
     x += w + (capa === 2 ? rnd()*10*esc : rnd()*4*esc - 2*esc);
   }
@@ -10167,7 +10234,8 @@ function vsfCapa(W, H, C, capa, rnd){
     const rg = g.createRadialGradient(fx, fy, 2, fx, fy, fw*1.2);
     rg.addColorStop(0, 'rgba(255,190,80,0.85)'); rg.addColorStop(0.3, 'rgba(255,90,30,0.45)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
     g.globalCompositeOperation = 'lighter'; g.fillStyle = rg; g.fillRect(fx - fw*1.2, fy - fw*1.2, fw*2.4, fw*2.4); g.globalCompositeOperation = 'source-over';
-    VSF.humo.push({ x: fx/W, y: fy/H, w: fw/W, fase: rnd()*10 });
+    if (V.humo.length < 16) V.humo.push({ x: fx/W, y: fy/H, w: fw/W, fase: rnd()*10 });
+    if (C.ruina) V.fuegos[capa].push([fx, fy, Math.min(fw, 70*esc)*(capa === 2 ? 0.7 : 0.55), rnd()*10]);
   }
   // bruma sobre las capas del fondo
   if (capa < 2){ const nb = g.createLinearGradient(0, base - altMax, 0, base); nb.addColorStop(0, 'rgba(0,0,0,0)'); nb.addColorStop(1, C.niebla); g.fillStyle = nb; g.fillRect(0, base - altMax, W, H); }
@@ -10217,15 +10285,15 @@ function vsfNube(C, ancho, rnd){
   }
   return c;
 }
-function vsfPrepara(){
-  const C = VSF_CLIMA[VSF.clima] || VSF_CLIMA.sol, W = VSF.W, H = VSF.H, rnd = vsfAzar(7331 + VSF.clima.length*101);
-  VSF.humo = [];
+function vsfPrepara(V){
+  const C = VSF_CLIMA[V.clima] || VSF_CLIMA.sol, W = V.W, H = V.H, rnd = vsfAzar(7331 + V.clima.length*101);
+  V.humo = []; V.fuegos = [[], [], []];
   // el cielo (con el sol, si lo hay) va en su propio lienzo
   const cielo = document.createElement('canvas'); cielo.width = W; cielo.height = H;
   const g = cielo.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, H*0.8);
   C.cielo.forEach((cc, i)=> gr.addColorStop(i/(C.cielo.length - 1), cc));
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  if (VSF.clima === 'sol'){
+  if (V.clima === 'sol'){
     const sx = W*0.86, sy = H*0.33, R = H*0.08;
     const halo = g.createRadialGradient(sx, sy, R*0.5, sx, sy, H*0.7);
     halo.addColorStop(0, 'rgba(255,220,140,0.75)'); halo.addColorStop(0.25, 'rgba(255,150,80,0.3)'); halo.addColorStop(1, 'rgba(255,120,60,0)');
@@ -10237,32 +10305,50 @@ function vsfPrepara(){
     for (let k = 0; k < 4; k++) g.fillRect(sx - R*1.6, sy - R*0.2 + k*R*0.32, R*3.2, R*0.07 + k*0.4);
   } else {
     // estrellas apenas visibles entre las nubes de tormenta
-    if (VSF.clima === 'lluvia'){ g.fillStyle = 'rgba(200,220,255,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(rnd()*W, rnd()*H*0.35, 1, 1); }
+    if (V.clima === 'lluvia'){ g.fillStyle = 'rgba(200,220,255,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(rnd()*W, rnd()*H*0.35, 1, 1); }
+    if (C.ruina){
+      g.fillStyle = 'rgba(255,230,220,0.6)'; for (let i = 0; i < 90; i++){ const z = rnd() < 0.15 ? 2 : 1; g.fillRect(rnd()*W, rnd()*H*0.45, z*(H/720), z*(H/720)); }
+      const lx = W*0.8, ly = H*0.19, lr = H*0.085;
+      const halo = g.createRadialGradient(lx, ly, lr*0.8, lx, ly, lr*4); halo.addColorStop(0, 'rgba(255,150,110,0.35)'); halo.addColorStop(1, 'rgba(255,120,90,0)');
+      g.fillStyle = halo; g.fillRect(0, 0, W, H);
+      const disco = g.createRadialGradient(lx - lr*0.3, ly - lr*0.3, lr*0.1, lx, ly, lr);
+      disco.addColorStop(0, '#fff0e0'); disco.addColorStop(0.7, '#f0c0a8'); disco.addColorStop(1, '#c4806a');
+      g.fillStyle = disco; g.beginPath(); g.arc(lx, ly, lr, 0, Math.PI*2); g.fill();
+      g.fillStyle = 'rgba(150,80,70,0.35)';
+      for (const [dx, dy, rr] of [[-0.3, -0.2, 0.22], [0.25, 0.1, 0.16], [-0.05, 0.35, 0.12], [0.35, -0.35, 0.1]]){ g.beginPath(); g.arc(lx + dx*lr, ly + dy*lr, rr*lr, 0, Math.PI*2); g.fill(); }
+    }
   }
-  VSF.cielo = cielo;
-  VSF.capas = [0, 1, 2].map(k => vsfCapa(W, H, C, k, rnd));
-  VSF.calle = vsfCalle(W, H, C, VSF.capas[2]);
-  const nN = VSF.clima === 'sol' ? 5 : VSF.clima === 'nube' ? 9 : 11;
-  VSF.nubes = [];
+  V.cielo = cielo;
+  V.capas = [0, 1, 2].map(k => vsfCapa(W, H, C, k, rnd, V));
+  V.calle = vsfCalle(W, H, C, V.capas[2]);
+  const nN = V.clima === 'sol' ? 5 : V.clima === 'nube' ? 9 : V.clima === 'ruina' ? 8 : 11;
+  V.fuegoSp = null;
+  if (C.ruina){
+    V.platillos = [0, 1, 2].map(i => ({ x: rnd()*W, y: H*(0.12 + rnd()*0.3), v: (30 + rnd()*40)*(H/720)*(i % 2 ? -1 : 1), s: (0.6 + rnd()*0.6)*(H/720), f: rnd()*10 }));
+    V.ascuas = [];
+    for (let i = 0; i < 70; i++) V.ascuas.push({ x: rnd()*W, y: H*(0.4 + rnd()*0.6), vy: -(20 + rnd()*50)*(H/720), vx: (rnd() - 0.3)*20*(H/720), f: rnd()*10, z: (1 + rnd()*1.6)*(H/720) });
+    V.bum = []; V.proxBum = 1.5;
+  } else V.platillos = null;
+  V.nubes = [];
   for (let i = 0; i < nN; i++){
     const an = W*(0.28 + rnd()*0.32);
-    VSF.nubes.push({ img: vsfNube(C, an | 0, rnd), x: rnd()*W*1.4 - W*0.2, y: H*(0.02 + rnd()*(VSF.clima === 'sol' ? 0.3 : 0.42)), v: (8 + rnd()*14)*(H/720)*(i % 3 === 0 ? 1.6 : 1) });
+    V.nubes.push({ img: vsfNube(C, an | 0, rnd), x: rnd()*W*1.4 - W*0.2, y: H*(0.02 + rnd()*(V.clima === 'sol' ? 0.3 : V.clima === 'ruina' ? 0.5 : 0.42)), v: (8 + rnd()*14)*(H/720)*(i % 3 === 0 ? 1.6 : 1) });
   }
-  VSF.gotas = [];
-  if (VSF.clima === 'lluvia') for (let i = 0; i < 260; i++) VSF.gotas.push({ x: rnd()*W, y: rnd()*H, v: (900 + rnd()*500)*(H/720), l: (14 + rnd()*20)*(H/720), a: 0.25 + rnd()*0.4 });
-  VSF.rayo = 0; VSF.prox = 1.5 + rnd()*3; VSF.perno = null;
+  V.gotas = [];
+  if (V.clima === 'lluvia') for (let i = 0; i < 260; i++) V.gotas.push({ x: rnd()*W, y: rnd()*H, v: (900 + rnd()*500)*(H/720), l: (14 + rnd()*20)*(H/720), a: 0.25 + rnd()*0.4 });
+  V.rayo = 0; V.prox = 1.5 + rnd()*3; V.perno = null;
 }
-function vsfRayo(){
-  const W = VSF.W, H = VSF.H, pts = [];
+function vsfRayo(V){
+  const W = V.W, H = V.H, pts = [];
   let x = W*(0.15 + Math.random()*0.7), y = 0;
   pts.push([x, y]);
   while (y < H*0.62){ y += H*(0.03 + Math.random()*0.05); x += (Math.random() - 0.5)*W*0.05; pts.push([x, y]); }
-  VSF.perno = pts;
+  V.perno = pts;
 }
-function vsfPinta(dt, t){
-  const g = VSF.cv.getContext('2d'), W = VSF.W, H = VSF.H, C = VSF_CLIMA[VSF.clima] || VSF_CLIMA.sol, esc = H/720;
-  g.drawImage(VSF.cielo, 0, 0);
-  if (VSF.clima === 'sol'){                                                    // rayos de sol que giran despacio
+function vsfPinta(V, dt, t){
+  const g = V.cv.getContext('2d'), W = V.W, H = V.H, C = VSF_CLIMA[V.clima] || VSF_CLIMA.sol, esc = H/720;
+  g.drawImage(V.cielo, 0, 0);
+  if (V.clima === 'sol'){                                                    // rayos de sol que giran despacio
     const sx = W*0.86, sy = H*0.33;
     g.save(); g.globalCompositeOperation = 'lighter'; g.translate(sx, sy); g.rotate(t*0.02);
     for (let i = 0; i < 12; i++){
@@ -10273,7 +10359,7 @@ function vsfPinta(dt, t){
   }
   // la nave nodriza, lejos, entre las nubes
   const nx = W*0.26 + Math.sin(t*0.15)*W*0.02, ny = H*0.2 + Math.sin(t*0.5)*4*esc, nr = W*0.11;
-  g.save(); g.globalAlpha = VSF.clima === 'sol' ? 0.55 : 0.7;
+  g.save(); g.globalAlpha = V.clima === 'sol' ? 0.55 : 0.7;
   g.fillStyle = vsfMezcla(C.far, '#000000', 0.35);
   g.beginPath(); g.ellipse(nx, ny, nr, nr*0.16, 0, 0, Math.PI*2); g.fill();
   g.beginPath(); g.ellipse(nx, ny - nr*0.1, nr*0.4, nr*0.14, 0, Math.PI, Math.PI*2); g.fill();
@@ -10285,24 +10371,25 @@ function vsfPinta(dt, t){
   g.beginPath(); g.moveTo(nx - nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.45, H*0.72); g.lineTo(nx - nr*0.45, H*0.72); g.closePath(); g.fill();
   g.restore();
   // nubes que pasan (las de atrás, por detrás de la ciudad)
-  for (const n of VSF.nubes){
+  for (const n of V.nubes){
     n.x += n.v*dt; if (n.x > W*1.1) n.x = -n.img.width;
     g.drawImage(n.img, n.x, n.y);
   }
+  if (V.platillos) vsfPlatillos(V, g, dt, t, W, H, esc);
   // relámpago: el cielo se ilumina y luego cae el rayo
-  if (VSF.clima === 'lluvia'){
-    VSF.prox -= dt;
-    if (VSF.prox <= 0){ VSF.rayo = 1; VSF.prox = 3 + Math.random()*5; vsfRayo(); }
+  if (V.clima === 'lluvia'){
+    V.prox -= dt;
+    if (V.prox <= 0){ V.rayo = 1; V.prox = 3 + Math.random()*5; vsfRayo(V); }
   }
-  if (VSF.rayo > 0 && VSF.perno){
+  if (V.rayo > 0 && V.perno){
     g.save(); g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = Math.min(1, VSF.rayo*1.4); g.strokeStyle = '#cfe0ff'; g.lineWidth = 6*esc; g.shadowColor = '#9fc0ff'; g.shadowBlur = 24*esc;
-    g.beginPath(); VSF.perno.forEach((p, i)=> i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+    g.globalAlpha = Math.min(1, V.rayo*1.4); g.strokeStyle = '#cfe0ff'; g.lineWidth = 6*esc; g.shadowColor = '#9fc0ff'; g.shadowBlur = 24*esc;
+    g.beginPath(); V.perno.forEach((p, i)=> i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
     g.lineWidth = 2*esc; g.strokeStyle = '#ffffff'; g.stroke();
     g.restore();
   }
   // focos del ejército que barren el cielo
-  if (VSF.clima !== 'sol'){
+  if (V.clima !== 'sol'){
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 2; i++){
       const bx = W*(0.32 + i*0.42), by = H*0.8, a = -Math.PI/2 + Math.sin(t*0.35 + i*2.1)*0.5;
@@ -10316,23 +10403,27 @@ function vsfPinta(dt, t){
   }
   // la ciudad, en tres capas con un leve paralaje
   const par = Math.sin(t*0.08);
-  g.drawImage(VSF.capas[0], par*4*esc, 0);
+  g.drawImage(V.capas[0], par*4*esc, 0);
+  if (C.ruina) vsfLlamas(V, g, 0, t, par*4*esc);
   // humo de los incendios
-  for (const h of VSF.humo){
+  for (const h of V.humo){
     for (let k = 0; k < 6; k++){
       const q = ((t*0.12 + k/6 + h.fase) % 1), x = h.x*W + Math.sin(q*4 + h.fase)*12*esc + q*40*esc, y = h.y*H - q*H*0.32, R = h.w*W*(0.25 + q*0.9);
-      g.globalAlpha = 0.35*(1 - q); g.fillStyle = VSF.clima === 'sol' ? '#3a2228' : '#1a1e26';
+      g.globalAlpha = 0.35*(1 - q); g.fillStyle = V.clima === 'sol' ? '#3a2228' : '#1a1e26';
       g.beginPath(); g.arc(x, y, R, 0, Math.PI*2); g.fill();
     }
   }
   g.globalAlpha = 1;
-  g.drawImage(VSF.capas[1], par*9*esc, 0);
-  g.drawImage(VSF.capas[2], par*16*esc, 0);
-  g.drawImage(VSF.calle, 0, 0);
+  g.drawImage(V.capas[1], par*9*esc, 0);
+  if (C.ruina){ vsfLlamas(V, g, 1, t, par*9*esc); vsfExplosiones(V, g, dt, W, H, esc); }
+  g.drawImage(V.capas[2], par*16*esc, 0);
+  if (C.ruina) vsfLlamas(V, g, 2, t, par*16*esc);
+  g.drawImage(V.calle, 0, 0);
+  if (C.ruina) vsfAscuas(V, g, dt, t, W, H);
   // lluvia
-  if (VSF.gotas.length){
+  if (V.gotas.length){
     g.strokeStyle = '#a8c4ff'; g.lineWidth = 1.1*esc;
-    for (const d of VSF.gotas){
+    for (const d of V.gotas){
       d.y += d.v*dt; d.x -= d.v*dt*0.18;
       if (d.y > H){ d.y = -d.l; d.x = Math.random()*W*1.15; }
       g.globalAlpha = d.a; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + d.l*0.18, d.y - d.l); g.stroke();
@@ -10343,12 +10434,12 @@ function vsfPinta(dt, t){
     g.globalAlpha = 1;
   }
   // el destello del relámpago sobre todo
-  if (VSF.rayo > 0){
-    g.globalAlpha = VSF.rayo*0.45*(Math.sin(VSF.rayo*40) > -0.3 ? 1 : 0.3); g.fillStyle = '#dfe8ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-    VSF.rayo = Math.max(0, VSF.rayo - dt*2.6);
+  if (V.rayo > 0){
+    g.globalAlpha = V.rayo*0.45*(Math.sin(V.rayo*40) > -0.3 ? 1 : 0.3); g.fillStyle = '#dfe8ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    V.rayo = Math.max(0, V.rayo - dt*2.6);
   }
   // viñeta de luz del clima
-  if (VSF.clima === 'nube'){ g.fillStyle = 'rgba(180,190,205,0.06)'; g.fillRect(0, 0, W, H); }
+  if (V.clima === 'nube'){ g.fillStyle = 'rgba(180,190,205,0.06)'; g.fillRect(0, 0, W, H); }
 }
 function vsfBucle(ts){
   VSF.raf = 0;
@@ -10358,7 +10449,7 @@ function vsfBucle(ts){
   const dt = VSF.ult ? Math.min(0.05, (ts - VSF.ult)/1000) : 0.016;
   if (ts - VSF.ult >= 30 || !VSF.ult){                                         // ~30 imágenes por segundo bastan
     VSF.ult = ts;
-    vsfPinta(dt, ts/1000);
+    vsfPinta(VSF, dt, ts/1000);
   }
   VSF.raf = requestAnimationFrame(vsfBucle);
 }
@@ -10375,10 +10466,10 @@ function vsfFondo(id, clima){
   if (VSF.cv !== cv || VSF.W !== W || VSF.H !== H || VSF.clima !== cl){
     cv.width = W; cv.height = H;
     VSF.cv = cv; VSF.W = W; VSF.H = H; VSF.clima = cl;
-    vsfPrepara();
+    vsfPrepara(VSF);
   }
   VSF.el = el;
-  vsfPinta(0.016, performance.now()/1000);
+  vsfPinta(VSF, 0.016, performance.now()/1000);
   if (!VSF.raf){ VSF.ult = 0; VSF.raf = requestAnimationFrame(vsfBucle); }
   return true;
 }
@@ -10433,6 +10524,88 @@ function boot20(){
     c.classList.add('pega');
     setTimeout(()=> wrap.classList.add('sacude'), 330);
   }));
+}
+
+// ---- la ciudad en ruinas: llamas, brasas, platillos y explosiones ----
+function vsfFuegoSp(V){
+  if (V.fuegoSp) return V.fuegoSp;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,200,110,0.9)'); rg.addColorStop(0.35, 'rgba(255,110,40,0.45)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+  return (V.fuegoSp = c);
+}
+function vsfLlamas(V, g, capa, t, dx){
+  const L = V.fuegos[capa]; if (!L.length) return;
+  const sp = vsfFuegoSp(V);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [fx, fy, fw, ph] of L){
+    const fl = 0.75 + 0.25*Math.sin(t*7 + ph) + 0.1*Math.sin(t*17 + ph*2);
+    g.globalAlpha = 0.55*fl; g.drawImage(sp, fx + dx - fw*1.6, fy - fw*1.9, fw*3.2, fw*3.2);
+  }
+  g.restore();
+  for (const [fx, fy, fw, ph] of L){
+    for (let k = 0; k < 3; k++){
+      const x = fx + dx + (k - 1)*fw*0.32, h = fw*(0.7 + 0.35*Math.sin(t*9 + ph + k*2.1)), w = fw*0.34;
+      g.fillStyle = '#e8401a'; g.beginPath(); g.moveTo(x - w, fy); g.quadraticCurveTo(x - w*0.4, fy - h*0.6, x + Math.sin(t*6 + k)*w*0.4, fy - h); g.quadraticCurveTo(x + w*0.4, fy - h*0.6, x + w, fy); g.fill();
+      g.fillStyle = '#ffb03a'; g.beginPath(); g.moveTo(x - w*0.6, fy); g.quadraticCurveTo(x, fy - h*0.5, x + Math.sin(t*6 + k)*w*0.3, fy - h*0.7); g.quadraticCurveTo(x + w*0.2, fy - h*0.4, x + w*0.6, fy); g.fill();
+      g.fillStyle = '#fff0b8'; g.beginPath(); g.ellipse(x, fy - h*0.12, w*0.25, h*0.16, 0, 0, Math.PI*2); g.fill();
+    }
+  }
+}
+function vsfAscuas(V, g, dt, t, W, H){
+  g.fillStyle = '#ffb04a';
+  for (const a of V.ascuas){
+    a.y += a.vy*dt; a.x += (a.vx + Math.sin(t*2 + a.f)*12)*dt;
+    if (a.y < H*0.15){ a.y = H*(0.75 + Math.random()*0.25); a.x = Math.random()*W; }
+    g.globalAlpha = 0.5 + 0.5*Math.sin(t*8 + a.f); g.fillRect(a.x, a.y, a.z, a.z);
+  }
+  g.globalAlpha = 1;
+}
+function vsfPlatillos(V, g, dt, t, W, H, esc){
+  for (const p of V.platillos){
+    p.x += p.v*dt;
+    if (p.x > W + 80) p.x = -80; if (p.x < -80) p.x = W + 80;
+    const y = p.y + Math.sin(t*1.4 + p.f)*5*esc, s = p.s;
+    if (Math.sin(t*0.5 + p.f) > 0.4){                                        // el haz abductor
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const hz = g.createLinearGradient(0, y, 0, H*0.8); hz.addColorStop(0, 'rgba(140,255,180,0.32)'); hz.addColorStop(1, 'rgba(140,255,180,0)');
+      g.fillStyle = hz; g.beginPath(); g.moveTo(p.x - 8*s, y + 4*s); g.lineTo(p.x + 8*s, y + 4*s); g.lineTo(p.x + 40*s, H*0.8); g.lineTo(p.x - 40*s, H*0.8); g.closePath(); g.fill();
+      g.restore();
+    }
+    g.fillStyle = '#1a1c26'; g.beginPath(); g.ellipse(p.x, y, 30*s, 7*s, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#3a4052'; g.beginPath(); g.ellipse(p.x, y - 1.5*s, 28*s, 4.5*s, 0, Math.PI, Math.PI*2); g.fill();
+    g.fillStyle = '#7bffa0'; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(p.x, y - 4*s, 10*s, 7*s, 0, Math.PI, Math.PI*2); g.fill(); g.globalAlpha = 1;
+    for (let i = 0; i < 5; i++){ g.fillStyle = (Math.floor(t*6) + i) % 2 ? '#7bffa0' : '#ffe07a'; g.fillRect(p.x - 20*s + i*10*s, y + 2*s, 2.4*s, 2*s); }
+  }
+}
+function vsfExplosiones(V, g, dt, W, H, esc){
+  V.proxBum -= dt;
+  if (V.proxBum <= 0){ V.proxBum = 1.8 + Math.random()*3.5; V.bum.push({ x: W*(0.05 + Math.random()*0.9), y: H*(0.5 + Math.random()*0.16), t: 0, r: (26 + Math.random()*30)*esc }); }
+  for (let i = V.bum.length - 1; i >= 0; i--){
+    const b = V.bum[i]; b.t += dt;
+    if (b.t > 1.2){ V.bum.splice(i, 1); continue; }
+    const k = b.t/1.2;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = (1 - k)*0.9; g.drawImage(vsfFuegoSp(V), b.x - b.r*(1 + k*2), b.y - b.r*(1 + k*2), b.r*(2 + k*4), b.r*(2 + k*4));
+    g.restore();
+    g.globalAlpha = (1 - k)*0.8; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(b.x, b.y, b.r*0.4*(1 - k), 0, Math.PI*2); g.fill();
+    g.globalAlpha = (1 - k)*0.5; g.strokeStyle = '#ffd08a'; g.lineWidth = 2*esc; g.beginPath(); g.arc(b.x, b.y, b.r*(0.5 + k*2.2), 0, Math.PI*2); g.stroke();
+    g.globalAlpha = 1;
+  }
+}
+// El fondo del menú: la misma ciudad pintada, en ruinas, sobre el lienzo del juego.
+var MENUF = vsfNuevo();
+function menuCiudadPinta(W, H, dt, t){
+  const q = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(320, Math.round(W*q)), h = Math.max(200, Math.round(H*q));
+  if (!MENUF.cv || MENUF.W !== w || MENUF.H !== h){
+    MENUF.cv = MENUF.cv || document.createElement('canvas');
+    MENUF.cv.width = w; MENUF.cv.height = h; MENUF.W = w; MENUF.H = h; MENUF.clima = 'ruina';
+    vsfPrepara(MENUF); MENUF.ult = -1; MENUF.acum = 0;
+  }
+  MENUF.acum = (MENUF.acum || 0) + dt;
+  if (MENUF.ult < 0 || MENUF.acum >= 1/30){ vsfPinta(MENUF, Math.min(0.05, MENUF.acum || 0.016), t); MENUF.acum = 0; MENUF.ult = 1; }
+  ctx.drawImage(MENUF.cv, 0, 0, W, H);
 }
 
 // ================= UNIDADES ALIEN: REDISEÑO =================
@@ -10945,7 +11118,7 @@ function dibAcorazado2(g, pose, f){
   g.restore();
 }
 
-Object.assign(AL_HD, { droide:2, cabezon:2, escaner:2, murcielago:2, caza40k:2, bicho:2, medico:2, voltio:2, machacador:2, ave:2, gravitron:2, helicaza:2, acorazado:2 });
+Object.assign(AL_HD, { caza40k:2 });            // del rediseño se queda el dron kamikaze (y el tanque araña)
 
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
@@ -21885,6 +22058,7 @@ function achNext(){
   achShowing = 1;
   el.innerHTML = `<span class="achicon">${a.icon}</span>
     <span class="achtxt"><b>¡LOGRO DESBLOQUEADO!</b><span>${esc(a.name)}</span></span>`;
+  el.classList.toggle('abajo', !!running);            // en partida, abajo: arriba está la racha
   el.classList.add('show');
   setTimeout(()=>{
     el.classList.remove('show');
@@ -26287,8 +26461,8 @@ function alienFrame(tipo, pose, f){
   c = document.createElement('canvas'); c.width = W*hd; c.height = H*hd;
   const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
   g.scale(hd, hd); g.translate(cx, py);
-  ({ droide:dibDroide2, cabezon:dibCabezon2, escaner:dibEscaner2, arana:dibArana, murcielago:dibMurcielago2, caza40k:dibCaza2, bicho:dibBicho2,
-     medico:dibMedico2, voltio:dibVoltio2, machacador:dibMachacador2, ave:dibAve2, gravitron:dibGravitron2, helicaza:dibHelicaza2, acorazado:dibAcorazado2 })[tipo](g, pose, f);
+  ({ droide:dibDroide, cabezon:dibCabezon, escaner:dibEscaner, arana:dibArana, murcielago:dibMurcielago, caza40k:dibCaza2, bicho:dibBicho,
+     medico:dibMedico, voltio:dibVoltio, machacador:dibMachacador, ave:dibAve, gravitron:dibGravitron, helicaza:dibHelicaza, acorazado:dibAcorazado })[tipo](g, pose, f);
   pixelArte(c, '#0c0a16');
   c._hd = hd;                                        // las fichas y retratos lo devuelven a su tamaño
   alCache.set(k, c);
@@ -45853,6 +46027,7 @@ function drawEscenaMenu(dt){
   preparaMenuEsc();
   const W = menuEsc.W, H = menuEsc.H;
   menuEsc.t += dt;
+  if (!MENU_ORDEN.includes(mapaElegido) || mapaElegido === 'ciudad'){ menuCiudadPinta(W, H, dt, menuEsc.t); return; }
   // solo el mapa elegido; al elegir otro, se funde hacia él
   const elegido = MENU_ORDEN.includes(mapaElegido) ? mapaElegido : 'ciudad';
   if (menuEsc.mapa !== elegido){
@@ -48618,7 +48793,17 @@ document.getElementById('btnDescargar').addEventListener('click', async ()=>{
     msg.textContent = 'En iPhone/iPad: pulsa Compartir y luego «Añadir a pantalla de inicio».';
     return;
   }
-  // sin instalación disponible: el juego entero en un solo archivo
+  // el navegador aún no ofrece instalarla: se explica cómo, y el archivo solo si se pide
+  if (!msg.dataset.archivo){
+    msg.dataset.archivo = '1';
+    const ua = navigator.userAgent, movil = /android|mobi/i.test(ua);
+    const como = /firefox/i.test(ua) ? (movil ? 'Firefox: menú ⋮ → «Instalar».' : 'Firefox de PC no instala apps: ábrelo en Chrome o Edge.')
+      : /samsungbrowser/i.test(ua) ? 'Samsung Internet: menú ☰ → «Añadir página a» → «Pantalla de inicio».'
+      : movil ? 'Menú ⋮ del navegador → «Instalar app» o «Añadir a pantalla de inicio».'
+      : 'Pulsa el icono de instalar en la barra de direcciones (o menú ⋮ → «Instalar Invasión»).';
+    msg.innerHTML = 'Instálala desde el navegador: ' + como + '<br><small>Si solo quieres el archivo para jugar sin internet, vuelve a pulsar DESCARGAR.</small>';
+    return;
+  }
   try {
     const r = await fetch(location.pathname || '/', { cache:'force-cache' });
     const html = await r.text();
@@ -48635,8 +48820,8 @@ document.getElementById('btnInstalar').addEventListener('click', async ()=>{
   try { await instalarEv.userChoice; } catch(e){}
   instalarEv = null; document.getElementById('btnInstalar').classList.add('nohay');
 });
-if ('serviceWorker' in navigator && location.protocol === 'https:'){
-  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
 }
 
 function show(id){ document.getElementById(id).classList.remove('hidden'); scrollTop(id); revisaMenu(); if (id === 'menu'){ avisoRaton(); requestAnimationFrame(()=> colocaBarra(true)); } }
@@ -51670,7 +51855,7 @@ function colocaBarra(arriba){
   const tb = document.getElementById('btnTabla'), inv = document.getElementById('btnInvadir');
   if (!tb || !inv) return;
   const a = tb.getBoundingClientRect().bottom + 10, b = inv.getBoundingClientRect().top - 10;
-  const lista = Math.min(136, Math.max(64, b - a - 34));  // lo que no es la lista (título y flechas); como mucho, dos personajes
+  const lista = Math.min(136, Math.max(56, b - a - 60));  // lo que no es la lista (título y flechas); como mucho, dos personajes
   hs.style.top = Math.round(a) + 'px'; hs.style.transform = 'none';
   L.style.maxHeight = Math.round(lista) + 'px';
   flechasBarra();
