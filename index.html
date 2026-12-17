@@ -2221,6 +2221,57 @@
     #achtoast.enmenu { right:12px; top:58px; }
   }
 
+  /* ===== MANDOS TÁCTILES: botones nuevos =====
+     Cada botón es una gema: un bisel oscuro, un aro del color de la acción que
+     brilla, un relleno con volumen (luz arriba, sombra abajo), un reflejo de
+     cristal y el dibujo grande y blanco en el centro, con el nombre debajo.
+     Al cargar o mantener una acción, un halo del mismo color late alrededor. */
+  body.touch-ui #actionBtns .actbtn, body.movil #actionBtns .actbtn {
+    --rim:190,255,215; opacity:0.94; border:0; color:#fff; justify-content:center; gap:0;
+    box-shadow:
+      0 0 0 2.5px rgba(5,9,7,0.92), 0 0 0 4.5px rgba(var(--rim),0.9), 0 0 16px 3px rgba(var(--rim),0.32),
+      0 9px 16px rgba(0,0,0,0.55),
+      inset 0 2px 2px rgba(255,255,255,0.6), inset 0 -9px 14px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.2),
+      var(--anillo, 0 0 0 0 rgba(0,0,0,0));
+    transition:transform .08s ease, filter .15s ease; }
+  body.touch-ui #actionBtns .actbtn::before, body.movil #actionBtns .actbtn::before {
+    background:
+      radial-gradient(ellipse 78% 46% at 50% 13%, rgba(255,255,255,0.5), rgba(255,255,255,0.1) 58%, rgba(255,255,255,0) 72%),
+      radial-gradient(ellipse 60% 30% at 50% 96%, rgba(255,255,255,0.16), rgba(255,255,255,0) 70%),
+      repeating-linear-gradient(180deg, rgba(0,0,0,0.09) 0 1px, rgba(0,0,0,0) 1px 3px);
+    box-shadow:none; animation:none; }
+  body.touch-ui #actionBtns .actbtn::after, body.movil #actionBtns .actbtn::after { opacity:0.55; }
+  body.touch-ui #actionBtns .actbtn .acticon, body.movil #actionBtns .actbtn .acticon {
+    width:calc(var(--act)*0.5); height:calc(var(--act)*0.5); margin:0 0 1px; color:#fff; position:relative; z-index:1; }
+  body.touch-ui #actionBtns .acticon svg, body.movil #actionBtns .acticon svg {
+    filter:drop-shadow(0 0 0.7px rgba(0,0,0,0.95)) drop-shadow(0 1.6px 0 rgba(0,0,0,0.42)) drop-shadow(0 0 7px rgba(var(--rim),0.55)); }
+  body.touch-ui #actionBtns .actbtn .actlabel, body.movil #actionBtns .actbtn .actlabel {
+    position:relative; z-index:1; font-size:calc(var(--act)*0.105); letter-spacing:1.4px; line-height:1; color:#fff;
+    text-shadow:0 1px 0 rgba(0,0,0,0.75), 0 0 6px rgba(0,0,0,0.55); }
+  /* la pista solo aparece cuando dice algo nuevo (espera, lleva, carga), como una etiqueta bajo el botón */
+  body.touch-ui #actionBtns .actbtn .acthint, body.movil #actionBtns .actbtn .acthint { display:none; }
+  body.touch-ui #actionBtns .actbtn.lleva .acthint, body.movil #actionBtns .actbtn.lleva .acthint,
+  body.touch-ui #actionBtns .actbtn.espera .acthint, body.movil #actionBtns .actbtn.espera .acthint {
+    display:block; position:absolute; left:50%; top:calc(100% - 9px); transform:translateX(-50%); z-index:4; margin:0;
+    padding:2px 7px; border-radius:7px; white-space:nowrap; font-size:0.42rem; letter-spacing:0.5px; font-weight:700; opacity:1;
+    color:#fff; background:rgba(4,8,6,0.88); border:1px solid rgba(var(--rim),0.7); text-shadow:none; }
+  body.touch-ui #actionBtns .actbtn:active, body.movil #actionBtns .actbtn:active,
+  body.touch-ui #actionBtns .actbtn.pressed, body.movil #actionBtns .actbtn.pressed { transform:scale(0.91); filter:brightness(1.18); }
+  #actionBtns .actbtn.charging, #actionBtns .actbtn.on, #actionBtns .actbtn.lleva, #actionBtns .actbtn.carga {
+    --anillo:0 0 0 9px rgba(var(--rim),0.38); animation:btnLate .55s ease-in-out infinite alternate; }
+  @keyframes btnLate { from { filter:brightness(1); } to { filter:brightness(1.25); } }
+  #actionBtns .actbtn.espera { animation:none; }
+  /* colores de cada acción */
+  #actionBtns #btnPunch  { --rim:255,200,70;  background:radial-gradient(circle at 50% 26%, #fff0a8 0%, #ffc63a 34%, #d08410 72%, #6e3d03 100%); }
+  #actionBtns #btnPresa  { --rim:205,222,242; color:#fff;
+                           background:radial-gradient(circle at 50% 26%, #f4f8fc 0%, #b3bfcd 34%, #66748a 72%, #2c3442 100%); }
+  #actionBtns #btnAction { --rim:90,255,145;  background:radial-gradient(circle at 50% 26%, #b4ffcc 0%, #43dc7a 34%, #15913f 72%, #073f1b 100%); }
+  #actionBtns #btnAction.holding { --rim:255,150,90; background:radial-gradient(circle at 50% 26%, #ffd2b0 0%, #ff8446 34%, #c93c10 72%, #5e1704 100%); }
+  #actionBtns #btnDisparo { --rim:130,175,255; background:radial-gradient(circle at 50% 26%, #d6e4ff 0%, #7fa6ff 34%, #2a55b8 72%, #0e2250 100%); }
+  #actionBtns #btnArma    { --rim:215,225,236; color:#fff; background:radial-gradient(circle at 50% 26%, #f2f5f8 0%, #aab4c0 34%, #5a6470 72%, #262c34 100%); }
+  #actionBtns #btnSierras { --rim:255,110,80; background:radial-gradient(circle at 50% 26%, #ffc6b4 0%, #ff6a48 34%, #a81e10 72%, #440905 100%); }
+  #actionBtns #btnIncinera { --rim:255,170,70; color:#fff; background:radial-gradient(circle at 50% 26%, #fff0b0 0%, #ffb23e 34%, #c8480e 72%, #561604 100%); }
+
 </style>
 </head>
 <body>
@@ -11189,6 +11240,36 @@ function dibAcorazado2(g, pose, f){
 }
 
 Object.assign(AL_HD, { caza40k:2 });            // del rediseño se queda el dron kamikaze (y el tanque araña)
+
+// ================= BOTONES TÁCTILES: ICONOS NUEVOS =================
+// Dibujos más claros para los mandos del teléfono (y la barra de habilidades):
+// el puño del golpe, la silueta del viltrumita volando con los brazos abiertos
+// para la PRESA y una mano abierta, a punto de cerrarse, para AGARRAR.
+function iconosNuevos(){
+  const T = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  const L = 'fill="none" stroke="rgba(0,0,0,0.42)" stroke-linecap="round" stroke-linejoin="round"';
+  return {
+    // un puño visto de frente, con los nudillos marcados y el estallido del impacto
+    golpe:
+      '<path fill="currentColor" d="M3.2 10.4c0-1.4 1-2.4 2.3-2.4.5 0 1 .2 1.4.4.3-1 1.2-1.7 2.3-1.7s2 .7 2.3 1.6c.4-.8 1.2-1.3 2.2-1.3 1.1 0 2 .8 2.3 1.8.3-.1.6-.2.9-.2 1.4 0 2.4 1.1 2.4 2.4V15c0 3.7-3 6.6-6.6 6.6H9.6C6.1 21.6 3.2 18.7 3.2 15.2z"/>'
+      + '<path ' + L + ' stroke-width="1.25" d="M6.9 8.6v3.1M11.5 8.3v3.3M16 8.6v3.1"/>'
+      + '<path ' + L + ' stroke-width="1.25" d="M3.6 13.2h7.6a2.1 2.1 0 0 1 0 4.2H7.6"/>'
+      + '<path ' + L + ' stroke-width="1" d="M8.3 20.4c1.2.4 2.6.5 4 .3"/>'
+      + '<path ' + T + ' stroke-width="1.7" d="M20.2 4.6l2.3-2.3M21.6 8.6h2.2M16.4 3.2l.6-2.4"/>',
+    // el viltrumita volando hacia delante con los dos brazos abiertos (la presa)
+    presa: '<g transform="rotate(-16 12 12)"><path ' + T + ' stroke-width="1.3" opacity="0.55" d="M1.2 6h4M1.2 18h4"/><circle fill="currentColor" cx="17.6" cy="12" r="2.5"/><path fill="currentColor" d="M14.6 7.9Q16.4 12 14.6 16.1Q12.6 15.4 10.2 14.3L6.6 14.6Q5.9 12 6.6 9.4L10.2 9.7Q12.6 8.6 14.6 7.9z"/><path ' + T + ' stroke-width="2.7" d="M13.6 8.8L16.4 5.2L20.6 3.6M13.6 15.2L16.4 18.8L20.6 20.4"/><path ' + T + ' stroke-width="1.3" d="M20.6 3.6l1.5-1.5M20.6 3.6l2.1-.2M20.6 3.6l1.8 1.1M20.6 20.4l1.5 1.5M20.6 20.4l2.1.2M20.6 20.4l1.8-1.1"/><path ' + T + ' stroke-width="2.8" d="M7.2 10.4L3.8 9.6L1.3 10.2M7.2 13.6L3.8 14.4L1.3 13.8"/></g>',
+    // una mano abierta, con los dedos en garra, a punto de agarrar
+    mano: '<path fill="currentColor" d="M6.4 13.4c0-1.3 1-2.2 2.2-2.2h6.6c1.3 0 2.2 1 2.2 2.2v2.8c0 3-2.4 5.4-5.4 5.4h-.2c-3 0-5.4-2.4-5.4-5.4z"/><rect fill="currentColor" x="8.7" y="19.6" width="6.4" height="3.8" rx="1.1"/><path ' + T + ' stroke-width="2.7" d="M7.4 13L4.2 9.4Q3.4 8.3 4.3 7.4M9.6 11.8L8 5.9Q7.8 4.6 9 4.3M12.4 11.6L13 5Q13.3 3.8 14.5 4.1M15 12.2L18.2 7.4Q19 6.5 19.9 7.3"/><path ' + T + ' stroke-width="2.9" d="M16.9 16L20.4 14.2Q21.5 13.8 21.8 14.9"/><path ' + T + ' stroke-width="1.2" opacity="0.7" d="M2.4 4l1.3 1.3M6 1.4l.5 1.7M11.2 .8v1.6M21.6 3.8l-1.3 1.2"/>',
+    // la mano lanzando lo que lleva
+    lanzarMano:
+      '<rect fill="currentColor" x="13.2" y="2.6" width="8.4" height="8.4" rx="1.3" transform="rotate(14 17.4 6.8)"/>'
+      + '<path ' + L + ' stroke-width="1" d="M15 5.4l5 1.2M14.6 7.6l5 1.2"/>'
+      + '<path fill="currentColor" d="M4.2 15.2c0-1 .7-1.6 1.6-1.6h5.6c1 0 1.8.7 1.8 1.7v2.6c0 2.6-2 4.6-4.5 4.6s-4.5-2-4.5-4.6z"/>'
+      + '<path ' + T + ' stroke-width="2.1" d="M5.2 14.4l-.6-3.6M7.4 13.8l.3-4.2M9.6 13.8l1.4-3.8M11.8 14.6l2.4-3"/>'
+      + '<path ' + T + ' stroke-width="1.6" stroke-dasharray="1.6 1.8" d="M3.6 7.2Q7 2.6 12 3.4"/>'
+      + '<path ' + T + ' stroke-width="1.5" d="M18.6 13.6l2.6 1.4M17 15.8l1.6 2.4"/>'
+  };
+}
 
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
@@ -35500,9 +35581,9 @@ function pixelArteBase(cv, contorno){
 // pos:  posiciones guardadas por orientación, en fracción del ancho/alto
 //       (0 a 1) y referidas al centro de cada mando.
 const UI_PIEZAS = [
-  { id:'act',   el:'btnAction',  nombre:'ACCIÓN',   def:{ v:[0.86,0.60], h:[0.92,0.72] } },
-  { id:'punch', el:'btnPunch',   nombre:'GOLPE',    def:{ v:[0.86,0.79], h:[0.78,0.78] } },
-  { id:'vilPre', el:'btnPresa',  nombre:'PRESA',    def:{ v:[0.66,0.70], h:[0.92,0.53] } },
+  { id:'act',   el:'btnAction',  nombre:'ACCIÓN',   def:{ v:[0.86,0.60], h:[0.93,0.80] } },
+  { id:'punch', el:'btnPunch',   nombre:'GOLPE',    def:{ v:[0.86,0.79], h:[0.75,0.84] } },
+  { id:'vilPre', el:'btnPresa',  nombre:'PRESA',    def:{ v:[0.66,0.70], h:[0.82,0.66] } },
   // los tres del dragón (el de acción hace de mordisco)
   { id:'draAle', el:'btnAleteo',   nombre:'ALETEO', def:{ v:[0.66,0.70], h:[0.80,0.56] } },
   { id:'draRay', el:'btnRayosDra', nombre:'RAYOS',  def:{ v:[0.86,0.42], h:[0.92,0.50] } },
@@ -35510,8 +35591,8 @@ const UI_PIEZAS = [
   { id:'draRug', el:'btnRugidoDra', nombre:'RUGIDO', def:{ v:[0.66,0.52], h:[0.66,0.70] } },
   // los de la máquina (disparo, arma, motosierras, incineración) y los del mago
   { id:'maqDis', el:'btnDisparo',  nombre:'DISPARO', def:{ v:[0.84,0.62], h:[0.91,0.70] } },
-  { id:'maqArm', el:'btnArma',     nombre:'ARMA',    def:{ v:[0.64,0.74], h:[0.78,0.52] } },
-  { id:'maqSie', el:'btnSierras',  nombre:'SIERRAS', def:{ v:[0.84,0.82], h:[0.78,0.84] } },
+  { id:'maqArm', el:'btnArma',     nombre:'ARMA',    def:{ v:[0.64,0.74], h:[0.78,0.63] } },
+  { id:'maqSie', el:'btnSierras',  nombre:'SIERRAS', def:{ v:[0.84,0.82], h:[0.78,0.86] } },
   { id:'maqInc', el:'btnIncinera', nombre:'INCINERAR', def:{ v:[0.84,0.42], h:[0.66,0.70] } },
   { id:'magRay', el:'btnRayoMag',  nombre:'RAYO',    def:{ v:[0.84,0.62], h:[0.91,0.70] } },
   { id:'magTK',  el:'btnTK',       nombre:'MENTE',   def:{ v:[0.84,0.42], h:[0.92,0.50] } },
@@ -36323,6 +36404,7 @@ function iconoBtn(id, nombre){
   s.dataset.i = nombre;
   s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONOS_BTN[nombre] || '') + '</svg>';
 }
+Object.assign(ICONOS_BTN, iconosNuevos());
 const ICONO_ARMA_MAQ = ['espada', 'rafaga', 'escopeta', 'cohete'];
 function iconosBotones(){
   for (const [id, n] of [['btnAction', 'agarrar'], ['btnPunch', 'golpe'], ['btnAleteo', 'aleteo'], ['btnRayosDra', 'rayo'], ['btnCola', 'cola'], ['btnRugidoDra', 'rugido'],
@@ -36347,7 +36429,7 @@ function skVuelo(){ return '2× ' + [binds.up, binds.left, binds.down, binds.rig
 function habilidadesDe(h){
   if (h === 'viltrum') return [
     { n:'Golpe (mantén para cargar)', ico:'golpe', key:()=> SK_CLIC, cd:()=> vil.punchCd, act:()=> vil.charge > 0 },
-    { n:'Agarrar y lanzar', ico:()=> heldObject ? 'lanzar' : 'agarrar', key:()=> SK_CLICD, act:()=> !!heldObject },
+    { n:'Agarrar y lanzar', ico:()=> heldObject ? 'lanzarMano' : 'mano', key:()=> SK_CLICD, act:()=> !!heldObject },
     { n:'Presa', ico:'presa', key:()=> skTecla('draCola'), cd:()=> vil.presaCd, coste:()=> VIL_PRESA_STAM, act:()=> vil.presaApunta || !!vil.presaFase },
     { n:'Vuelo hipersónico', ico:'vuelo', key:skVuelo, act:()=> vil.flying }
   ];
@@ -36482,7 +36564,7 @@ function refreshActionBtn(){
     if (ph) ph.textContent = vil.presaFase === 'lleva' ? 'toca: lanzar' : 'mantén, apunta, suelta';
   }
   if (lab)  lab.textContent  = holding ? 'LANZAR' : 'AGARRAR';
-  iconoBtn('btnAction', holding ? 'lanzar' : 'agarrar');
+  iconoBtn('btnAction', isVil() ? (holding ? 'lanzarMano' : 'mano') : (holding ? 'lanzar' : 'agarrar'));
   if (hint) hint.textContent = isVil() ? (holding ? 'toca' : 'toca')
                                        : (holding ? 'mantén: golpear' : 'toca');
   if (btn)  btn.classList.toggle('holding', holding);
