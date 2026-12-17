@@ -705,6 +705,14 @@
                                 linear-gradient(90deg, rgba(10,40,20,0.35), transparent 35%, transparent 65%, rgba(60,8,8,0.4)); }
   @keyframes leyPaneo { from { transform:scale(1.04) translateX(-1.5%); } to { transform:scale(1.1) translateX(1.5%); } }
   body.no-anim .leybg { animation:none; }
+  .leybg.vsfvivo { filter:brightness(0.86) saturate(1.05); image-rendering:auto; }
+  .leybg .vsfcv { width:100%; height:100%; display:block; }
+  #boot20 { position:absolute; left:62%; top:68%; width:31%; image-rendering:pixelated; opacity:0; transform:scale(2.4) rotate(-7deg); pointer-events:none; }
+  #boot20.pega { animation:boot20Sello .45s cubic-bezier(.2,.9,.3,1.3) forwards, boot20Brillo 1.8s .5s ease-in-out infinite; }
+  @keyframes boot20Sello { 0% { opacity:0; transform:scale(2.6) rotate(-16deg); } 55% { opacity:1; transform:scale(0.9) rotate(-5deg); } 100% { opacity:1; transform:scale(1) rotate(-7deg); } }
+  @keyframes boot20Brillo { 0%, 100% { filter:drop-shadow(0 0 2px rgba(123,255,160,0.45)); } 50% { filter:drop-shadow(0 0 9px rgba(123,255,160,0.95)); } }
+  #bootlogowrap.sacude { animation:bootSacude .3s linear; }
+  @keyframes bootSacude { 0%, 100% { transform:translate(0,0); } 25% { transform:translate(-4px,2px); } 50% { transform:translate(3px,-3px); } 75% { transform:translate(-2px,-1px); } }
   .leyin { position:relative; z-index:1; }
   .leyfondo canvas { background:transparent; cursor:default; }
   .leymapa { display:flex; align-items:center; gap:10px; background:rgba(10,8,4,0.72); border:2px solid #7a5a12;
@@ -10083,6 +10091,348 @@ function maqRetratoFondo(g, N){
   g.globalAlpha = 0.35; g.strokeStyle = P.ala; g.lineWidth = 1;
   for (let i = 0; i < 10; i++){ const a = i*Math.PI/5; g.beginPath(); g.moveTo(N/2 + Math.cos(a)*N*0.18, N*0.42 + Math.sin(a)*N*0.18); g.lineTo(N/2 + Math.cos(a)*N*0.7, N*0.42 + Math.sin(a)*N*0.7); g.stroke(); }
   g.globalAlpha = 1;
+}
+
+// ================= FONDO DEL VS SEGÚN EL CLIMA =================
+// La pantalla del VS muestra la ciudad del próximo combate pintada a toda
+// resolución: un horizonte de tres capas de edificios con sus ventanas, humo de
+// los incendios de la invasión, la nave nodriza al fondo y el cielo del clima
+// que toca: atardecer con sol, cielo cubierto con nubes que pasan, o tormenta
+// con lluvia, charcos que reflejan la ciudad y relámpagos.
+var VSF_CLIMA = {
+  sol:   { cielo:['#151632', '#5a2a52', '#d4583a', '#ffb257'], luz:'#ffd890', far:'#7a3e4c', mid:'#36202e', near:'#130b12',
+           ven:['#ffd27a', '#ffb04a', '#ff9a5a'], vp:0.22, nube:[255, 168, 128], nubeA:0.55, niebla:'rgba(255,150,90,0.22)', calle:'#1a1014' },
+  nube:  { cielo:['#232a35', '#3d4653', '#68727f', '#959ea8'], luz:'#e4ebf2', far:'#5a636f', mid:'#2c333d', near:'#12161c',
+           ven:['#ffe6a8', '#d6e6ff', '#ffd27a'], vp:0.3, nube:[196, 204, 214], nubeA:0.75, niebla:'rgba(170,180,192,0.26)', calle:'#14181d' },
+  lluvia:{ cielo:['#05080f', '#101827', '#1e2a3d', '#2d3c52'], luz:'#a8c4ff', far:'#263244', mid:'#121a25', near:'#05080c',
+           ven:['#ffd98a', '#9fd0ff', '#ffe9b0'], vp:0.42, nube:[52, 62, 82], nubeA:0.92, niebla:'rgba(70,92,124,0.3)', calle:'#070a10' }
+};
+var VSF = { el:null, cv:null, W:0, H:0, clima:'', capas:null, nubes:null, gotas:null, raf:0, ult:0, rayo:0, prox:3, perno:null, humo:null };
+function vsfAzar(seed){ let s = seed >>> 0 || 1; return ()=>{ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; }; }
+function vsfMezcla(a, b, k){
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), m = (x, y)=> Math.round(x + (y - x)*k);
+  return 'rgb(' + m(pa >> 16, pb >> 16) + ',' + m((pa >> 8) & 255, (pb >> 8) & 255) + ',' + m(pa & 255, pb & 255) + ')';
+}
+// Una capa de edificios en su propio lienzo. capa 0: lejana y brumosa; 2: la de delante.
+function vsfCapa(W, H, C, capa, rnd){
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const base = H*(0.7 + capa*0.07), col = [C.far, C.mid, C.near][capa];
+  const esc = H/720, minW = [34, 46, 60][capa]*esc, maxW = [70, 96, 130][capa]*esc;
+  const altMin = [140, 110, 70][capa]*esc, altMax = [330, 290, 200][capa]*esc;
+  let x = -rnd()*40*esc;
+  const ardiendo = [];
+  while (x < W){
+    const w = minW + rnd()*(maxW - minW), h = altMin + rnd()*(altMax - altMin)*(capa === 2 && Math.abs(x - W/2) < W*0.22 ? 0.55 : 1);
+    const top = base - h;
+    // cuerpo, más claro hacia el lado de la luz
+    const gr = g.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, vsfMezcla(col, C.luz, 0.06 + (2 - capa)*0.03)); gr.addColorStop(0.55, col); gr.addColorStop(1, vsfMezcla(col, '#000000', 0.3));
+    g.fillStyle = gr; g.fillRect(x, top, w, H - top);
+    // remates del tejado
+    const tipo = rnd();
+    g.fillStyle = col;
+    if (tipo < 0.22){ g.fillRect(x + w*0.18, top - h*0.08, w*0.64, h*0.08); g.fillRect(x + w*0.34, top - h*0.15, w*0.32, h*0.07); }
+    else if (tipo < 0.36){ g.beginPath(); g.moveTo(x + w*0.3, top); g.lineTo(x + w*0.5, top - h*0.22); g.lineTo(x + w*0.7, top); g.fill(); g.fillRect(x + w*0.49, top - h*0.34, 2*esc, h*0.13); }
+    else if (tipo < 0.56){                                                     // depósito de agua
+      const tx = x + w*(0.2 + rnd()*0.4), tw = 14*esc, th = 12*esc;
+      g.fillRect(tx, top - th - 6*esc, tw, th); g.fillRect(tx + 2*esc, top - 6*esc, 2*esc, 6*esc); g.fillRect(tx + tw - 4*esc, top - 6*esc, 2*esc, 6*esc);
+      g.beginPath(); g.moveTo(tx - 1*esc, top - th - 6*esc); g.lineTo(tx + tw/2, top - th - 11*esc); g.lineTo(tx + tw + 1*esc, top - th - 6*esc); g.fill();
+    } else if (tipo < 0.72){                                                   // antenas con luz roja
+      const ax = x + w*(0.3 + rnd()*0.4), ah = (20 + rnd()*40)*esc;
+      g.fillRect(ax, top - ah, 2*esc, ah);
+      g.fillStyle = '#ff3a2a'; g.globalAlpha = capa === 0 ? 0.5 : 0.95; g.beginPath(); g.arc(ax + esc, top - ah, 2*esc, 0, Math.PI*2); g.fill(); g.globalAlpha = 1;
+    }
+    // ventanas
+    if (capa > 0 || rnd() < 0.6){
+      const vw = [2, 3, 4][capa]*esc, vh = [3, 4, 6][capa]*esc, px = [6, 9, 12][capa]*esc, py = [8, 11, 15][capa]*esc;
+      for (let yy = top + py*0.8; yy < base - py*0.5; yy += py){
+        for (let xx = x + px*0.6; xx < x + w - vw - px*0.3; xx += px){
+          const r = rnd();
+          if (r < C.vp*(capa === 0 ? 0.6 : 1)){
+            g.fillStyle = C.ven[(r*97 | 0) % C.ven.length]; g.globalAlpha = capa === 0 ? 0.5 : 0.75 + rnd()*0.25;
+            g.fillRect(xx, yy, vw, vh);
+            if (capa === 2){ g.globalAlpha = 0.12; g.fillRect(xx - vw, yy - vh*0.5, vw*3, vh*2); }
+            g.globalAlpha = 1;
+          } else if (capa === 2 && r < 0.75){ g.fillStyle = 'rgba(255,255,255,0.035)'; g.fillRect(xx, yy, vw, vh); }
+        }
+      }
+    }
+    // un edificio ardiendo de vez en cuando (la invasión)
+    if (capa === 1 && rnd() < 0.16) ardiendo.push([x + w/2, top + h*0.25, w]);
+    if (capa === 2) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x, top, 1.5*esc, H - top); }
+    x += w + (capa === 2 ? rnd()*10*esc : rnd()*4*esc - 2*esc);
+  }
+  for (const [fx, fy, fw] of ardiendo){
+    const rg = g.createRadialGradient(fx, fy, 2, fx, fy, fw*1.2);
+    rg.addColorStop(0, 'rgba(255,190,80,0.85)'); rg.addColorStop(0.3, 'rgba(255,90,30,0.45)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = rg; g.fillRect(fx - fw*1.2, fy - fw*1.2, fw*2.4, fw*2.4); g.globalCompositeOperation = 'source-over';
+    VSF.humo.push({ x: fx/W, y: fy/H, w: fw/W, fase: rnd()*10 });
+  }
+  // bruma sobre las capas del fondo
+  if (capa < 2){ const nb = g.createLinearGradient(0, base - altMax, 0, base); nb.addColorStop(0, 'rgba(0,0,0,0)'); nb.addColorStop(1, C.niebla); g.fillStyle = nb; g.fillRect(0, base - altMax, W, H); }
+  return c;
+}
+// La calle de delante: asfalto, acera, farolas y, con lluvia, charcos que reflejan.
+function vsfCalle(W, H, C, cerca){
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), y0 = H*0.84, esc = H/720;
+  const gr = g.createLinearGradient(0, y0, 0, H);
+  gr.addColorStop(0, vsfMezcla(C.calle, C.luz, 0.12)); gr.addColorStop(1, C.calle);
+  g.fillStyle = gr; g.fillRect(0, y0, W, H - y0);
+  g.fillStyle = vsfMezcla(C.calle, C.luz, 0.22); g.fillRect(0, y0, W, 3*esc);
+  if (C === VSF_CLIMA.lluvia){                                                 // reflejo de la ciudad en el agua
+    g.save(); g.globalAlpha = 0.32; g.translate(0, y0*2); g.scale(1, -1); g.drawImage(cerca, 0, 0); g.restore();
+    g.globalAlpha = 0.5; g.fillStyle = C.calle;
+    for (let yy = y0; yy < H; yy += 3*esc) g.fillRect(0, yy, W, 1.2*esc);
+    g.globalAlpha = 1;
+  } else {
+    g.fillStyle = 'rgba(255,255,255,0.04)'; for (let yy = y0 + 10*esc; yy < H; yy += 9*esc) g.fillRect(0, yy, W, 1);
+  }
+  // líneas de la calzada
+  g.fillStyle = 'rgba(255,214,90,0.55)';
+  for (let xx = 0; xx < W; xx += 70*esc) g.fillRect(xx, H*0.93, 36*esc, 3*esc);
+  // farolas
+  for (let xx = W*0.08; xx < W; xx += W*0.21){
+    g.fillStyle = '#05070a'; g.fillRect(xx, y0 - 110*esc, 4*esc, 112*esc); g.fillRect(xx, y0 - 110*esc, 24*esc, 3*esc);
+    const lg = g.createRadialGradient(xx + 22*esc, y0 - 104*esc, 1, xx + 22*esc, y0 - 104*esc, 90*esc);
+    lg.addColorStop(0, 'rgba(255,220,150,0.55)'); lg.addColorStop(1, 'rgba(255,220,150,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = lg; g.fillRect(xx - 70*esc, y0 - 200*esc, 190*esc, 300*esc);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#fff0c8'; g.fillRect(xx + 17*esc, y0 - 107*esc, 9*esc, 3*esc);
+  }
+  return c;
+}
+// Nubes: manchas suaves hechas de círculos, del color del clima.
+function vsfNube(C, ancho, rnd){
+  const H = ancho*0.42, c = document.createElement('canvas'); c.width = ancho; c.height = H;
+  const g = c.getContext('2d'), [r, gg, b] = C.nube;
+  for (let i = 0; i < 16; i++){
+    const x = ancho*(0.12 + rnd()*0.76), y = H*(0.45 + rnd()*0.25), R = H*(0.18 + rnd()*0.26);
+    const rg = g.createRadialGradient(x, y - R*0.3, R*0.1, x, y, R);
+    rg.addColorStop(0, 'rgba(' + Math.min(255, r + 30) + ',' + Math.min(255, gg + 30) + ',' + Math.min(255, b + 30) + ',' + C.nubeA + ')');
+    rg.addColorStop(0.6, 'rgba(' + r + ',' + gg + ',' + b + ',' + C.nubeA*0.6 + ')');
+    rg.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',0)');
+    g.fillStyle = rg; g.fillRect(x - R, y - R, R*2, R*2);
+  }
+  return c;
+}
+function vsfPrepara(){
+  const C = VSF_CLIMA[VSF.clima] || VSF_CLIMA.sol, W = VSF.W, H = VSF.H, rnd = vsfAzar(7331 + VSF.clima.length*101);
+  VSF.humo = [];
+  // el cielo (con el sol, si lo hay) va en su propio lienzo
+  const cielo = document.createElement('canvas'); cielo.width = W; cielo.height = H;
+  const g = cielo.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, H*0.8);
+  C.cielo.forEach((cc, i)=> gr.addColorStop(i/(C.cielo.length - 1), cc));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  if (VSF.clima === 'sol'){
+    const sx = W*0.86, sy = H*0.33, R = H*0.08;
+    const halo = g.createRadialGradient(sx, sy, R*0.5, sx, sy, H*0.7);
+    halo.addColorStop(0, 'rgba(255,220,140,0.75)'); halo.addColorStop(0.25, 'rgba(255,150,80,0.3)'); halo.addColorStop(1, 'rgba(255,120,60,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, W, H);
+    const disco = g.createRadialGradient(sx, sy - R*0.3, R*0.2, sx, sy, R);
+    disco.addColorStop(0, '#fff8de'); disco.addColorStop(0.7, '#ffd27a'); disco.addColorStop(1, '#ff9a4a');
+    g.fillStyle = disco; g.beginPath(); g.arc(sx, sy, R, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(120,40,50,0.35)';                                      // bandas de calima que cruzan el sol
+    for (let k = 0; k < 4; k++) g.fillRect(sx - R*1.6, sy - R*0.2 + k*R*0.32, R*3.2, R*0.07 + k*0.4);
+  } else {
+    // estrellas apenas visibles entre las nubes de tormenta
+    if (VSF.clima === 'lluvia'){ g.fillStyle = 'rgba(200,220,255,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(rnd()*W, rnd()*H*0.35, 1, 1); }
+  }
+  VSF.cielo = cielo;
+  VSF.capas = [0, 1, 2].map(k => vsfCapa(W, H, C, k, rnd));
+  VSF.calle = vsfCalle(W, H, C, VSF.capas[2]);
+  const nN = VSF.clima === 'sol' ? 5 : VSF.clima === 'nube' ? 9 : 11;
+  VSF.nubes = [];
+  for (let i = 0; i < nN; i++){
+    const an = W*(0.28 + rnd()*0.32);
+    VSF.nubes.push({ img: vsfNube(C, an | 0, rnd), x: rnd()*W*1.4 - W*0.2, y: H*(0.02 + rnd()*(VSF.clima === 'sol' ? 0.3 : 0.42)), v: (8 + rnd()*14)*(H/720)*(i % 3 === 0 ? 1.6 : 1) });
+  }
+  VSF.gotas = [];
+  if (VSF.clima === 'lluvia') for (let i = 0; i < 260; i++) VSF.gotas.push({ x: rnd()*W, y: rnd()*H, v: (900 + rnd()*500)*(H/720), l: (14 + rnd()*20)*(H/720), a: 0.25 + rnd()*0.4 });
+  VSF.rayo = 0; VSF.prox = 1.5 + rnd()*3; VSF.perno = null;
+}
+function vsfRayo(){
+  const W = VSF.W, H = VSF.H, pts = [];
+  let x = W*(0.15 + Math.random()*0.7), y = 0;
+  pts.push([x, y]);
+  while (y < H*0.62){ y += H*(0.03 + Math.random()*0.05); x += (Math.random() - 0.5)*W*0.05; pts.push([x, y]); }
+  VSF.perno = pts;
+}
+function vsfPinta(dt, t){
+  const g = VSF.cv.getContext('2d'), W = VSF.W, H = VSF.H, C = VSF_CLIMA[VSF.clima] || VSF_CLIMA.sol, esc = H/720;
+  g.drawImage(VSF.cielo, 0, 0);
+  if (VSF.clima === 'sol'){                                                    // rayos de sol que giran despacio
+    const sx = W*0.86, sy = H*0.33;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.translate(sx, sy); g.rotate(t*0.02);
+    for (let i = 0; i < 12; i++){
+      g.rotate(Math.PI/6); g.globalAlpha = 0.05 + 0.03*Math.sin(t*0.6 + i);
+      g.fillStyle = '#ffcf8a'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, -W*0.05); g.lineTo(W, W*0.05); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  // la nave nodriza, lejos, entre las nubes
+  const nx = W*0.26 + Math.sin(t*0.15)*W*0.02, ny = H*0.2 + Math.sin(t*0.5)*4*esc, nr = W*0.11;
+  g.save(); g.globalAlpha = VSF.clima === 'sol' ? 0.55 : 0.7;
+  g.fillStyle = vsfMezcla(C.far, '#000000', 0.35);
+  g.beginPath(); g.ellipse(nx, ny, nr, nr*0.16, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(nx, ny - nr*0.1, nr*0.4, nr*0.14, 0, Math.PI, Math.PI*2); g.fill();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++){ g.globalAlpha = 0.5 + 0.5*Math.sin(t*3 + i); g.fillStyle = i % 2 ? '#7bffa0' : '#5ad0ff'; g.fillRect(nx - nr*0.8 + i*nr*0.2, ny + nr*0.02, 3*esc, 2*esc); }
+  const haz = g.createLinearGradient(0, ny, 0, H*0.72);
+  haz.addColorStop(0, 'rgba(123,255,160,0.22)'); haz.addColorStop(1, 'rgba(123,255,160,0)');
+  g.globalAlpha = 0.6 + 0.25*Math.sin(t*1.3); g.fillStyle = haz;
+  g.beginPath(); g.moveTo(nx - nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.12, ny + nr*0.1); g.lineTo(nx + nr*0.45, H*0.72); g.lineTo(nx - nr*0.45, H*0.72); g.closePath(); g.fill();
+  g.restore();
+  // nubes que pasan (las de atrás, por detrás de la ciudad)
+  for (const n of VSF.nubes){
+    n.x += n.v*dt; if (n.x > W*1.1) n.x = -n.img.width;
+    g.drawImage(n.img, n.x, n.y);
+  }
+  // relámpago: el cielo se ilumina y luego cae el rayo
+  if (VSF.clima === 'lluvia'){
+    VSF.prox -= dt;
+    if (VSF.prox <= 0){ VSF.rayo = 1; VSF.prox = 3 + Math.random()*5; vsfRayo(); }
+  }
+  if (VSF.rayo > 0 && VSF.perno){
+    g.save(); g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = Math.min(1, VSF.rayo*1.4); g.strokeStyle = '#cfe0ff'; g.lineWidth = 6*esc; g.shadowColor = '#9fc0ff'; g.shadowBlur = 24*esc;
+    g.beginPath(); VSF.perno.forEach((p, i)=> i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+    g.lineWidth = 2*esc; g.strokeStyle = '#ffffff'; g.stroke();
+    g.restore();
+  }
+  // focos del ejército que barren el cielo
+  if (VSF.clima !== 'sol'){
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 2; i++){
+      const bx = W*(0.32 + i*0.42), by = H*0.8, a = -Math.PI/2 + Math.sin(t*0.35 + i*2.1)*0.5;
+      const L = H*1.1, w = 0.05;
+      const fg = g.createLinearGradient(bx, by, bx + Math.cos(a)*L, by + Math.sin(a)*L);
+      fg.addColorStop(0, 'rgba(220,235,255,0.22)'); fg.addColorStop(1, 'rgba(220,235,255,0)');
+      g.fillStyle = fg; g.beginPath(); g.moveTo(bx, by);
+      g.lineTo(bx + Math.cos(a - w)*L, by + Math.sin(a - w)*L); g.lineTo(bx + Math.cos(a + w)*L, by + Math.sin(a + w)*L); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  // la ciudad, en tres capas con un leve paralaje
+  const par = Math.sin(t*0.08);
+  g.drawImage(VSF.capas[0], par*4*esc, 0);
+  // humo de los incendios
+  for (const h of VSF.humo){
+    for (let k = 0; k < 6; k++){
+      const q = ((t*0.12 + k/6 + h.fase) % 1), x = h.x*W + Math.sin(q*4 + h.fase)*12*esc + q*40*esc, y = h.y*H - q*H*0.32, R = h.w*W*(0.25 + q*0.9);
+      g.globalAlpha = 0.35*(1 - q); g.fillStyle = VSF.clima === 'sol' ? '#3a2228' : '#1a1e26';
+      g.beginPath(); g.arc(x, y, R, 0, Math.PI*2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+  g.drawImage(VSF.capas[1], par*9*esc, 0);
+  g.drawImage(VSF.capas[2], par*16*esc, 0);
+  g.drawImage(VSF.calle, 0, 0);
+  // lluvia
+  if (VSF.gotas.length){
+    g.strokeStyle = '#a8c4ff'; g.lineWidth = 1.1*esc;
+    for (const d of VSF.gotas){
+      d.y += d.v*dt; d.x -= d.v*dt*0.18;
+      if (d.y > H){ d.y = -d.l; d.x = Math.random()*W*1.15; }
+      g.globalAlpha = d.a; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + d.l*0.18, d.y - d.l); g.stroke();
+    }
+    // salpicaduras en la calle
+    g.fillStyle = '#cfe0ff';
+    for (let i = 0; i < 26; i++){ const q = (t*2 + i*0.37) % 1; g.globalAlpha = 0.5*(1 - q); g.fillRect(((i*977) % W) + q*4, H*(0.86 + ((i*31) % 13)/100), 3*esc*(1 + q*2), 1*esc); }
+    g.globalAlpha = 1;
+  }
+  // el destello del relámpago sobre todo
+  if (VSF.rayo > 0){
+    g.globalAlpha = VSF.rayo*0.45*(Math.sin(VSF.rayo*40) > -0.3 ? 1 : 0.3); g.fillStyle = '#dfe8ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    VSF.rayo = Math.max(0, VSF.rayo - dt*2.6);
+  }
+  // viñeta de luz del clima
+  if (VSF.clima === 'nube'){ g.fillStyle = 'rgba(180,190,205,0.06)'; g.fillRect(0, 0, W, H); }
+}
+function vsfBucle(ts){
+  VSF.raf = 0;
+  if (!VSF.el || !VSF.el.isConnected) return;
+  const ov = VSF.el.closest('.overlay');
+  if (!ov || ov.classList.contains('hidden')) return;                         // la pantalla se cerró: se para
+  const dt = VSF.ult ? Math.min(0.05, (ts - VSF.ult)/1000) : 0.016;
+  if (ts - VSF.ult >= 30 || !VSF.ult){                                         // ~30 imágenes por segundo bastan
+    VSF.ult = ts;
+    vsfPinta(dt, ts/1000);
+  }
+  VSF.raf = requestAnimationFrame(vsfBucle);
+}
+function vsfFondo(id, clima){
+  const el = document.getElementById(id);
+  if (!el) return false;
+  el.style.backgroundImage = 'none';
+  el.classList.add('vsfvivo');
+  let cv = el.querySelector('canvas.vsfcv');
+  if (!cv){ cv = document.createElement('canvas'); cv.className = 'vsfcv'; el.appendChild(cv); }
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const W = Math.max(320, Math.round((el.clientWidth || innerWidth*1.12)*dpr)), H = Math.max(200, Math.round((el.clientHeight || innerHeight*1.12)*dpr));
+  const cl = VSF_CLIMA[clima] ? clima : 'sol';
+  if (VSF.cv !== cv || VSF.W !== W || VSF.H !== H || VSF.clima !== cl){
+    cv.width = W; cv.height = H;
+    VSF.cv = cv; VSF.W = W; VSF.H = H; VSF.clima = cl;
+    vsfPrepara();
+  }
+  VSF.el = el;
+  vsfPinta(0.016, performance.now()/1000);
+  if (!VSF.raf){ VSF.ult = 0; VSF.raf = requestAnimationFrame(vsfBucle); }
+  return true;
+}
+
+// ================= EL LOGO DE ARRANQUE CON SU "2.0" =================
+// Solo en la pantalla de carga: cuando el logo termina de teñirse, un sello
+// "2.0" en pixel art (con las mismas letras naranjas del rótulo) cae sobre él.
+var BOOT20_FUENTE = {
+  '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '.': ['0', '0', '0', '0', '0', '1', '1']
+};
+function boot20Lienzo(){
+  const txt = ['2', '.', '0'], cel = 3, sep = 1;
+  let ancho = 0; for (const ch of txt) ancho += BOOT20_FUENTE[ch][0].length + sep; ancho -= sep;
+  const pad = 6, W = ancho*cel + pad*2 + 4, H = 7*cel + pad*2 + 2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  // placa de piedra oscura con marco, como la del rótulo
+  g.fillStyle = '#1a0f08'; g.fillRect(1, 0, W - 2, H); g.fillRect(0, 1, W, H - 2);
+  g.fillStyle = '#6e4a2c'; g.fillRect(2, 2, W - 4, H - 4);
+  g.fillStyle = '#4a301c'; g.fillRect(3, 3, W - 6, H - 6);
+  const rnd = vsfAzar(20);
+  for (let i = 0; i < 40; i++){ g.fillStyle = rnd() < 0.5 ? '#3a2414' : '#5a3a22'; g.fillRect(3 + (rnd()*(W - 7) | 0), 3 + (rnd()*(H - 7) | 0), 1, 1); }
+  g.fillStyle = '#8a6440'; g.fillRect(3, 2, W - 6, 1);                        // canto de luz arriba
+  g.fillStyle = '#7bffa0'; g.fillRect(0, H - 1, W, 1); g.fillRect(W - 1, 1, 1, H - 1);   // un filo verde alienígena
+  // las letras: contorno oscuro, degradado naranja y brillo arriba
+  const filas = ['#fff0a0', '#ffd45a', '#ffb236', '#f58a1c', '#e86a14', '#c84e10', '#a83c0c'];
+  let x0 = pad + 2;
+  const y0 = pad + 1;
+  for (const ch of txt){
+    const M = BOOT20_FUENTE[ch];
+    g.fillStyle = '#1a0a04';
+    for (let r = 0; r < 7; r++) for (let k = 0; k < M[r].length; k++) if (M[r][k] === '1') g.fillRect(x0 + k*cel - 1, y0 + r*cel - 1, cel + 2, cel + 2);
+    for (let r = 0; r < 7; r++) for (let k = 0; k < M[r].length; k++) if (M[r][k] === '1'){
+      g.fillStyle = filas[r]; g.fillRect(x0 + k*cel, y0 + r*cel, cel, cel);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x0 + k*cel, y0 + r*cel, cel, 1);
+    }
+    x0 += (M[0].length + sep)*cel;
+  }
+  return c;
+}
+let _boot20 = false;
+function boot20(){
+  if (_boot20) return; _boot20 = true;
+  const wrap = document.getElementById('bootlogowrap');
+  if (!wrap) return;
+  const c = boot20Lienzo();
+  c.id = 'boot20';
+  wrap.appendChild(c);
+  requestAnimationFrame(()=> requestAnimationFrame(()=>{
+    c.classList.add('pega');
+    setTimeout(()=> wrap.classList.add('sacude'), 330);
+  }));
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -46381,6 +46731,7 @@ function abreLeyenda(){
 // El mapa elegido, de fondo.
 function leyFondo(id, m){
   const el = document.getElementById(id);
+  if (m === 'ciudad' && vsfFondo(id, ley.clima)) return;           // la ciudad, pintada con el clima del combate
   if (el) el.style.backgroundImage = 'url("' + miniMapa(m) + '")';
 }
 // ---- láminas grandes: Boros, el Regente y el viltrumita ----
@@ -50566,6 +50917,7 @@ document.getElementById('btnMenu').addEventListener('click', async ()=>{
   // hace dentro del propio gesto (Safari no deja arrancar el audio después).
   if (txt) txt.textContent = 'TOCA PARA INICIAR';
   boot.classList.add('toca');
+  boot20();                                         // el sello 2.0, solo al abrir la página
   await new Promise(listo => {
     // en el móvil vale el touchend (se anula el clic que vendría detrás, que
     // si no caería sobre el menú recién abierto); con ratón, el clic entero
