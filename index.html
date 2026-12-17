@@ -7126,7 +7126,7 @@ function zoomBase(){
   let objetivo = (form >= 1 || isDra() || isMaq() || isMag()) ? ZOOM_COLOSO : (hero === 'alien' && criaEtapa === 0 && gameMode !== 'vs') ? zoomEtapa1() : ZOOM_CRIA;
   if (buffActivo('gigante')) objetivo *= 0.78;    // hace falta más campo
   if (mapa === 'ciudad') objetivo *= (zoomLugarK || 1);   // de cerca en callejones y edificios
-  return zoomTutorial(objetivo);
+  return zoomTutorial(objetivo*zoomMovilK());
 }
 function updateZoom(dt){
   let objetivo = zoomBase();
@@ -9244,6 +9244,12 @@ function drawMarcaTutorialBorde(){
   ctx.fillStyle = '#ffe14a'; ctx.strokeStyle = '#3a2c00'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
+}
+// En el teléfono la pantalla es pequeña: con el mismo zoom que en PC se veía muy
+// poco del mapa. La cámara se abre según el lado corto de la pantalla.
+function zoomMovilK(){
+  if (!tactil()) return 1;
+  return Math.max(0.64, Math.min(1, Math.min(CW, CH)/560));
 }
 
 // ================= JEFE: INVASIÓN MARCIANA (TRES PORTALES) =================
