@@ -7967,6 +7967,7 @@ function updateCiudadViva(dt){
     updateMarcasArrastre(dt);
     updateVistaInterior(dt);
     updateZoomLugar(dt);
+    updatePortales(dt);
   } catch(e){ console.error('ciudad viva', e); }
 }
 // La cámara se acerca dentro de un callejón o de un edificio.
@@ -7984,7 +7985,7 @@ function updateZoomLugar(dt){
 }
 function resetCiudadViva(){
   basuraSuelo.length = 0; _cp.n = 0; _ev.prev = 0; _ev.aviso = null; _ev.sirenaT = 6; vaporesCallejon.length = 0; _marcasArrastre.length = 0;
-  edifDentro = null; _vistas.length = 0; zoomLugarK = 1;
+  edifDentro = null; _vistas.length = 0; zoomLugarK = 1; portalesM = null;
   for (const b of buildings){ b._aber = null; b._pst = null; b._grietas = null; b._vista = 0; b._poblado = false; }
 }
 // La partida de la cría empieza dentro de un callejón: la cámara lo encuadra.
@@ -9152,6 +9153,437 @@ function drawMarcaTutorialBorde(){
   ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+
+// ================= JEFE: INVASIÓN MARCIANA (TRES PORTALES) =================
+// En la ciudad, la invasión marciana ya no son dos trípodes: se abren tres
+// portales repartidos por el mapa y por ellos sale todo el ejército del
+// planeta marciano (centinelas, droides, cabezones, escáneres, tanques araña,
+// bichos guerreros, murciélagos, cazas, médicos, duendes voltaicos,
+// machacadores, aves de presa, helicópteros cazadores, acorazados, la nave
+// gravitatoria y hasta trípodes). Mientras quede un portal, el ejército humano
+// no sale. Al cerrar el último, cruza uno de los jefes del planeta marciano.
+var PORTAL_HP = 560;
+var PORTAL_TOPE = 16;                 // unidades de los portales vivas a la vez
+var PORTAL_CD = [3.8, 6.2];
+var PORTAL_JEFES = ['centurion', 'desgarrador', 'aracnido', 'muerteVeloz'];
+// [tipo, peso, máximo vivo, cuántos salen juntos]
+var PORTAL_TROPA = [
+  ['centinela', 10, 8, 2], ['centElite', 6, 4, 2], ['droide', 9, 9, 3], ['cabezon', 5, 3, 1],
+  ['escaner', 4, 2, 1], ['arana', 5, 3, 1], ['bicho', 6, 6, 2], ['murcielago', 6, 6, 2],
+  ['caza40k', 3, 2, 1], ['medico', 2.5, 2, 1], ['voltio', 5, 4, 2], ['machacador', 3, 2, 1],
+  ['ave', 3, 2, 1], ['helicaza', 2, 1, 1], ['acorazado', 1.5, 1, 1], ['gravitron', 0.8, 1, 1],
+  ['tripode', 0.8, 1, 1]
+];
+var portalesM = null;
+// Cuántas unidades de los portales a la vez: según lo fuerte que sea el invasor.
+function portalTope(){
+  if (hero !== 'alien' || form >= 1) return PORTAL_TOPE;
+  return criaEtapa >= 1 ? 11 : 8;
+}                   // { jefe, fin, x, y, max }
+var _portBar = { type:'portalM', hp:0, maxhp:1, _barLag:undefined };
+function portalesVivos(){
+  for (let i = 0; i < enemies.length; i++){ const e = enemies[i]; if (e.type === 'portalM' && !e.dead) return true; }
+  return false;
+}
+// Los cruces de calles, lejos del invasor y lejos entre sí.
+function sitiosPortales(){
+  const B = 420, cand = [];
+  for (let x = B; x <= WORLD_W - B*0.9; x += B) for (let y = B; y <= WORLD_H - B*0.9; y += B){
+    if (dentroDeEdificio(x, y, 40)) continue;
+    cand.push({ x, y });
+  }
+  for (let i = cand.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); const t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
+  for (const [dJug, dEntre] of [[560, 1100], [480, 900], [420, 700], [300, 480], [0, 0]]){
+    const out = [];
+    for (const c of cand){
+      if (dist(c.x, c.y, player.x, player.y) < dJug) continue;
+      if (out.some(o => dist(o.x, o.y, c.x, c.y) < dEntre)) continue;
+      out.push(c);
+      if (out.length === 3) return out;
+    }
+  }
+  return [0, 1, 2].map(i => ({ x: WORLD_W*(0.22 + i*0.28), y: WORLD_H*(i === 1 ? 0.3 : 0.7) }));
+}
+function lanzaPortales(){
+  const jefe = PORTAL_JEFES[Math.floor(Math.random()*PORTAL_JEFES.length)];
+  portalesM = { jefe, fin:0, x:0, y:0 };
+  try { estudioPide(pistaDeJefe(jefe)); } catch(e){}
+  sitiosPortales().forEach((p, i)=>{
+    enemies.push({ x:p.x, y:p.y, px:p.x, py:p.y, type:'portalM', dead:false, facing:1, shootCd:1e9, rot:0,
+      held:false, thrown:false, alt:0, stunT:0, stunVx:0, stunVy:0, person:false,
+      hp:PORTAL_HP, maxhp:PORTAL_HP, speed:0, w:84, h:118, grabbable:false, normal:true, oleada:true,
+      abre:0, cd:1.2 + i*0.9, pulso:0, golpe:0, semilla:Math.random()*100, num:i + 1 });
+  });
+  _portBar._barLag = undefined;
+  presentaJefe({ type:'portalM' });
+  sfx('ulla'); shake(24, 0.9);
+  setTimeout(()=>{ if (running && portalesVivos()) toast('¡CIERRA LOS 3 PORTALES!', 2.6); }, 2300);
+}
+function portalesBarra(){
+  if (!portalesM) return null;
+  let hp = 0, n = 0;
+  for (let i = 0; i < enemies.length; i++){ const e = enemies[i]; if (e.type === 'portalM' && !e.dead){ hp += Math.max(0, e.hp); n++; } }
+  if (!n) return null;
+  _portBar.hp = hp; _portBar.maxhp = PORTAL_HP*3;
+  if (_portBar._barLag === undefined || _portBar._barLag < hp) _portBar._barLag = hp;
+  _portBar._barLag += (hp - _portBar._barLag)*Math.min(1, (Online.dtDib || 0.016)*3);
+  JEFE_EST.portalM.tit = n === 1 ? 'Queda un portal' : 'Quedan ' + n + ' portales';
+  return _portBar;
+}
+// Cada portal: quieto, abriéndose, y soltando tropa.
+function updatePortal(e, dt){
+  e.x = e.px; e.y = e.py; e.stunT = 0; e.stunVx = 0; e.stunVy = 0; e.facing = 1;
+  e.abre = Math.min(1, e.abre + dt*0.8);
+  if (e.pulso > 0) e.pulso -= dt;
+  if (e.golpe > 0) e.golpe -= dt;
+  if (e.hp < e._hpAnt) e.golpe = 0.12;
+  e._hpAnt = e.hp;
+  if (e.abre < 1) return;
+  e.cd -= dt;
+  if (e.cd > 0) return;
+  e.cd = rand(PORTAL_CD[0], PORTAL_CD[1])*(dist(e.x, e.y, player.x, player.y) > 1000 ? 1.6 : 1);   // los lejanos, con más calma
+  let vivos = 0; const cuenta = {};
+  for (let i = 0; i < enemies.length; i++){ const o = enemies[i]; if (o.dead) continue; cuenta[o.type] = (cuenta[o.type] || 0) + 1; if (o.dePortal) vivos++; }
+  if (vivos >= portalTope()){ e.cd = 1.2; return; }
+  const ops = PORTAL_TROPA.filter(t => (cuenta[t[0]] || 0) < t[2]);
+  if (!ops.length) return;
+  let suma = 0; for (const t of ops) suma += t[1];
+  let r = Math.random()*suma, T = ops[ops.length - 1];
+  for (const t of ops){ r -= t[1]; if (r <= 0){ T = t; break; } }
+  const [tipo, , max, grupo] = T;
+  const n = Math.min(grupo, max - (cuenta[tipo] || 0), portalTope() - vivos);
+  const a0 = Math.atan2(player.y - e.y, player.x - e.x);
+  for (let k = 0; k < n; k++){
+    const a = a0 + (k - (n - 1)/2)*0.7, d = 34 + k*6;
+    let x = clamp(e.x + Math.cos(a)*d, 40, WORLD_W - 40), y = clamp(e.y + Math.sin(a)*d*0.6 + 8, 40, WORLD_H - 40);
+    if (dentroDeEdificio(x, y, 14)){ x = e.x; y = e.y + 10; }
+    const n0 = enemies.length;
+    if (tipo === 'tripode') spawnTripodeNormal(x, y); else spawnEnemy(tipo, x, y);
+    if (enemies.length > n0){
+      const u = enemies[enemies.length - 1];
+      u.dePortal = 1; u.oleada = true;
+      addParticles(x, y - 20, '#d8b0ff', 10, 140);
+    }
+  }
+  e.pulso = 0.45;
+  addParticles(e.x, e.y - 60, '#c890ff', 16, 170);
+  if (tipo === 'gravitron'){ toast('¡LA NAVE GRAVITATORIA CRUZA EL PORTAL!', 2); shake(12, 0.4); }
+  else if (tipo === 'tripode'){ toast('¡UN TRÍPODE CRUZA EL PORTAL!', 1.8); sfx('ulla'); }
+  else if (tipo === 'acorazado') toast('¡UN ACORAZADO DE ASALTO!', 1.6);
+  else if (tipo === 'helicaza') toast('¡HELICÓPTERO CAZADOR!', 1.6);
+}
+// Cierres, la cuenta y el jefe que llega al final.
+function updatePortales(dt){
+  if (!portalesM || !running) return;
+  for (let i = 0; i < enemies.length; i++){
+    const e = enemies[i];
+    if (e.type !== 'portalM' || !e.dead || e._cerrado) continue;
+    e._cerrado = true;
+    portalesM.x = e.px; portalesM.y = e.py;
+    boomNuevo(e.px, e.py - 50, 30, 170, 0.6, 0.6, true, true);
+    addParticles(e.px, e.py - 60, '#f0d8ff', 40, 300); addParticles(e.px, e.py - 60, '#8a3aff', 30, 220);
+    shake(16, 0.5); sfx('crack');
+    const quedan = enemies.filter(o => o.type === 'portalM' && !o.dead).length;
+    if (quedan > 0) toast(quedan === 1 ? '¡PORTAL CERRADO! QUEDA UNO' : '¡PORTAL CERRADO! QUEDAN ' + quedan, 2.2);
+    else {
+      jefeDerrotado({ type:'portalM', x:e.px, y:e.py });
+      portalesM.fin = 2.6;
+      setTimeout(()=>{ if (running) toast('ALGO GRANDE VIENE POR EL ÚLTIMO PORTAL...', 2.4); }, 900);
+    }
+  }
+  if (portalesM.fin > 0){
+    portalesM.fin -= dt;
+    if (portalesM.fin <= 0){
+      const P = portalesM; portalesM = null;
+      const n0 = enemies.length;
+      spawnEnemy(P.jefe, clamp(P.x, 80, WORLD_W - 80), clamp(P.y, 80, WORLD_H - 80));
+      const j = enemies.length > n0 ? enemies[enemies.length - 1] : null;
+      if (j){
+        bossAlive = true;
+        if (P.jefe === 'desgarrador') sfx('sierra');
+        presentaJefe(j);
+        addParticles(j.x, j.y - 60, '#e8c8ff', 50, 320);
+        boomNuevo(j.x, j.y - 40, 40, 220, 0.7, 0.7, true, true);
+        shake(26, 0.9);
+      }
+    }
+    return;
+  }
+  if (!portalesVivos() && portalesM.fin <= 0) portalesM = null;   // la partida se reinició o se fueron
+}
+
+// ---- dibujo del portal ----
+function drawPortal(e){
+  const s = S(e.x, e.y), t = gameTime + e.semilla, k = e.abre*(1 - 0.04*Math.sin(t*3));
+  const vida = e.hp/e.maxhp, roto = vida < 0.35;
+  const parpadeo = roto && Math.sin(t*31) > 0.55;
+  ctx.save();
+  // suelo quemado y grietas que brillan
+  ctx.fillStyle = 'rgba(26,6,40,0.55)';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 78*e.abre, 26*e.abre, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(190,120,255,' + (0.35 + 0.25*Math.sin(t*4)) + ')'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 9; i++){
+    const a = e.semilla + i*0.7, L = (42 + (i*17 % 30))*e.abre;
+    ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a)*14, s.y + 4 + Math.sin(a)*5);
+    ctx.lineTo(s.x + Math.cos(a + 0.15)*L*0.55, s.y + 4 + Math.sin(a + 0.15)*L*0.18);
+    ctx.lineTo(s.x + Math.cos(a)*L, s.y + 4 + Math.sin(a)*L*0.32); ctx.stroke();
+  }
+  // los dos pilones marcianos
+  for (const lado of [-1, 1]){
+    const px = s.x + lado*50*e.abre, base = s.y + 2, alto = 112*e.abre;
+    ctx.fillStyle = '#120c1e';
+    ctx.beginPath(); ctx.moveTo(px - 10, base); ctx.lineTo(px + 10, base); ctx.lineTo(px + 4, base - alto); ctx.lineTo(px - 4, base - alto); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a2c5a';
+    ctx.beginPath(); ctx.moveTo(px - 7, base - 2); ctx.lineTo(px + lado*2, base - 2); ctx.lineTo(px + lado*1, base - alto + 4); ctx.lineTo(px - 3, base - alto + 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6a5a9a'; ctx.fillRect(px - 9, base - 8, 18, 4);
+    for (let r = 0; r < 4; r++){                                         // runas que laten
+      const on = 0.5 + 0.5*Math.sin(t*5 - r*0.9 + lado);
+      ctx.fillStyle = 'rgba(' + Math.round(170 + 80*on) + ',' + Math.round(110 + 90*on) + ',255,' + (0.55 + 0.45*on) + ')';
+      ctx.fillRect(px - 2, base - 22 - r*22*e.abre, 4, 9*e.abre);
+    }
+    ctx.fillStyle = '#e8d4ff'; ctx.beginPath(); ctx.arc(px, base - alto - 3, 4.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#9a5aff'; ctx.beginPath(); ctx.arc(px, base - alto - 3, 2.2, 0, Math.PI*2); ctx.fill();
+    // arco eléctrico hasta el anillo
+    if (!parpadeo){
+      ctx.strokeStyle = 'rgba(220,190,255,0.8)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(px, base - alto - 3);
+      const ex = s.x + lado*26*k, ey = s.y - 110*k;
+      for (let q = 1; q <= 4; q++){ const f = q/4; ctx.lineTo(px + (ex - px)*f + Math.sin(t*40 + q*3 + lado)*3, base - alto - 3 + (ey - base + alto + 3)*f + Math.cos(t*37 + q)*3); }
+      ctx.stroke();
+    }
+  }
+  // el portal: un desgarro ovalado con un remolino dentro
+  const cx = s.x, cy = s.y - 62*k, rx = 36*k, ry = 58*k;
+  if (rx > 1){
+    const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, ry);
+    gr.addColorStop(0, parpadeo ? '#ffffff' : '#fbf0ff'); gr.addColorStop(0.22, '#d8a8ff'); gr.addColorStop(0.55, '#7a2ad0'); gr.addColorStop(1, '#1a0434');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); ctx.clip();
+    ctx.translate(cx, cy); ctx.scale(1, ry/rx);
+    for (let i = 0; i < 6; i++){                                       // brazos del remolino
+      const a = t*2.2 + i*Math.PI/3;
+      ctx.strokeStyle = i % 2 ? 'rgba(255,230,255,0.55)' : 'rgba(150,80,255,0.6)'; ctx.lineWidth = i % 2 ? 2 : 3.5;
+      ctx.beginPath();
+      for (let q = 0; q <= 14; q++){ const f = q/14, r = rx*(0.08 + f*0.95), aa = a + f*2.6; const x = Math.cos(aa)*r, y = Math.sin(aa)*r; if (q) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+    for (let j = 0; j < 12; j++){                                      // motas que se tragan
+      const f = ((t*0.55 + j/12) % 1), r = (1 - f)*rx*1.05, a = j*2.4 + t*1.4;
+      ctx.fillStyle = 'rgba(255,240,255,' + (f*0.9).toFixed(2) + ')';
+      ctx.fillRect(Math.cos(a)*r - 1.2, Math.sin(a)*r - 1.2, 2.4, 2.4);
+    }
+    ctx.restore();
+    // borde: anillo de metal marciano y el filo de energía
+    ctx.lineWidth = 6; ctx.strokeStyle = '#1c1430';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx + 4, ry + 4, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#6e5aa8';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx + 4, ry + 4, 0, 0, Math.PI*2); ctx.stroke();
+    for (let q = 0; q < 8; q++){                                       // remaches/emisores del anillo
+      const a = q*Math.PI/4 + 0.2;
+      ctx.fillStyle = (q + Math.floor(t*6)) % 4 === 0 ? '#ffd8ff' : '#9a7ad8';
+      ctx.fillRect(cx + Math.cos(a)*(rx + 4) - 2, cy + Math.sin(a)*(ry + 4) - 2, 4, 4);
+    }
+    const brillo = (e.pulso > 0 ? 0.5 + e.pulso : 0.35 + 0.2*Math.sin(t*6)) * (parpadeo ? 0.3 : 1);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(230,200,255,' + Math.min(1, brillo + 0.3).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); ctx.stroke();
+    if (e.pulso > 0){
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(240,210,255,' + (e.pulso*1.6).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx + 14*(1 - e.pulso), ry + 18*(1 - e.pulso), 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if (roto){                                                          // grietas del anillo: está a punto de cerrarse
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4;
+      for (let q = 0; q < 4; q++){
+        const a = e.semilla*3 + q*1.7, x0 = cx + Math.cos(a)*rx, y0 = cy + Math.sin(a)*ry;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - Math.cos(a)*9 + 3, y0 - Math.sin(a)*12); ctx.lineTo(x0 - Math.cos(a)*16, y0 - Math.sin(a)*20 + 2); ctx.stroke();
+      }
+    }
+    if (e.golpe > 0){
+      ctx.fillStyle = 'rgba(255,255,255,' + (e.golpe*4).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+  if (showHpBars) hpBar(s.x, s.y - 136*k, 64, e.hp, e.maxhp, '#b07aff');
+}
+// Flechas en el borde de la pantalla hacia los portales que no se ven.
+function drawFlechasPortales(){
+  if (!running || !portalesM) return;
+  const kz = 1/ZOOM, mar = 30*kz, top = Math.min(195, CH*0.3)*kz, p = S(player.x, player.y), etiquetas = [];   // por debajo del HUD de arriba
+  for (let i = 0; i < enemies.length; i++){
+    const e = enemies[i];
+    if (e.type !== 'portalM' || e.dead) continue;
+    const s = S(e.x, e.y - 60);
+    if (s.x > 0 && s.x < VW && s.y > 0 && s.y < VH) continue;
+    const ang = Math.atan2(s.y - p.y, s.x - p.x);
+    const x = clamp(s.x, mar, VW - mar), y = clamp(s.y, top, VH - mar - 20*kz);
+    const lat = 1 + Math.abs(Math.sin(gameTime*5 + i))*0.15;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(ang); ctx.scale(kz*lat, kz*lat);
+    ctx.fillStyle = 'rgba(10,0,20,0.6)';
+    ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-11, -15); ctx.lineTo(-4, 0); ctx.lineTo(-11, 15); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c890ff'; ctx.strokeStyle = '#2a0a4a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -12); ctx.lineTo(-3, 0); ctx.lineTo(-9, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // la distancia, hacia dentro de la pantalla y sin pisarse con otra
+    const txt = Math.round(dist(player.x, player.y, e.x, e.y)/10) + 'm', mw = 22*kz;
+    let lx = clamp(x - Math.cos(ang)*30*kz, mar + mw, VW - mar - mw), ly = clamp(y - Math.sin(ang)*26*kz, top, VH - mar);
+    for (const o of etiquetas) if (Math.abs(o.x - lx) < 50*kz && Math.abs(o.y - ly) < 13*kz) ly = o.y + 14*kz;
+    etiquetas.push({ x: lx, y: ly });
+    ctx.save();
+    ctx.translate(lx, ly); ctx.scale(kz, kz);
+    ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillText(txt, 1, 1);
+    ctx.fillStyle = '#e8d0ff'; ctx.fillText(txt, 0, 0);
+    ctx.restore();
+  }
+}
+// El retrato de la presentación.
+var _portalIcono = null;
+function portalIconCv(){
+  if (_portalIcono) return _portalIcono;
+  const c = document.createElement('canvas'); c.width = 170; c.height = 200;
+  const g = c.getContext('2d');
+  const cx = 85, cy = 92, rx = 52, ry = 82;
+  for (const lado of [-1, 1]){
+    const px = cx + lado*70;
+    g.fillStyle = '#120c1e'; g.beginPath(); g.moveTo(px - 12, 196); g.lineTo(px + 12, 196); g.lineTo(px + 5, 40); g.lineTo(px - 5, 40); g.closePath(); g.fill();
+    g.fillStyle = '#4a3a72'; g.fillRect(px - 3, 60, 4, 130);
+    for (let r = 0; r < 5; r++){ g.fillStyle = '#d8b0ff'; g.fillRect(px - 2, 70 + r*24, 4, 10); }
+    g.fillStyle = '#f0e0ff'; g.beginPath(); g.arc(px, 36, 6, 0, Math.PI*2); g.fill();
+  }
+  const gr = g.createRadialGradient(cx, cy, 3, cx, cy, ry);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#dcb0ff'); gr.addColorStop(0.6, '#7a2ad0'); gr.addColorStop(1, '#1a0434');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); g.fill();
+  g.save(); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); g.clip(); g.translate(cx, cy); g.scale(1, ry/rx);
+  for (let i = 0; i < 6; i++){
+    const a = i*Math.PI/3;
+    g.strokeStyle = i % 2 ? 'rgba(255,235,255,0.7)' : 'rgba(150,80,255,0.75)'; g.lineWidth = i % 2 ? 3 : 5;
+    g.beginPath();
+    for (let q = 0; q <= 16; q++){ const f = q/16, r = rx*(0.08 + f*0.95), aa = a + f*2.6; const x = Math.cos(aa)*r, y = Math.sin(aa)*r; if (q) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.restore();
+  g.lineWidth = 8; g.strokeStyle = '#1c1430'; g.beginPath(); g.ellipse(cx, cy, rx + 5, ry + 5, 0, 0, Math.PI*2); g.stroke();
+  g.lineWidth = 3; g.strokeStyle = '#8a72c8'; g.beginPath(); g.ellipse(cx, cy, rx + 5, ry + 5, 0, 0, Math.PI*2); g.stroke();
+  g.lineWidth = 3; g.strokeStyle = '#eed8ff'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); g.stroke();
+  return (_portalIcono = c);
+}
+
+// ================= TANQUE ARAÑA (rediseño) =================
+// Un tanque araña marciano de verdad: casco blindado de placas con un núcleo de
+// plasma detrás, cabeza de sensores con ojos de araña, torreta con dos
+// cañones de plasma acanalados y ocho patas mecánicas con pistones, rodillas
+// que brillan y garras en los pies. Se dibuja al doble de resolución.
+var ARA_C = { osc:'#151922', med:'#2c3340', cla:'#4c5668', luz:'#7f8ba2', bri:'#b3bfd4', vio:'#b07aff', vioC:'#e8d2ff', vioO:'#5a2a9a', ojo:'#ff3b6b' };
+function aranaPoli(g, c, pts){ g.fillStyle = c; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fill(); }
+function pataAranaMech(g, f, hx, hy, dir, fase, lejos, largo, alto){
+  const C = ARA_C;
+  const ph = f/4*Math.PI*2 + fase, lev = Math.max(0, Math.sin(ph))*6, av = Math.cos(ph)*5*dir;
+  const kx = hx + dir*(lejos ? 14 : 18)*largo + av*0.35, ky = hy - (alto || 23) - lev*0.5;   // la rodilla, alta
+  const fx = hx + dir*(lejos ? 30 : 33)*largo + av, fy = (lejos ? -2 : 1) - lev;
+  const c0 = lejos ? '#0c0e14' : C.osc, c1 = lejos ? '#1d222c' : C.med, c2 = lejos ? '#2c3340' : C.luz;
+  // fémur blindado
+  jL(g, c0, 6.4, hx, hy, kx, ky);
+  jL(g, c1, 4.4, hx, hy, kx, ky);
+  jL(g, c2, 1.3, hx + dir*0.5, hy - 1.6, kx, ky - 1.8);
+  // tibia: más fina, con pistón
+  const mx = (kx + fx)/2, my = (ky + fy)/2;
+  jL(g, c0, 4.6, kx, ky, fx, fy - 3);
+  jL(g, c1, 2.8, kx, ky, fx, fy - 3);
+  jL(g, lejos ? '#3a4250' : C.bri, 1, (hx + kx)/2, (hy + ky)/2 + 1, mx - dir*1.5, my);   // pistón
+  jO(g, c0, mx - dir*1.5, my, 1.6, 1.6);
+  // pie con garra
+  aranaPoli(g, c0, [[fx - 2.6, fy - 4], [fx + 2.6, fy - 4], [fx + dir*2.2, fy + 1.6], [fx - dir*0.6, fy + 0.8]]);
+  jL(g, lejos ? '#2a3040' : C.cla, 1, fx - 1.6, fy - 3.4, fx + dir*1.4, fy + 0.6);
+  // rodilla y cadera
+  jO(g, c0, kx, ky, 4.4, 4.4); jO(g, c2, kx, ky, 3, 3);
+  jO(g, lejos ? C.vioO : C.vio, kx, ky, 1.5, 1.5);
+  jO(g, c0, hx, hy, 3.6, 3.2); jO(g, c1, hx, hy, 2.4, 2.1);
+}
+function dibArana(g, pose, f){
+  if (esInfierno()){ dibAranaVieja(g, pose, f); return; }                       // en el castigo, la de patas reales
+  const C = ARA_C, ataca = pose === 'ataca';
+  // patas del fondo
+  pataAranaMech(g, f, -16, -29, -1, 0.0, true, 1.12);
+  pataAranaMech(g, f, -6, -30, -1, 3.1, true, 0.82);
+  pataAranaMech(g, f, 8, -30, 1, 1.5, true, 0.82);
+  pataAranaMech(g, f, 18, -29, 1, 4.6, true, 1.12);
+  // vientre
+  jO(g, '#0e1016', 0, -24, 31, 7.5);
+  // núcleo de plasma, detrás
+  jO(g, C.osc, -31, -32, 9.5, 10.5);
+  const nucleo = g.createRadialGradient(-32, -33, 1, -31, -32, 8.5);
+  nucleo.addColorStop(0, '#ffffff'); nucleo.addColorStop(0.35, C.vioC); nucleo.addColorStop(0.75, C.vio); nucleo.addColorStop(1, C.vioO);
+  g.fillStyle = nucleo; g.beginPath(); g.ellipse(-31, -32, 7.6, 8.6, 0, 0, Math.PI*2); g.fill();
+  g.strokeStyle = C.osc; g.lineWidth = 1.4;                                    // la jaula del núcleo
+  for (const dx of [-4, 0, 4]){ g.beginPath(); g.moveTo(-31 + dx, -40.5); g.quadraticCurveTo(-31 + dx*1.6, -32, -31 + dx, -23.5); g.stroke(); }
+  // casco blindado
+  const casco = [[-30, -27], [-24, -41], [16, -44], [30, -37], [35, -29], [27, -21], [-25, -20]];
+  const gc = g.createLinearGradient(0, -45, 0, -20);
+  gc.addColorStop(0, C.bri); gc.addColorStop(0.35, C.luz); gc.addColorStop(0.7, C.cla); gc.addColorStop(1, C.med);
+  g.fillStyle = gc; g.beginPath(); g.moveTo(casco[0][0], casco[0][1]); for (let i = 1; i < casco.length; i++) g.lineTo(casco[i][0], casco[i][1]); g.closePath(); g.fill();
+  g.strokeStyle = C.osc; g.lineWidth = 1.2; g.stroke();
+  // placa superior y faldón
+  aranaPoli(g, '#c6d0e2', [[-21, -40.5], [14, -43], [24, -38.5], [-18, -37]]);
+  aranaPoli(g, C.med, [[-27, -24], [28, -24], [26, -20.5], [-25, -20]]);
+  // juntas de las placas y remaches
+  g.strokeStyle = C.med; g.lineWidth = 0.9;
+  for (const x of [-12, 2, 16]){ g.beginPath(); g.moveTo(x, -42.5 + Math.abs(x)*0.02); g.lineTo(x + 1.5, -24.5); g.stroke(); }
+  g.fillStyle = C.osc;
+  for (const x of [-18, -6, 8, 22]) for (const y of [-34, -27.5]) g.fillRect(x, y, 1.4, 1.4);
+  // franja de energía a lo largo del casco
+  jR(g, C.osc, -27, -30.4, 56, 3.2);
+  jR(g, C.vio, -26, -29.6, 54, 1.6);
+  for (let i = 0; i < 6; i++) jR(g, C.vioC, -23 + i*9, -29.6, 3, 1.6);
+  // cabeza de sensores con ojos de araña
+  aranaPoli(g, C.osc, [[27, -39], [40, -34], [41, -25], [30, -20.5], [25, -28]]);
+  aranaPoli(g, C.med, [[28, -37.5], [38.5, -33.5], [39.5, -26], [31, -22.5], [27, -28.5]]);
+  jO(g, '#2a0612', 34, -30.5, 3.4, 3); jO(g, C.ojo, 34, -30.5, 2.6, 2.2); jR(g, '#ffd0dc', 33, -31.8, 1.2, 1.2);
+  jO(g, '#2a0612', 38, -27, 2.2, 2); jO(g, C.ojo, 38, -27, 1.6, 1.4);
+  jO(g, '#2a0612', 31, -25.5, 1.8, 1.6); jO(g, C.ojo, 31, -25.5, 1.2, 1.1);
+  jO(g, '#2a0612', 37.5, -33, 1.4, 1.2); jO(g, '#ff7a98', 37.5, -33, 0.9, 0.8);
+  // quelíceros
+  jL(g, C.osc, 2, 36, -22, 39, -16.5); jL(g, C.osc, 2, 32, -21.5, 33.5, -16);
+  jL(g, C.cla, 0.8, 36.2, -21.6, 38.6, -17.2);
+  // torreta
+  jO(g, C.osc, 1, -44, 15, 4.6);
+  jO(g, C.med, 1, -44.6, 13, 3.4);
+  const gt = g.createLinearGradient(0, -58, 0, -43);
+  gt.addColorStop(0, C.bri); gt.addColorStop(0.6, C.luz); gt.addColorStop(1, C.cla);
+  g.fillStyle = gt;
+  g.beginPath(); g.moveTo(-12, -44.5); g.lineTo(-8, -54); g.lineTo(6, -57.5); g.lineTo(17, -53); g.lineTo(19, -46); g.lineTo(14, -43.5); g.closePath(); g.fill();
+  g.strokeStyle = C.osc; g.lineWidth = 1.2; g.stroke();
+  aranaPoli(g, '#d4def0', [[-7, -53.5], [5, -56.5], [11, -54.5], [-5, -52]]);
+  // mirilla
+  jR(g, C.osc, 4, -51.6, 12, 3); jR(g, C.vio, 5, -51, 10, 1.6); jR(g, '#fff', 13, -51, 2, 1.6);
+  // dos cañones de plasma acanalados (retroceden al disparar)
+  const L = ataca ? 25 : 30, x0 = 15;
+  for (const [y, w] of [[-52, 4.2], [-47, 4.6]]){
+    jR(g, C.osc, x0, y - 0.6, L + 1, w + 1.2);
+    jR(g, C.cla, x0, y, L, w);
+    jR(g, C.bri, x0, y, L, 1.1);
+    for (let i = 0; i < 4; i++) jR(g, C.vio, x0 + 5 + i*5.4, y, 1.8, w);       // bobinas
+    jR(g, C.osc, x0 + L - 3, y - 1.2, 5, w + 2.4);                             // boca
+    jR(g, ataca ? '#ffffff' : C.vioO, x0 + L + 1, y + 0.8, 1.6, w - 1.6);
+  }
+  if (ataca){                                                                   // fogonazo de plasma
+    jO(g, C.vio, x0 + L + 7, -47.5, 8, 6.5);
+    jO(g, C.vioC, x0 + L + 6, -47.5, 5, 4.2);
+    jO(g, '#ffffff', x0 + L + 5, -47.5, 2.6, 2.2);
+  }
+  // antena
+  jL(g, C.osc, 1.6, -6, -53, -12, -66);
+  jL(g, C.luz, 0.7, -6.4, -54, -11.6, -64.6);
+  jO(g, C.ojo, -12, -66.5, 1.8, 1.8);
+  // patas de delante
+  pataAranaMech(g, f, -22, -23, -1, 1.6, false, 1.12, 13);
+  pataAranaMech(g, f, -11, -22, -1, 4.7, false, 0.95, 11);
+  pataAranaMech(g, f, 13, -22, 1, 0.1, false, 0.95, 11);
+  pataAranaMech(g, f, 24, -23, 1, 3.2, false, 1.12, 13);
+}
+var AL_HD = { arana: 2 };
 
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
@@ -10561,10 +10993,12 @@ const TRI_QUEMA      = 3.5;           // segundos de quemadura
 
 // ¿Hay trípodes que sigan frenando al ejército? (los que agotaron su plazo, no)
 function marcianosActivos(){
+  if (portalesM) return true;                   // portales abiertos o su jefe a punto de cruzar
   for (let __i82 = 0, __a82 = enemies; __i82 < __a82.length; __i82++){ const e = __a82[__i82]; if (e.type === 'tripode' && !e.dead && !e.ignorado) return true; }
   return false;
 }
 function lanzaInvasionMarciana(){
+  if (mapa === 'ciudad' && gameMode === 'invasion'){ lanzaPortales(); return; }
   const n = enAsedio() ? 3 : 2;
   for (let i = 0; i < n; i++) spawnEnemy('tripode');
   let lado = 1;
@@ -13563,7 +13997,8 @@ const REWARD = {
   omni:     { pts:1800, heal:65 },
   criaJefe:    { pts:500,  heal:30 },
   criaColosal: { pts:1800, heal:65 },  // lo que valen 10 tanques (200 c/u)
-  tripode:  { pts:900,  heal:60 },  // llegan varios: cada uno algo más que un asedio
+  tripode:  { pts:900,  heal:60 },
+  portalM:  { pts:700,  heal:45 },  // llegan varios: cada uno algo más que un asedio
   heroe:    { pts:2400, heal:76 },
   centinela:{ pts:70,   heal:14 },
   centElite:{ pts:110,  heal:18 },
@@ -13680,6 +14115,7 @@ function damageEnemy(e, dmg, fx, fy){
   // El OVNI es cosa tuya: ni el ejército, ni el fuego, ni una explosión ajena
   // lo tocan. Solo lo que haces tú (golpes, lanzamientos, tus explosiones).
   if (e.type === 'ovni' && culpaJug <= 0) return;
+  if (e.type === 'portalM' && culpaJug <= 0) return;      // a los portales solo los cierras tú
   if (dobleInv() && culpaJug > 0){                      // lo decide el anfitrión
     const r = refDe(e); if (r) enviaAccion({ t:'dano', r, dmg, fx, fy });
     chispasImpacto(e, fx, fy, dmg);
@@ -13735,7 +14171,7 @@ function damageEnemy(e, dmg, fx, fy){
   if (culpaJug > 0 && !Online.culpaInv) vilSalpica(e, e.kind === 'civ' ? 'civ' : e.type);   // el viltrumita se mancha
   if (e.type === 'tripode') triSueltaPresa(e);   // lo que arrastraba queda libre
   const k = e.kind === 'civ' ? 'civ' : e.type;
-  if (!RIVAL_CPU[k]) discover(k);
+  if (!RIVAL_CPU[k] && k !== 'portalM') discover(k);
   const rw = REWARD[k] || REWARD.civ;
   if (k === 'ovni' && culpaJug > 0){ if (Online.culpaInv) Online.premioInv.ovni = true; else ovniRecompensa(); }
   // Un jefe cayendo estremece la manzana entera.
@@ -19215,6 +19651,7 @@ function updateBossMusic(dt){
     if (e.type === 'rivalVil'){ cual = 'rivalVil'; break; }
   }
   if (!cual && refz) cual = 'refuerzos';
+  if (!cual && portalesM) cual = 'tripode';
   const nuevo = cual ? BOSS_TRACKS[cual] : null;
   if (nuevo !== bossTrack){ bossTrack = nuevo; retuneMusic(); }
   const base = pistaBase();
@@ -19711,7 +20148,7 @@ function regVariantes(b){
   }
   if (id === 'desesperacion') return [[INF + ' · herida: se le cae la piel', ()=> cvURL(desespFrame(1, 'corre', 1), 0.85)],
                                       [INF + ' · sin brazos: a dos patas, a mordiscos', ()=> cvURL(desespFrame(2, 'corre', 1), 0.85)]];
-  if (id === 'arana') return [[VD + ' · patas de araña', ()=> regD(conMapa('infierno', ()=> alienFrame('arana', 'anda', 0)), 1.3)]];
+  if (id === 'arana') return [[VD + ' · patas de araña', ()=> regD(conMapa('infierno', ()=> alienFrame('arana', 'anda', 0)), 0.62)]];
   if (id === 'desgarrador') return [[VD + ' · despellejado', ()=> conMapa('infierno', ()=>
     regD(desFrame('cortaAviso', 0, 'carne'), 0.9, g=> g.drawImage(desFrame('cortaAviso', 0, 'huesos'), 0, 0)))]];
   if (id === 'tripode') return [[VD + ' · ojos y pezuñas', ()=> regD(tripodeIconCv(), 1.6, regOjosTripode)]];
@@ -24476,7 +24913,7 @@ function drawAliadoMago(z){
 // Centinelas (con la figura animada de la tropa), droides, escáneres,
 // cabezones, arañas, murciélagos, cazas y trípodes como unidades normales,
 // más los meteoritos que hacen de artillería.
-const AL_TAM = { droide:[40,48,20,45], cabezon:[44,52,22,49], escaner:[40,36,20,18], arana:[124,66,62,58], bicho:[118,108,58,100],
+const AL_TAM = { droide:[40,48,20,45], cabezon:[44,52,22,49], escaner:[40,36,20,18], arana:[150,84,75,72], bicho:[118,108,58,100],
                  murcielago:[92,54,48,30], caza40k:[78,44,39,22] };
 const AL_VUELA = { escaner:1, murcielago:1, caza40k:1 };
 const alCache = new Map();
@@ -24484,10 +24921,10 @@ function alienFrame(tipo, pose, f){
   const k = tipo + pose + f + (tipo === 'arana' && esInfierno() ? 'i' : '');    // en el castigo, la araña cambia de patas
   let c = alCache.get(k);
   if (c) return c;
-  const [W, H, cx, py] = AL_TAM[tipo];
-  c = document.createElement('canvas'); c.width = W; c.height = H;
+  const [W, H, cx, py] = AL_TAM[tipo], hd = AL_HD[tipo] || 1;
+  c = document.createElement('canvas'); c.width = W*hd; c.height = H*hd;
   const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
-  g.translate(cx, py);
+  g.scale(hd, hd); g.translate(cx, py);
   ({ droide:dibDroide, cabezon:dibCabezon, escaner:dibEscaner, arana:dibArana, murcielago:dibMurcielago, caza40k:dibCaza, bicho:dibBicho,
      medico:dibMedico, voltio:dibVoltio, machacador:dibMachacador, ave:dibAve, gravitron:dibGravitron, helicaza:dibHelicaza, acorazado:dibAcorazado })[tipo](g, pose, f);
   pixelArte(c, '#0c0a16');
@@ -24579,7 +25016,7 @@ function pataAranaReal(g, f, x0, fase, lejos){
   }
   jL(g, lejos ? '#0a0604' : '#1a0e08', 1.4, fx, fy, fx + dir*2, fy + 1);   // la uña
 }
-function dibArana(g, pose, f){
+function dibAranaVieja(g, pose, f){
   if (esInfierno()){
     for (const [x, fs] of [[-15, 0], [-6, 2.2], [5, 4.1], [14, 1.3]]) pataAranaReal(g, f, x, fs, true);
   }
@@ -24843,7 +25280,7 @@ function updateArana(e, dt, a, ang){
   if (e.shootCd <= 0 && B.d < 640){
     e.shootCd = rand(1.5, 2.2); e.fogon = 0.15;
     const b = mkBullet(e, B.an, 360, 16, '#c88aff', 6, true); b.arana = true;
-    b.y = e.y - 30; b.blast = 60;
+    b.x = e.x + (e.facing || 1)*44; b.y = e.y - 48; b.blast = 60;   // sale de los cañones
     if (B.T !== player) b._objZ = B.T;
     bullets.push(b); sfx('cohete');
   }
@@ -24993,7 +25430,8 @@ function pintaAl(c, tipo, sx, sy, facing, rot){
   if (rot) ctx.rotate(rot);
   if (facing < 0) ctx.scale(-1, 1);
   const suave = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(c, -cx, -py);
+  if (AL_HD[tipo]){ ctx.imageSmoothingEnabled = ZOOM < 1.5; ctx.drawImage(c, -cx, -py, W, H); }
+  else ctx.drawImage(c, -cx, -py);
   ctx.imageSmoothingEnabled = suave;
   ctx.restore();
 }
@@ -30818,7 +31256,7 @@ function drawMisilCayendo(m){
   ficha('centinelaF', tropaFrame('centinela', 1, 'aim', 4, 0), 2);
   ficha('centEliteF', tropaFrame('centElite', 1, 'aim', 4, 0), 2);
   ficha('droideF', alienFrame('droide', 'ataca', 0), 2); ficha('cabezonF', alienFrame('cabezon', 'ataca', 0), 2);
-  ficha('escanerF', alienFrame('escaner', 'ataca', 0), 2); ficha('aranaF', alienFrame('arana', 'anda', 0), 1.3);
+  ficha('escanerF', alienFrame('escaner', 'ataca', 0), 2); ficha('aranaF', alienFrame('arana', 'anda', 0), 0.62);
   ficha('murcielagoF', alienFrame('murcielago', 'ataca', 0), 2); ficha('caza40kF', alienFrame('caza40k', 'ataca', 0), 1.4);
   ficha('centurionF', centFrame('dispara', 0, false), 1.6);
   ficha('vengativoF', vengFrame('ataca', 0), 2.4);
@@ -34840,7 +35278,7 @@ function isScenery(o){ return !!SCENERY[o.kind]; }
 // Unidades que no se revientan de una pasada: hay que insistir.
 const BLINDADOS = { helicaza:1, acorazado:1, muerteVeloz:1, desesperacion:1, machacador:1, gravitron:1, aracnido:1, desgarrador:1, bicho:1, amalgama:1, arana:1, tank:1, siege:1, gunship:1, heli:1, flametank:1, omni:1, artillero:1, superx:1, mbt:1, mbtFrio:1, tripode:1 };
 // Mini jefes: el viltrumita les hace más daño con lo que les arroja.
-const JEFES = { flametank:1, omni:1, artillero:1, superx:1, tripode:1, heroe:1, kaiyin:1, centurion:1, desgarrador:1, aracnido:1, desesperacion:1, muerteVeloz:1,
+const JEFES = { portalM:1, flametank:1, omni:1, artillero:1, superx:1, tripode:1, heroe:1, kaiyin:1, centurion:1, desgarrador:1, aracnido:1, desesperacion:1, muerteVeloz:1,
                 rivalBoros:1, rivalVil:1, criaJefe:1, criaColosal:1 };
 const VIL_BOSS_MULT = 1.40;
 function throwDmgOn(o, tgt){
@@ -39472,7 +39910,8 @@ function updateEnemies(dtG){
     if (e.escMag > 0) e.escMag -= dt;            // escudo que pone el Héroe Mágico
     if (e.held){ { const pt = puntoAgarre(e, tip); e.x = pt.x; e.y = pt.y; } continue; }
     if (e.thrown) continue;
-    if (enPresa(e)) continue;                    // en el tentáculo de un trípode
+    if (enPresa(e)) continue;
+    if (e.type === 'portalM'){ updatePortal(e, dt); continue; }                    // en el tentáculo de un trípode
     // tropa básica lejos y fuera de la vista (fuera del alcance de sus armas): a medio ritmo
     if (IA_MEDIA[e.type] && !(e.stunT > 0) && !e.deforme && dist(e.x, e.y, player.x, player.y) > 900){ dt = medioRitmo(e, dt, 250); if (!dt) continue; }
     else if (e._iaDt){ dt += e._iaDt; e._iaDt = 0; }
@@ -40018,7 +40457,7 @@ function updateSpawns(dt){
   // sigue vivo y peleando, pero el ejército vuelve a llegar y más adelante
   // puede presentarse otro. No da puntaje por esto: solo deja de bloquear.
   for (let __i257 = 0, __a257 = enemies; __i257 < __a257.length; __i257++){ const e = __a257[__i257];
-    if (e.dead || !JEFES[e.type] || e.ignorado) continue;
+    if (e.dead || !JEFES[e.type] || e.ignorado || e.type === 'portalM') continue;   // los portales no se cansan
     e.plazo = (e.plazo || 0) + dt;
     if (e.plazo >= BOSS_PLAZO){
       e.ignorado = true;
@@ -42389,6 +42828,7 @@ function drawEnemyBase(e){
     return;
   }
   if (e.type === 'tripode'){ drawTripode(e); return; }
+  if (e.type === 'portalM'){ drawPortal(e); return; }
   if (e.type === 'rivalBoros'){ drawRivalBoros(e); return; }
   if (e.type === 'criaJefe' || e.type === 'criaColosal'){ drawCriaJefe(e); return; }
   if (e.type === 'rivalVil'){ drawRivalVil(e); return; }
@@ -43053,7 +43493,7 @@ function draw(){
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
-  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
+  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
   ctx.restore();
   escK = 0;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -43130,6 +43570,7 @@ const JEFE_EST = {
   kaiyin:     { nom:'KAIYIN',            tit:'El rey de las tres cabezas',  img:'kaiyinF',     barra:['#ffe04a','#b8860b'], borde:'#fff0a0', fondo:['#160e02','#5a420e'], deco:'escamas' },
   centurion:  { nom:'EL CENTURIÓN',      tit:'Guardián del planeta rojo',   img:'centurionF',  barra:['#8af0ff','#1a7a9a'], borde:'#c8d4de', fondo:['#04101a','#173848'], deco:'segmentos' },
   desgarrador:{ nom:'EL DESGARRADOR',    tit:'Sierra de acero',             img:'desgarradorF',barra:['#ff4a4a','#7a0a12'], borde:'#c4ccd6', fondo:['#0e0606','#3a161a'], deco:'sierra' },
+  portalM:    { nom:'PORTALES MARCIANOS', tit:'Quedan 3 portales',         img:'@portal',     barra:['#e0b0ff','#5a1a9a'], borde:'#d8c0ff', fondo:['#0c0418','#2e1052'], deco:'flota' },
   refuerzos:  { nom:'REFUERZOS',         tit:'La flota marciana responde',  img:'@refuerzos',  barra:['#d890ff','#4a1a8a'], borde:'#c8b8ff', fondo:['#0a0618','#2a1858'], deco:'flota' },
   desesperacion:{ nom:'DESESPERACIÓN',   tit:'Nunca deja de correr',        img:'desesperacionF', barra:['#efe6cc','#5a0806'], borde:'#b0201a', fondo:['#040102','#2a0606'], deco:'garras' },
   muerteVeloz:{ nom:'MUERTE VELOZ',      tit:'Más rápida que el sonido',    img:'muerteVelozF', barra:['#7fd4de','#1a4a56'], borde:'#bfe8ff', fondo:['#04080c','#10303a'], deco:'velocidad' },
@@ -43210,6 +43651,7 @@ function retratoJefe(tipo, def){
   if (E.img === '@omni') src = omniIconCv();
   else if (E.img === '@tripode') src = tripodeIconCv();
   else if (E.img === '@refuerzos') src = refuerzosIconCv();
+  else if (E.img === '@portal') src = portalIconCv();
   else if (E.img === '@boros') src = rivalRetrato('rivalBoros');
   else if (E.img === '@cria') src = criasIconCv(esInfierno());
   else if (E.img === '@vil') src = rivalRetrato('rivalVil');
@@ -43240,6 +43682,8 @@ function drawBarrasJefe(){
     e._barLag += (e.hp - e._barLag)*Math.min(1, (Online.dtDib || 0.016)*3);   // el tramo blanco que se va comiendo
     drawBarraJefe(e, n++);
   }
+  const P = portalesBarra();                   // los tres portales, una sola barra
+  if (P && n < 3) drawBarraJefe(P, n++);
   const R = refzBarra();                       // la flota entera, como un jefe más
   if (R && n < 3) drawBarraJefe(R, n++);
 }
@@ -44954,7 +45398,7 @@ function pintaHUD(){
     const o = heldObject;
     hudTxt('shieldlabel', o ? `ESCUDO: ${objLabel(o.ref)} (${Math.max(0,Math.ceil(o.dur))})` : '');
     refreshActionBtn();
-    hudTxt('wavebadge', TUT.activo ? 'TUTORIAL' : gameMode === 'leyenda' ? 'COMBATE ' + (ley.ganadas + 1) + (ley.tipos[0] === 'oleadaLoca' ? ' · OLEADA LOCA' : ley.tipos.length > 2 ? ' · TRES RIVALES' : ley.tipos.length > 1 ? ' · DOS RIVALES' : '') :
+    hudTxt('wavebadge', TUT.activo ? 'TUTORIAL' : portalesM ? 'INVASIÓN MARCIANA' : gameMode === 'leyenda' ? 'COMBATE ' + (ley.ganadas + 1) + (ley.tipos[0] === 'oleadaLoca' ? ' · OLEADA LOCA' : ley.tipos.length > 2 ? ' · TRES RIVALES' : ley.tipos.length > 1 ? ' · DOS RIVALES' : '') :
       finalWave() ? 'OLEADA FINAL' : form>=1 ? (esInfierno() ? 'OLEADA: CONDENADOS' : 'OLEADA: BLINDADOS')
       : esInfierno() ? (stage===1 ? 'OLEADA: VENGATIVOS' : stage===2 ? 'OLEADA: LOS QUE MATASTE' : 'OLEADA: DEFORMES')
       : esAlien() ? (stage===1 ? 'OLEADA: HABITANTES' : stage===2 ? 'OLEADA: CENTINELAS' : 'OLEADA: EJÉRCITO MARCIANO')
