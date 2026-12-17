@@ -12620,15 +12620,15 @@ function drawAmbInf(){
   ctx.translate(-temblorX, -temblorY);
   // el mundo, teñido de brasa (multiplica: el verde y el azul se apagan)
   ctx.globalCompositeOperation = 'multiply';
-  ctx.globalAlpha = 0.72*k; ctx.fillStyle = 'rgb(255,92,64)'; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 0.58*k; ctx.fillStyle = 'rgb(255,112,86)'; ctx.fillRect(0, 0, W, H);
   // un rojo de fondo que sube y baja con el latido
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = (0.05 + 0.06*late)*k; ctx.fillStyle = '#ff2a00'; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = (0.035 + 0.045*late)*k; ctx.fillStyle = '#ff2a00'; ctx.fillRect(0, 0, W, H);
   const vin = ambInfVineta();
-  ctx.globalAlpha = (0.16 + 0.12*late)*k; ctx.drawImage(ambInf.cielo, 0, 0, W, H);
+  ctx.globalAlpha = (0.12 + 0.09*late)*k; ctx.drawImage(ambInf.cielo, 0, 0, W, H);
   // viñeta que late
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = (0.7 + 0.3*late)*k;
+  ctx.globalAlpha = (0.58 + 0.26*late)*k;
   ctx.drawImage(vin, 0, 0, W, H);
   // brasas que suben y ceniza que cae; se mueven con la cámara
   const dx = (camX - ambInf.cx)/W, dy = (camY - ambInf.cy)/H;
