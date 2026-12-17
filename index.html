@@ -10435,6 +10435,518 @@ function boot20(){
   }));
 }
 
+// ================= UNIDADES ALIEN: REDISEÑO =================
+// Todas comparten un mismo lenguaje: caparazón de quitina violeta oscuro con
+// placas de hueso marfil, metal azulado en lo mecánico y órganos que brillan en
+// verde agua (y en magenta cuando atacan). Se dibujan a doble resolución y
+// conservan el tamaño, el punto de apoyo y la altura de sus armas de antes.
+var AQ = {
+  k:'#0c0a16', q0:'#17122a', q1:'#251d44', q2:'#3a2f66', q3:'#5a4c94', q4:'#8576c4',
+  h0:'#6e6450', h1:'#a89c7e', h2:'#d8cfb2', h3:'#f2ecd6',
+  m0:'#1e2330', m1:'#333b4e', m2:'#4f5a72', m3:'#7a87a2', m4:'#b4c0d6',
+  v0:'#0f6a58', v1:'#1fc8a0', v2:'#4affc8', v3:'#d6fff2',
+  r0:'#7a0e5a', r1:'#d42a9e', r2:'#ff6ad8', r3:'#ffd6f4',
+  p0:'#4e4668', p1:'#7a6f98', p2:'#a79cc4'
+};
+function aP(g, c, pts){ g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
+function aO(g, c, x, y, rx, ry, rot){ g.fillStyle = c; g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot || 0, 0, Math.PI*2); g.fill(); }
+function aL(g, c, w, pts){ g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); }
+function aG(g, x0, y0, x1, y1, cols){ const gr = g.createLinearGradient(x0, y0, x1, y1); cols.forEach((c, i)=> gr.addColorStop(i/(cols.length - 1), c)); return gr; }
+function aRG(g, x, y, r, cols){ const gr = g.createRadialGradient(x - r*0.3, y - r*0.35, r*0.1, x, y, r); cols.forEach((c, i)=> gr.addColorStop(i/(cols.length - 1), c)); return gr; }
+// un ojo que brilla: anillo oscuro, color y punto blanco
+function aOjo(g, x, y, r, c, c2){ aO(g, AQ.k, x, y, r + 0.6, r + 0.6); aO(g, c, x, y, r, r); aO(g, c2 || AQ.v3, x + r*0.25, y - r*0.3, r*0.4, r*0.4); }
+// pata con dos segmentos y contorno
+function aPata(g, c, cO, w, x0, y0, x1, y1, x2, y2){
+  aL(g, AQ.k, w + 1.6, [x0, y0, x1, y1, x2, y2]); aL(g, cO, w, [x0, y0, x1, y1]); aL(g, c, w*0.85, [x1, y1, x2, y2]);
+  aO(g, AQ.k, x1, y1, w*0.75, w*0.75); aO(g, cO, x1, y1, w*0.5, w*0.5);
+}
+
+// ---- 1. Rastreador (droide): bípedo flaco de rodillas invertidas, cráneo largo de tres ojos y rifle de plasma
+function dibDroide2(g, pose, f){
+  const ph = f/4*Math.PI*2, anda = pose === 'anda', s = anda ? Math.sin(ph) : 0, cs = anda ? Math.cos(ph) : 0;
+  const pierna = (lado, lejos)=>{
+    const sw = s*lado, lev = Math.max(0, -cs*lado)*2.2;
+    const hx = lado*1.2 - 1, hy = -19, kx = hx + 4 + sw*2, ky = -12, ax = hx - 2 + sw*4.5, ay = -5 - lev, tx = ax + 4, ty = -lev*0.6;
+    aPata(g, lejos ? AQ.q1 : AQ.q3, lejos ? AQ.q0 : AQ.q2, 2.4, hx, hy, kx, ky, ax, ay);
+    aL(g, AQ.k, 2.8, [ax, ay, tx, ty]); aL(g, lejos ? AQ.h0 : AQ.h1, 1.8, [ax, ay, tx, ty]);
+    aL(g, lejos ? AQ.h0 : AQ.h2, 1.2, [tx - 1, ty - 0.2, tx + 2, ty]);
+  };
+  pierna(-1, true);
+  // cola corta de quitina
+  aP(g, AQ.q1, [-4, -20, -11, -16, -12, -14, -4, -17]);
+  pierna(1, false);
+  // torso encorvado con costillas de hueso
+  aP(g, AQ.k, [-6, -19, 6, -19, 8, -27, 6, -34, -2, -36, -7, -30]);
+  aP(g, aG(g, -6, -34, 7, -20, [AQ.q4, AQ.q2, AQ.q1]), [-5, -20, 5, -20, 7, -27, 5, -33, -2, -35, -6, -30]);
+  for (let k = 0; k < 3; k++) aL(g, AQ.h2, 1, [-3 + k*0.4, -29 + k*3, 4.5 - k*0.3, -30 + k*3]);
+  for (let k = 0; k < 3; k++) aP(g, AQ.h1, [-6 + k*2.5, -33 + k*1.2, -9 + k*2.5, -37 + k*1.5, -4 + k*2.5, -34 + k*1.2]);   // púas del lomo
+  aO(g, AQ.v2, 1, -24, 1.4, 1.4);                                              // órgano que late
+  // cuello y cráneo alargado hacia atrás
+  aL(g, AQ.k, 3, [2, -33, 5, -37]); aL(g, AQ.q2, 2, [2, -33, 5, -37]);
+  aP(g, AQ.k, [-4, -41, 2, -43, 11, -40, 13, -37, 10, -34, 3, -35]);
+  aP(g, aG(g, 0, -43, 8, -34, [AQ.h3, AQ.h2, AQ.h1]), [-3, -40.5, 2, -42.3, 10.5, -39.6, 12.3, -37, 9.6, -34.8, 3.2, -35.8]);
+  aL(g, AQ.h0, 0.8, [-2, -39.5, 9, -38.6]);
+  aP(g, AQ.q1, [7, -36.6, 12, -37, 10, -35]);                                    // fauces
+  aOjo(g, 9.2, -38.2, 1.1, AQ.v2); aOjo(g, 6.6, -38.6, 0.9, AQ.v2); aOjo(g, 4.4, -38.8, 0.7, AQ.v1);
+  // rifle de plasma
+  const at = pose === 'ataca', a = at ? -0.05 : 0.25, hx = 3, hy = -29;
+  const c = Math.cos(a), sn = Math.sin(a), P = (d, o)=> [hx + c*d - sn*o, hy + sn*d + c*o];
+  aL(g, AQ.k, 3, [-1, -29, ...P(4, 1)]); aL(g, AQ.q3, 1.8, [-1, -29, ...P(4, 1)]);
+  aP(g, AQ.k, [...P(-2, -2.2), ...P(14, -2), ...P(20, -1), ...P(20, 1.2), ...P(8, 2.6), ...P(-2, 2)]);
+  aP(g, AQ.m2, [...P(-1.2, -1.4), ...P(13.6, -1.3), ...P(19.2, -0.4), ...P(19.2, 0.6), ...P(8, 1.8), ...P(-1.2, 1.3)]);
+  for (let k = 0; k < 3; k++) aO(g, at ? AQ.v3 : AQ.v2, ...P(9 + k*2.6, 0), 0.9, 0.9);
+  aL(g, AQ.m4, 0.6, [...P(0, -1), ...P(13, -1)]);
+  if (at){ aO(g, AQ.v2, ...P(22, 0), 2.6, 1.8, a); aO(g, AQ.v3, ...P(22, 0), 1.3, 1); }
+}
+
+// ---- 2. Psiónico (cabezón): cuerpo menudo con túnica y una gran cabeza abombada de cerebro luminoso
+function dibCabezon2(g, pose, f){
+  const anda = pose === 'anda', ph = f/4*Math.PI*2, s = anda ? Math.sin(ph) : 0, by = anda ? -Math.abs(Math.cos(ph))*0.8 : 0;
+  // piernas finas
+  for (const [l, c] of [[-1, AQ.p0], [1, AQ.p1]]){
+    const fx = l*2 + s*3.5*l;
+    aL(g, AQ.k, 3.4, [l*2, -13, fx, -1]); aL(g, c, 2.2, [l*2, -13, fx, -1]);
+    aP(g, AQ.k, [fx - 2.2, -2, fx + 3.2, -2, fx + 3.8, 0.4, fx - 2.4, 0.4]); aP(g, AQ.q2, [fx - 1.6, -1.6, fx + 2.8, -1.6, fx + 3, -0.2, fx - 1.8, -0.2]);
+  }
+  // túnica con cuello alto y ribete
+  aP(g, AQ.k, [-7, -9 + by, 7, -9 + by, 5, -25 + by, -5, -25 + by]);
+  aP(g, aG(g, -6, -24, 6, -10, [AQ.q3, AQ.q2, AQ.q1]), [-6, -10 + by, 6, -10 + by, 4.4, -24 + by, -4.4, -24 + by]);
+  aL(g, AQ.v1, 1, [-6, -10.5 + by, 6, -10.5 + by]);
+  aP(g, AQ.h2, [-5, -24 + by, 5, -24 + by, 7, -27 + by, -7, -27 + by]);
+  aO(g, AQ.v2, 0, -18 + by, 1.6, 2);                                            // gema del pecho
+  // cabeza abombada
+  const hy = -36 + by;
+  aO(g, AQ.k, 1, hy, 10.6, 10.4);
+  aO(g, aRG(g, 1, hy, 10, [AQ.p2, AQ.p1, AQ.p0]), 1, hy, 9.8, 9.6);
+  // el cerebro que se ve brillar bajo la piel: surcos
+  g.save(); g.beginPath(); g.ellipse(1, hy - 2.6, 8.6, 6.6, 0, 0, Math.PI*2); g.clip();
+  aO(g, AQ.v0, 1, hy - 3, 8.6, 6.4);
+  aL(g, AQ.v2, 1, [-7, hy - 3, -3, hy - 6, 1, hy - 3, 5, hy - 7, 9, hy - 3]);
+  aL(g, AQ.v2, 1, [-6, hy + 0.5, -2, hy - 1.5, 2, hy + 1, 6, hy - 1.5]);
+  aL(g, AQ.v1, 0.8, [1, hy - 9, 1, hy + 2]);
+  g.restore();
+  aL(g, AQ.p2, 1.1, [-6, hy - 7.5, -2, hy - 9.2]);                                // brillo
+  // cara: ojos grandes rasgados y boca pequeña
+  aP(g, AQ.k, [1.5, hy + 3.4, 8.4, hy + 1.6, 9.4, hy + 3.6, 4, hy + 6]);
+  aP(g, AQ.k, [-4.4, hy + 3, -0.6, hy + 3.8, -1, hy + 5.6, -4, hy + 4.8]);
+  aO(g, AQ.v2, 6.8, hy + 2.6, 0.8, 0.6); aO(g, AQ.v2, -2.6, hy + 3.8, 0.6, 0.5);
+  aL(g, AQ.p0, 0.8, [3, hy + 8.6, 5.4, hy + 8.2]);
+  // pistola de rayos con anillos
+  const at = pose === 'ataca', a = at ? -0.05 : 0.5, hx = 4, hhy = -21 + by;
+  const c = Math.cos(a), sn = Math.sin(a), P = (d, o)=> [hx + c*d - sn*o, hhy + sn*d + c*o];
+  aL(g, AQ.k, 3.4, [hx, hhy, ...P(6, 0)]); aL(g, AQ.q3, 2.2, [hx, hhy, ...P(6, 0)]);
+  aP(g, AQ.k, [...P(5, -2.4), ...P(12, -1.6), ...P(15, -0.8), ...P(15, 0.8), ...P(12, 1.6), ...P(5, 2.4)]);
+  aP(g, AQ.m3, [...P(5.6, -1.7), ...P(11.6, -1), ...P(14.3, -0.4), ...P(14.3, 0.4), ...P(11.6, 1), ...P(5.6, 1.7)]);
+  for (const d of [8, 10.5]) aL(g, AQ.r1, 1, [...P(d, -1.8), ...P(d, 1.8)]);
+  aO(g, at ? AQ.r2 : AQ.r1, ...P(16, 0), at ? 2.2 : 1.3, at ? 2.2 : 1.3);
+  if (at) aO(g, AQ.r3, ...P(16.4, 0), 1, 1);
+}
+
+// ---- 3. Ojo vigía (escáner): ojo flotante con aletas de quitina y zarcillos
+function dibEscaner2(g, pose, f){
+  const at = pose === 'ataca', ph = f/4*Math.PI*2, al = Math.sin(ph)*1.8;
+  // zarcillos que cuelgan
+  for (let k = 0; k < 3; k++){
+    const x0 = -4 + k*4, w = Math.sin(ph + k*1.3)*2;
+    aL(g, AQ.k, 2.2, [x0, 6, x0 + w, 11, x0 - w*0.6, 16]); aL(g, AQ.q3, 1.2, [x0, 6, x0 + w, 11, x0 - w*0.6, 16]);
+    aO(g, AQ.v2, x0 - w*0.6, 16, 0.8, 0.8);
+  }
+  // aletas (arriba y a los lados)
+  aP(g, AQ.k, [-7, -5, -18, -11 - al, -16, -6 - al*0.5, -8, -1]); aP(g, AQ.q2, [-7.6, -4.4, -16.6, -10 - al, -15, -6.4 - al*0.5, -8.4, -1.6]);
+  aP(g, AQ.k, [7, -5, 18, -11 + al, 16, -6 + al*0.5, 8, -1]); aP(g, AQ.q3, [7.6, -4.4, 16.6, -10 + al, 15, -6.4 + al*0.5, 8.4, -1.6]);
+  aP(g, AQ.k, [-3, -8, 0, -16, 3, -8]); aP(g, AQ.h1, [-2, -8.5, 0, -14.4, 2, -8.5]);
+  // el globo: caparazón con párpados de placas
+  aO(g, AQ.k, 0, 0, 9.4, 9);
+  aO(g, aRG(g, 0, 0, 9, [AQ.q4, AQ.q2, AQ.q0]), 0, 0, 8.6, 8.2);
+  aO(g, AQ.h2, 0, 0.6, 6.6, 6);                                                   // la esclerótica
+  const ir = at ? 4.4 : 3.6, ic = at ? AQ.r1 : AQ.v1, ic2 = at ? AQ.r2 : AQ.v2;
+  aO(g, AQ.k, 1.4, 0.8, ir + 0.6, ir + 0.6); aO(g, ic, 1.4, 0.8, ir, ir); aO(g, ic2, 1.4, 0.8, ir*0.62, ir*0.62);
+  aO(g, AQ.k, 1.8, 0.8, 0.9, ir*0.7);                                             // pupila rasgada
+  aO(g, AQ.h3, 0, -1.6, 1, 0.8);
+  // párpados de quitina
+  aP(g, AQ.q1, [-8.4, -2.4, -4, -7.6, 4, -7.6, 8.4, -2.4, 4, -4.6 + (at ? -1 : 0), -4, -4.6 + (at ? -1 : 0)]);
+  aP(g, AQ.q1, [-8, 3.4, -4, 7.8, 4, 7.8, 8, 3.4, 4, 5.6, -4, 5.6]);
+  aL(g, AQ.q4, 0.8, [-6, -4.8, 0, -7, 6, -4.8]);
+}
+
+// ---- 4. Manta del vacío (murciélago): raya voladora de alas membranosas con manchas que brillan
+function dibMurcielago2(g, pose, f){
+  const ph = f/4*Math.PI*2, fl = Math.sin(ph), at = pose === 'ataca';
+  const ala = (lejos)=>{
+    const tipY = -20 + fl*14 - (lejos ? 4 : 0), tipX = lejos ? -6 : -12, k = lejos ? AQ.q0 : AQ.q2, kl = lejos ? AQ.q1 : AQ.q3;
+    aP(g, AQ.k, [-14, -1, tipX - 26, tipY + 4, tipX - 8, tipY - 2, tipX + 12, tipY - 1, 16, -3]);
+    aP(g, aG(g, 0, tipY, 0, 0, [kl, k]), [-13, -1.6, tipX - 24, tipY + 4.4, tipX - 7.6, tipY - 1.2, tipX + 11.4, tipY - 0.2, 15, -3.4]);
+    for (const q of [0.25, 0.5, 0.75]) aL(g, lejos ? AQ.q1 : AQ.q4, 1, [0, -2, tipX - 24 + q*(36 + 12), tipY + 4 - q*4]);   // varillas
+    if (!lejos) for (let i = 0; i < 4; i++){ const q = 0.2 + i*0.18; aO(g, AQ.v2, tipX - 18 + q*36, tipY*0.6 + 1, 1.1, 0.9); }
+  };
+  ala(true);
+  // cola larga con aguijón
+  const tw = Math.sin(ph + 1)*3;
+  aL(g, AQ.k, 4.4, [-12, 1, -26, 3 + tw, -40, 0 - tw]); aL(g, AQ.q2, 3, [-12, 1, -26, 3 + tw, -40, 0 - tw]);
+  aP(g, AQ.k, [-40, -2.6 - tw, -47, -tw, -40, 2.6 - tw]); aP(g, AQ.r1, [-40.5, -1.6 - tw, -45.4, -tw, -40.5, 1.6 - tw]);
+  // cuerpo aplanado
+  aO(g, AQ.k, 4, 1, 21, 7.4);
+  aO(g, aG(g, 0, -6, 0, 8, [AQ.q4, AQ.q2, AQ.q1]), 4, 0.6, 20, 6.6);
+  aO(g, AQ.h1, 6, 4.4, 15, 2.4);                                                   // vientre claro
+  for (let i = 0; i < 5; i++) aP(g, AQ.h2, [-8 + i*5, -5.4, -6 + i*5, -9.4, -4 + i*5, -5.4]);   // cresta
+  // cabeza con dos cuernos-palpos y boca
+  aP(g, AQ.k, [20, -4, 30, -3, 33, 1, 30, 5, 20, 5]); aP(g, AQ.q3, [20.6, -3.4, 29.4, -2.4, 32, 1, 29.4, 4.2, 20.6, 4.2]);
+  aL(g, AQ.k, 2.6, [24, -3, 30, -9, 35, -8]); aL(g, AQ.h2, 1.4, [24, -3, 30, -9, 35, -8]);
+  aOjo(g, 27, -0.6, 1.3, AQ.v2); aOjo(g, 23.6, -1, 1, AQ.v1);
+  if (at){
+    aP(g, AQ.k, [28, 2, 37, 0, 37, 7, 28, 5]); aP(g, AQ.r0, [29, 2.6, 36, 1.2, 36, 5.8, 29, 4.4]);
+    aO(g, AQ.v2, 38, 3.4, 3, 2.4); aO(g, AQ.v3, 38.6, 3, 1.4, 1.1);
+  } else aL(g, AQ.k, 1, [29, 2.6, 33, 2.2]);
+  ala(false);
+}
+
+// ---- 5. Aguja (caza): nave de ataque estilizada con cabina luminosa y alas en flecha
+function dibCaza2(g, pose, f){
+  const fu = f ? 1 : 0;
+  // estela de los motores
+  aP(g, AQ.v1, [-33, -5, -44 - fu*4, -3, -33, -1]); aP(g, AQ.v3, [-33, -4.2, -39 - fu*2, -3, -33, -1.8]);
+  aP(g, AQ.v1, [-33, 3, -42 + fu*3, 5, -33, 7]); aP(g, AQ.v3, [-33, 3.8, -38 + fu*2, 5, -33, 6.2]);
+  // ala de atrás
+  aP(g, AQ.k, [-8, 2, -22, 14, -14, 15, 8, 3]); aP(g, AQ.q1, [-7.4, 2.6, -20.4, 13.4, -14.4, 14, 6.6, 3.4]);
+  // fuselaje
+  aP(g, AQ.k, [-34, -7, -10, -9, 18, -6, 37, 0, 18, 6, -10, 9, -34, 8]);
+  aP(g, aG(g, 0, -8, 0, 8, [AQ.q4, AQ.q3, AQ.q2, AQ.q0]), [-33, -6.2, -10, -8.2, 17.6, -5.3, 35.2, 0, 17.6, 5.3, -10, 8.2, -33, 7.2]);
+  aL(g, AQ.h2, 1, [-30, -1, 30, 0]);
+  aL(g, AQ.q4, 0.8, [-28, -5, 14, -4.8]);
+  // toberas
+  aP(g, AQ.k, [-36, -7, -31, -7, -31, -1, -36, -1]); aP(g, AQ.m2, [-35.4, -6.4, -31.6, -6.4, -31.6, -1.6, -35.4, -1.6]);
+  aP(g, AQ.k, [-36, 2, -31, 2, -31, 8, -36, 8]); aP(g, AQ.m2, [-35.4, 2.6, -31.6, 2.6, -31.6, 7.4, -35.4, 7.4]);
+  // cabina
+  aP(g, AQ.k, [4, -6, 12, -10, 22, -5, 14, -3.6]); aP(g, AQ.v1, [5.2, -5.8, 12, -9, 20, -5, 14, -4.2]); aP(g, AQ.v3, [9, -7.6, 12, -8.6, 14, -7]);
+  // ala de delante y aleta dorsal
+  aP(g, AQ.k, [-12, -4, -24, -17, -15, -18, 6, -5]); aP(g, AQ.q3, [-11.4, -4.6, -22.4, -16.4, -15.4, -17, 4.8, -5.4]);
+  aL(g, AQ.v2, 1, [-22, -15.6, -14, -15.8]);
+  // cañones bajo el morro
+  aP(g, AQ.k, [10, 4.6, 28, 4.6, 28, 7.2, 10, 7.2]); aP(g, AQ.m3, [10.6, 5.2, 27.4, 5.2, 27.4, 6.6, 10.6, 6.6]);
+  aO(g, AQ.r1, 29, 5.9, 1.2, 1.2);
+}
+
+// ---- 6. Mantícora (bicho): hexápodo acorazado con guadañas de mantis y fauces
+function dibBicho2(g, pose, f){
+  const at = pose === 'ataca', anda = !at, ph = anda ? f/4*Math.PI*2 : 0;
+  const pata = (x, fase, lejos, larga)=>{
+    const sn = Math.sin(ph + fase), lev = anda ? Math.max(0, Math.cos(ph + fase))*5 : 0, dir = x > 0 ? 1 : x < -15 ? -1 : 0.3;
+    const hx = x, hy = -50, kx = x + dir*12 + sn*3, ky = -84 + (larga ? -3 : 2), fx = x + dir*24 + sn*9, fy = -lev;
+    aPata(g, lejos ? AQ.q1 : AQ.q3, lejos ? AQ.q0 : AQ.q2, lejos ? 3.2 : 4, hx, hy, kx, ky, fx, fy);
+    aP(g, AQ.k, [fx - 2.6, fy - 4, fx + 2.6, fy - 4, fx + 1, fy + 0.5]); aP(g, lejos ? AQ.h0 : AQ.h1, [fx - 1.8, fy - 3.6, fx + 1.8, fy - 3.6, fx + 0.6, fy - 0.4]);
+  };
+  pata(-30, 0, true, false); pata(-8, Math.PI*0.66, true, false); pata(14, Math.PI*1.33, true, true);
+  // abdomen segmentado (atrás) con púas que brillan
+  aO(g, AQ.k, -34, -52, 23, 15, -0.12);
+  aO(g, aG(g, -34, -68, -34, -38, [AQ.q4, AQ.q2, AQ.q1]), -34, -52.6, 21.6, 13.6, -0.12);
+  for (let k = 0; k < 4; k++) aL(g, AQ.q1, 1.4, [-50 + k*9, -64 + k*0.8, -52 + k*9, -40 + k*0.6]);
+  for (let k = 0; k < 4; k++){ const x = -48 + k*8; aP(g, AQ.k, [x - 3, -64 + k*1.2, x, -74 + k*1.2, x + 3, -64 + k*1.2]); aP(g, AQ.v1, [x - 1.6, -64.6 + k*1.2, x, -71.4 + k*1.2, x + 1.6, -64.6 + k*1.2]); }
+  // tórax con placas de hueso
+  aP(g, AQ.k, [-16, -40, 22, -40, 32, -52, 26, -66, -2, -72, -18, -62]);
+  aP(g, aG(g, 0, -72, 0, -40, [AQ.h3, AQ.h2, AQ.h1, AQ.h0]), [-15, -41, 21, -41, 30.6, -52.4, 25, -65, -2, -70.6, -17, -61.6]);
+  for (let k = 0; k < 3; k++) aL(g, AQ.h0, 1.2, [-12 + k*12, -69 + k*1.6, -8 + k*12, -42]);
+  aO(g, AQ.v2, 6, -54, 2.4, 2.4); aO(g, AQ.v3, 6.6, -54.6, 1, 1);
+  pata(-26, Math.PI, false, false); pata(-4, Math.PI*1.66, false, false); pata(18, Math.PI*0.33, false, true);
+  // cabeza con fauces (abiertas al atacar)
+  const ab = at ? (f ? 0.5 : 0.9) : 0.15;
+  aP(g, AQ.k, [24, -66, 42, -70, 54, -62, 50, -54, 30, -50]);
+  aP(g, aG(g, 30, -70, 40, -52, [AQ.q4, AQ.q2]), [25, -65, 41.6, -68.8, 52.6, -61.8, 49, -55, 30.4, -51]);
+  aOjo(g, 44, -63, 1.8, AQ.v2); aOjo(g, 40, -64, 1.4, AQ.v2); aOjo(g, 47, -60.4, 1.1, AQ.v1);
+  g.save(); g.translate(48, -55); g.rotate(ab*0.5);
+  aP(g, AQ.k, [-6, -1.6, 14, 0, 16, 4, -4, 4]); aP(g, AQ.h2, [-5, -0.8, 13, 0.6, 14.6, 3.2, -4, 3.2]);
+  for (let i = 0; i < 4; i++) aP(g, AQ.h3, [-2 + i*4, 0, i*4, -2.6, 2 + i*4, 0]);
+  g.restore();
+  if (at){ aP(g, AQ.r0, [46, -56, 60, -54, 56, -47, 46, -50]); }
+  // guadañas de mantis
+  const gu = (lejos)=>{
+    const a0 = at ? (f ? 0.6 : -1.1) : -0.3, a1 = at ? (f ? 1.4 : -0.2) : 0.9;
+    const sx = lejos ? 20 : 26, sy = -58;
+    const ex = sx + Math.cos(a0)*20, ey = sy + Math.sin(a0)*20, bx = ex + Math.cos(a1)*26, by = ey + Math.sin(a1)*26;
+    aL(g, AQ.k, lejos ? 5.4 : 6.6, [sx, sy, ex, ey]); aL(g, lejos ? AQ.q1 : AQ.q3, lejos ? 3.6 : 4.8, [sx, sy, ex, ey]);
+    const nx = -Math.sin(a1), ny = Math.cos(a1);
+    aP(g, AQ.k, [ex - nx*3, ey - ny*3, bx, by, ex + nx*4.6, ey + ny*4.6]);
+    aP(g, lejos ? AQ.h1 : AQ.h3, [ex - nx*2, ey - ny*2, bx - Math.cos(a1)*1.2, by - Math.sin(a1)*1.2, ex + nx*3.4, ey + ny*3.4]);
+    if (!lejos) aL(g, at ? AQ.r2 : AQ.v2, 1, [ex + nx*3, ey + ny*3, bx - Math.cos(a1)*3, by - Math.sin(a1)*3]);
+    aO(g, AQ.k, ex, ey, 3, 3); aO(g, AQ.h1, ex, ey, 2, 2);
+  };
+  gu(true); gu(false);
+}
+
+// ---- 7. Sanador (médico): alienígena con mochila de líquido vivo y bastón de cristal
+function dibMedico2(g, pose, f){
+  const at = pose === 'ataca', anda = pose === 'anda', ph = f/4*Math.PI*2, s = anda ? Math.sin(ph) : 0, by = anda ? -Math.abs(Math.cos(ph)) : 0;
+  for (const [l, c, co] of [[-1, AQ.q1, AQ.q0], [1, AQ.q3, AQ.q2]]){
+    const fx = l*3 + s*5*l, lev = anda ? Math.max(0, -Math.cos(ph)*l)*2 : 0;
+    aPata(g, c, co, 3.4, l*3, -18, l*3 + 3, -10, fx, -2 - lev);
+    aP(g, AQ.k, [fx - 3, -3 - lev, fx + 4.6, -3 - lev, fx + 5.4, 0.4, fx - 3.4, 0.4]); aP(g, AQ.m2, [fx - 2.4, -2.4 - lev, fx + 4, -2.4 - lev, fx + 4.6, -0.2, fx - 2.8, -0.2]);
+  }
+  // mochila: tanque de cristal con líquido verde y burbujas
+  const tx = -14, ty = -40 + by;
+  aP(g, AQ.k, [tx - 1, ty - 1, tx + 9, ty - 1, tx + 9, ty + 22, tx - 1, ty + 22]);
+  aP(g, AQ.m1, [tx, ty, tx + 8, ty, tx + 8, ty + 21, tx, ty + 21]);
+  aP(g, aG(g, tx, 0, tx + 6, 0, [AQ.v0, AQ.v1, AQ.v0]), [tx + 1.2, ty + 4, tx + 6.8, ty + 4, tx + 6.8, ty + 19, tx + 1.2, ty + 19]);
+  for (let i = 0; i < 4; i++){ const q = ((f*0.25 + i*0.27) % 1); aO(g, AQ.v3, tx + 2.4 + (i % 2)*3, ty + 18 - q*13, 0.8, 0.8); }
+  aP(g, AQ.m3, [tx - 1, ty + 1.6, tx + 9, ty + 1.6, tx + 9, ty + 3.4, tx - 1, ty + 3.4]);
+  aL(g, AQ.v1, 1.4, [tx + 4, ty + 21, tx + 7, ty + 26 + by, 2, -30 + by]);          // tubo
+  // cuerpo con bata de placas
+  aP(g, AQ.k, [-7, -17 + by, 8, -17 + by, 9, -34 + by, -7, -36 + by]);
+  aP(g, aG(g, -6, -35, 8, -18, [AQ.h3, AQ.h2, AQ.h1]), [-6, -18 + by, 7, -18 + by, 8, -33.4 + by, -6, -35 + by]);
+  aP(g, AQ.v1, [-1, -30 + by, 3, -30 + by, 3, -21 + by, -1, -21 + by]);
+  aP(g, AQ.v1, [-3.6, -27.4 + by, 5.6, -27.4 + by, 5.6, -23.6 + by, -3.6, -23.6 + by]);   // cruz de sanador
+  aL(g, AQ.q2, 1.4, [-6, -18.6 + by, 7, -18.6 + by]);
+  // cabeza: ovalada, lisa, con visor
+  const hy = -42 + by;
+  aO(g, AQ.k, 1, hy, 7.4, 7.8); aO(g, aRG(g, 1, hy, 7, [AQ.p2, AQ.p1, AQ.p0]), 1, hy, 6.6, 7);
+  aP(g, AQ.k, [0, hy - 1.8, 8.6, hy - 2.6, 8.6, hy + 1.8, 1, hy + 1.6]); aP(g, AQ.v2, [1, hy - 1, 7.8, hy - 1.8, 7.8, hy + 1, 1.6, hy + 0.8]);
+  aL(g, AQ.p2, 0.9, [-3, hy - 5, 1, hy - 6.4]);
+  // bastón con cristal; al curar, el cristal arde y suelta un halo
+  const a = at ? -0.4 : 0.15, hx = 4, hhy = -28 + by;
+  aL(g, AQ.k, 3.2, [hx - 2, hhy + 1, hx + 4, hhy - 1]); aL(g, AQ.q2, 2, [hx - 2, hhy + 1, hx + 4, hhy - 1]);
+  const bx0 = hx + 3 - Math.sin(a)*14, by0 = hhy + Math.cos(a)*14, bx1 = hx + 3 + Math.sin(a)*14, by1 = hhy - Math.cos(a)*14;
+  aL(g, AQ.k, 2.6, [bx0, by0, bx1, by1]); aL(g, AQ.m3, 1.4, [bx0, by0, bx1, by1]);
+  aP(g, AQ.k, [bx1 - 2.6, by1, bx1, by1 - 6, bx1 + 2.6, by1, bx1, by1 + 2.4]);
+  aP(g, at ? AQ.v3 : AQ.v2, [bx1 - 1.8, by1, bx1, by1 - 4.8, bx1 + 1.8, by1, bx1, by1 + 1.6]);
+  if (at){ g.strokeStyle = AQ.v2; g.lineWidth = 1.2; g.beginPath(); g.arc(bx1, by1 - 2, 5, 0, Math.PI*2); g.stroke(); }
+}
+
+// ---- 8. Voltaico (voltio): soldado blindado con cañón tesla y bobinas a la espalda
+function dibVoltio2(g, pose, f){
+  const at = pose === 'ataca', ph = f/4*Math.PI*2, anda = !at && f > 0, s = Math.sin(ph)*(anda ? 1 : 0), by = anda ? -Math.abs(Math.cos(ph))*1.2 : 0;
+  const pierna = (l, lejos)=>{
+    const fx = l*4 + s*6*l, lev = anda ? Math.max(0, -Math.cos(ph)*l)*2.4 : 0;
+    aPata(g, lejos ? AQ.m1 : AQ.m2, lejos ? AQ.m0 : AQ.m1, 5, l*4, -22, l*4 + 4, -12, fx, -3 - lev);
+    aP(g, AQ.k, [fx - 4, -5 - lev, fx + 6, -5 - lev, fx + 7, 0.4, fx - 4.6, 0.4]); aP(g, lejos ? AQ.q1 : AQ.q2, [fx - 3.4, -4.4 - lev, fx + 5.4, -4.4 - lev, fx + 6.2, -0.2, fx - 4, -0.2]);
+  };
+  pierna(-1, true);
+  // bobinas de la espalda con chispas
+  for (let i = 0; i < 3; i++){
+    const x = -16 + i*5, y0 = -36 + by + i*1.5;
+    aP(g, AQ.k, [x - 2.4, y0, x + 2.4, y0, x + 2, y0 - 16 + i*2, x - 2, y0 - 16 + i*2]);
+    for (let k = 0; k < 5; k++) aP(g, k % 2 ? AQ.h1 : AQ.m3, [x - 2, y0 - 1 - k*3, x + 2, y0 - 1 - k*3, x + 2, y0 - 3 - k*3, x - 2, y0 - 3 - k*3]);
+    aO(g, AQ.v2, x, y0 - 17 + i*2, 2, 2);
+  }
+  if (at || f % 2) aL(g, AQ.v3, 1, [-16, -53 + by, -13, -56 + by, -11, -51 + by, -8, -54 + by, -6, -49 + by]);
+  // torso acorazado
+  aP(g, AQ.k, [-12, -20 + by, 12, -20 + by, 15, -38 + by, 6, -46 + by, -10, -44 + by]);
+  aP(g, aG(g, -10, -45, 12, -20, [AQ.q4, AQ.q2, AQ.q1]), [-11, -21 + by, 11, -21 + by, 14, -37.6 + by, 5.6, -45 + by, -9.4, -43 + by]);
+  aP(g, AQ.h2, [-4, -38 + by, 8, -40 + by, 10, -34 + by, -2, -32 + by]);
+  aL(g, AQ.v1, 1.2, [-9, -25 + by, 11, -25 + by]);
+  aO(g, AQ.v2, 3, -29 + by, 2.4, 2.4);
+  pierna(1, false);
+  // cabeza baja y ancha con cresta
+  const hy = -49 + by;
+  aP(g, AQ.k, [-6, hy + 4, 9, hy + 4, 11, hy - 3, 4, hy - 7, -5, hy - 5]);
+  aP(g, aG(g, 0, hy - 7, 0, hy + 4, [AQ.p2, AQ.p1, AQ.p0]), [-5.4, hy + 3.4, 8.4, hy + 3.4, 10.2, hy - 2.6, 4, hy - 6.2, -4.6, hy - 4.6]);
+  aP(g, AQ.q2, [-6, hy - 4, 2, hy - 11, 4, hy - 6.4]);
+  aP(g, AQ.k, [3, hy - 1.6, 10.6, hy - 2.2, 10.4, hy + 0.6, 3, hy + 0.6]); aP(g, AQ.v2, [3.6, hy - 1.1, 10, hy - 1.6, 9.8, hy, 3.6, hy]);
+  // cañón tesla, a la cadera
+  const a = at ? -0.05 : 0.12, hx = 6, hhy = -28 + by, c = Math.cos(a), sn = Math.sin(a), P = (d, o)=> [hx + c*d - sn*o, hhy + sn*d + c*o];
+  aP(g, AQ.k, [...P(-6, -5), ...P(18, -4.6), ...P(26, -3.4), ...P(26, 3.4), ...P(18, 4.6), ...P(-6, 5)]);
+  aP(g, AQ.m2, [...P(-5.2, -4.2), ...P(17.6, -3.8), ...P(25.2, -2.6), ...P(25.2, 2.6), ...P(17.6, 3.8), ...P(-5.2, 4.2)]);
+  aL(g, AQ.m4, 0.8, [...P(-4, -3), ...P(17, -3)]);
+  for (let i = 0; i < 4; i++) aP(g, AQ.h1, [...P(3 + i*3.6, -4.8), ...P(4.6 + i*3.6, -4.8), ...P(4.6 + i*3.6, 4.8), ...P(3 + i*3.6, 4.8)]);
+  aO(g, AQ.k, ...P(27, 0), 4.4, 4.4); aO(g, at ? AQ.v3 : AQ.v1, ...P(27, 0), 3.4, 3.4); aO(g, AQ.v2, ...P(27, 0), 1.8, 1.8);
+  if (at){ aL(g, AQ.v3, 1.2, [...P(29, 0), ...P(33, -3), ...P(36, 1), ...P(40, -2)]); aL(g, AQ.v2, 1, [...P(29, 1), ...P(32, 4), ...P(35, 2)]); }
+  // mano
+  aO(g, AQ.k, ...P(0, 3), 3, 3); aO(g, AQ.p1, ...P(0, 3), 2, 2);
+}
+
+// ---- 9. Triturador (machacador): bruto encorvado con hombreras de hueso y un brazo-cuchilla de energía
+function dibMachacador2(g, pose, f){
+  const anda = pose === 'anda', ph = anda ? f/4*Math.PI*2 : 0, by = anda ? Math.abs(Math.cos(ph))*1.6 : 0;
+  const pierna = (fase, lejos)=>{
+    const sn = Math.sin(ph + fase), lev = anda ? Math.max(0, Math.cos(ph + fase))*4 : 0;
+    const hx = lejos ? -6 : 6, hy = -30 + by, kx = hx + 8 + (anda ? sn*3 : 0), ky = -17, fx = hx + 2 + (anda ? sn*8 : 0), fy = -lev;
+    aPata(g, lejos ? AQ.p0 : AQ.p1, lejos ? AQ.q0 : AQ.p0, 9, hx, hy, kx, ky, fx, fy - 4);
+    aP(g, AQ.k, [fx - 8, fy - 7, fx + 9, fy - 7, fx + 13, fy + 0.6, fx - 9, fy + 0.6]);
+    aP(g, lejos ? AQ.h0 : AQ.h1, [fx - 7, fy - 6.2, fx + 8.4, fy - 6.2, fx + 11.6, fy - 0.2, fx - 8, fy - 0.2]);
+    for (let i = 0; i < 3; i++) aP(g, lejos ? AQ.h1 : AQ.h3, [fx + 7 + i*0.6, fy - 4 + i*1.6, fx + 14 + i*0.4, fy - 2 + i*1.4, fx + 9 + i*0.5, fy - 1 + i*1.4]);   // garras
+    aO(g, AQ.k, kx, ky, 5, 5); aO(g, lejos ? AQ.h0 : AQ.h2, kx, ky, 3.8, 3.8);
+  };
+  // pose del brazo-cuchilla: anda (bajo, adelante), alza (por encima), golpe (de frente)
+  const brazo = pose === 'alza' ? [-1.9, -2.6] : pose === 'golpe' ? [-0.25, 0.12] : [0.5, 0.35];
+  // brazo de atrás (puño)
+  const bAx = -10, bAy = -66 + by;
+  aL(g, AQ.k, 10, [bAx, bAy, bAx - 4, bAy + 18, bAx + 2, bAy + 32]); aL(g, AQ.p0, 8, [bAx, bAy, bAx - 4, bAy + 18, bAx + 2, bAy + 32]);
+  aO(g, AQ.k, bAx + 2, bAy + 34, 6, 6); aO(g, AQ.q2, bAx + 2, bAy + 34, 4.8, 4.8);
+  pierna(Math.PI, true);
+  // torso encorvado, enorme
+  aP(g, AQ.k, [-22, -30 + by, 18, -30 + by, 26, -52 + by, 22, -74 + by, 4, -84 + by, -18, -80 + by, -28, -58 + by]);
+  aP(g, aG(g, -20, -84, 20, -30, [AQ.p2, AQ.p1, AQ.p0, AQ.q1]), [-21, -31 + by, 17, -31 + by, 25, -52 + by, 21, -73 + by, 4, -82.6 + by, -17, -79 + by, -26.6, -58 + by]);
+  // vientre con placas
+  for (let i = 0; i < 4; i++) aP(g, i % 2 ? AQ.h1 : AQ.h2, [-6 + i*0.5, -36 - i*8 + by, 16 - i, -36 - i*8 + by, 15 - i, -42 - i*8 + by, -5 + i*0.5, -42 - i*8 + by]);
+  // venas que brillan
+  aL(g, AQ.v1, 1.4, [-18, -44 + by, -12, -52 + by, -16, -62 + by, -10, -70 + by]);
+  aL(g, AQ.v1, 1.2, [-22, -56 + by, -17, -58 + by]);
+  pierna(0, false);
+  // cabeza pequeña hundida entre los hombros, con colmillos
+  const hy = -78 + by;
+  aP(g, AQ.k, [8, hy - 8, 24, hy - 6, 28, hy + 2, 22, hy + 8, 8, hy + 6]);
+  aP(g, aG(g, 8, hy - 8, 20, hy + 8, [AQ.p2, AQ.p1]), [8.8, hy - 7.2, 23.4, hy - 5.4, 27, hy + 2, 21.4, hy + 7.2, 8.8, hy + 5.2]);
+  aP(g, AQ.q1, [17, hy + 2, 28, hy + 2, 22, hy + 8]);
+  aP(g, AQ.h3, [20, hy + 2, 21.6, hy + 6.4, 23, hy + 2]); aP(g, AQ.h3, [24.4, hy + 2, 25.4, hy + 5, 26.6, hy + 2]);
+  aOjo(g, 20, hy - 2.4, 1.6, AQ.r2, AQ.r3); aOjo(g, 15.6, hy - 2.8, 1.2, AQ.r1, AQ.r3);
+  // hombreras de hueso con púas
+  aP(g, AQ.k, [-24, -70 + by, -14, -88 + by, 6, -90 + by, 14, -78 + by, 0, -68 + by]);
+  aP(g, aG(g, -20, -90, 10, -68, [AQ.h3, AQ.h2, AQ.h0]), [-22.6, -70.6 + by, -13.4, -87 + by, 5.4, -88.8 + by, 12.6, -78 + by, 0, -69.2 + by]);
+  for (const [px, py, h] of [[-14, -86, 9], [-4, -89, 11], [6, -88, 8]]) aP(g, AQ.h3, [px - 2.4, py + 1 + by, px + 1, py - h + by, px + 2.6, py + 1 + by]);
+  // el brazo-cuchilla
+  const sx = 6, sy = -66 + by, a0 = brazo[0], a1 = brazo[1];
+  const ex = sx + Math.cos(a0)*20, ey = sy + Math.sin(a0)*20, L = 44;
+  aL(g, AQ.k, 11, [sx, sy, ex, ey]); aL(g, AQ.p1, 9, [sx, sy, ex, ey]);
+  aO(g, AQ.k, ex, ey, 6.4, 6.4); aO(g, AQ.h1, ex, ey, 5, 5);
+  const c = Math.cos(a1), s = Math.sin(a1), nx = -s, ny = c;
+  const P = (d, o)=> [ex + c*d + nx*o, ey + s*d + ny*o];
+  aP(g, AQ.k, [...P(-2, -6), ...P(L - 10, -7), ...P(L + 4, 0), ...P(L - 10, 6), ...P(-2, 5)]);
+  aP(g, AQ.h2, [...P(-1, -5), ...P(L - 10, -6), ...P(L + 2, 0), ...P(L - 10, 5), ...P(-1, 4)]);
+  aP(g, AQ.v1, [...P(4, -6.4), ...P(L - 10, -6.8), ...P(L + 2.6, -0.6), ...P(L - 12, -4.4), ...P(4, -4.4)]);      // el filo de energía
+  aL(g, AQ.v3, 1, [...P(6, -5.6), ...P(L - 10, -6)]);
+  aL(g, AQ.h0, 1, [...P(2, 1), ...P(L - 14, 1)]);
+}
+
+// ---- 10. Garra (ave): nave rapaz orgánica con dos garras colgantes
+function dibAve2(g, pose, f){
+  const at = pose === 'ataca', fu = f ? 1 : 0;
+  // motores
+  aP(g, AQ.v1, [-40, -6, -50 - fu*4, -3, -40, 0]); aP(g, AQ.v3, [-40, -5, -45 - fu*2, -3, -40, -1]);
+  // ala de atrás
+  aP(g, AQ.k, [-14, -4, -34, -24, -22, -26, 10, -6]); aP(g, AQ.q1, [-13.4, -4.6, -32, -23, -22.6, -24.6, 8.6, -6.4]);
+  // garras (detrás del casco las de atrás)
+  const garra = (x, lejos)=>{
+    const ab = at ? 0.7 : 0.15, top = 6, len = 14;
+    aL(g, AQ.k, 4.4, [x, top, x + 2, top + len]); aL(g, lejos ? AQ.q1 : AQ.q3, 3, [x, top, x + 2, top + len]);
+    for (const d of [-1, 1]){
+      const a = Math.PI/2 + d*ab, ex = x + 2 + Math.cos(a)*9, ey = top + len + Math.sin(a)*9;
+      aL(g, AQ.k, 3.4, [x + 2, top + len, ex, ey]); aL(g, lejos ? AQ.h0 : AQ.h2, 2, [x + 2, top + len, ex, ey]);
+      aP(g, lejos ? AQ.h1 : AQ.h3, [ex - 1.4, ey - 0.6, ex + 1.4, ey - 0.6, ex + d*1.6 + 2, ey + 3]);
+    }
+  };
+  garra(-8, true);
+  // casco
+  aP(g, AQ.k, [-42, -8, -16, -14, 18, -12, 44, -3, 50, 0, 40, 6, 12, 10, -26, 8, -42, 3]);
+  aP(g, aG(g, 0, -14, 0, 10, [AQ.q4, AQ.q3, AQ.q2, AQ.q0]), [-41, -7.4, -16, -13.2, 18, -11.2, 43.4, -2.6, 48.4, 0, 39.4, 5.4, 12, 9.2, -26, 7.2, -41, 2.4]);
+  for (let i = 0; i < 5; i++) aL(g, AQ.q1, 1.2, [-30 + i*12, -11 + i*0.4, -28 + i*12, 7 - i*0.2]);
+  aL(g, AQ.h2, 1.2, [-38, -2, 40, -1]);
+  // pico
+  aP(g, AQ.k, [38, -4, 56, 1, 38, 5]); aP(g, AQ.h2, [39, -3, 53.4, 1, 39, 4]); aL(g, AQ.h0, 0.8, [40, 1, 52, 1]);
+  aOjo(g, 32, -4, 2, at ? AQ.r2 : AQ.v2, at ? AQ.r3 : AQ.v3); aOjo(g, 26.4, -5, 1.4, at ? AQ.r1 : AQ.v1);
+  // ala de delante
+  aP(g, AQ.k, [-16, -6, -40, -30, -26, -32, 14, -8]); aP(g, aG(g, -30, -32, 10, -8, [AQ.q4, AQ.q2]), [-15.4, -6.6, -38, -29, -26.6, -30.4, 12.4, -8.4]);
+  for (let i = 0; i < 3; i++) aO(g, AQ.v2, -28 + i*10, -25 + i*6, 1.2, 1);
+  garra(10, false);
+  if (at){ aO(g, AQ.r1, 52, 6, 2.4, 2.4); aO(g, AQ.r3, 52, 6, 1.1, 1.1); }
+}
+
+// ---- 11. Gravitón: fragata de casco de cristal oscuro con un núcleo de gravedad y anillos
+function dibGravitron2(g, pose, f){
+  const fu = f ? 1 : 0;
+  // casco en media luna
+  aP(g, AQ.k, [-84, -4, -60, -22, -24, -34, 20, -34, 58, -24, 84, -6, 66, 10, 30, 22, -30, 22, -66, 12]);
+  aP(g, aG(g, 0, -34, 0, 22, [AQ.q4, AQ.q3, AQ.q2, AQ.q1, AQ.q0]), [-82, -4.4, -59.4, -21, -24, -32.6, 20, -32.6, 57.4, -23, 81.6, -6, 65.4, 9.2, 30, 20.6, -30, 20.6, -65.4, 11.2]);
+  // facetas
+  for (const [x0, y0, x1, y1] of [[-60, -20, -44, 12], [-30, -32, -22, 20], [20, -32, 24, 20], [56, -22, 44, 14]]) aL(g, AQ.q1, 1.6, [x0, y0, x1, y1]);
+  aP(g, AQ.q4, [-50, -24, -20, -31, -10, -24, -40, -18]); aP(g, AQ.q4, [14, -30, 44, -24, 36, -19, 10, -24]);
+  // púas de la quilla
+  for (let i = 0; i < 7; i++){ const x = -48 + i*16, y = 18 + Math.abs(i - 3)*-1.6; aP(g, AQ.k, [x - 4, y, x, y + 12 - Math.abs(i - 3)*2, x + 4, y]); aP(g, AQ.h1, [x - 2.6, y, x, y + 9 - Math.abs(i - 3)*2, x + 2.6, y]); }
+  // ventanas de energía a lo largo
+  for (let i = 0; i < 9; i++) aP(g, (i + fu) % 3 ? AQ.v1 : AQ.v3, [-56 + i*14, -6, -50 + i*14, -6, -51 + i*14, -3, -55 + i*14, -3]);
+  // motores
+  for (const y of [-10, 4]){ aP(g, AQ.k, [-88, y - 4, -80, y - 5, -80, y + 5, -88, y + 4]); aP(g, AQ.v2, [-94 - fu*4, y, -88, y - 3, -88, y + 3]); }
+  // el núcleo
+  aO(g, AQ.k, 0, 2, 15, 15);
+  aO(g, aRG(g, 0, 2, 14, [AQ.r3, AQ.r2, AQ.r1, AQ.r0]), 0, 2, 13.4, 13.4);
+  aO(g, AQ.r3, -1, 0.6, 5 + fu, 5 + fu);
+  // giroscopio: dos anillos inclinados que se cruzan sobre el núcleo
+  for (const [rot, c] of [[0.55 + fu*0.12, AQ.m3], [-0.55 - fu*0.12, AQ.m4]]){
+    g.strokeStyle = AQ.k; g.lineWidth = 4.4; g.beginPath(); g.ellipse(0, 2, 22, 7, rot, 0, Math.PI*2); g.stroke();
+    g.strokeStyle = c; g.lineWidth = 2.4; g.beginPath(); g.ellipse(0, 2, 22, 7, rot, 0, Math.PI*2); g.stroke();
+  }
+  for (const [x, y] of [[-30, 2], [30, 2]]){ aO(g, AQ.k, x, y, 4, 4); aO(g, AQ.r1, x, y, 2.8, 2.8); }
+}
+
+// ---- 12. Cañonera (helicaza): nave de ataque con dos turbinas anulares que brillan
+function dibHelicaza2(g, pose, f){
+  const at = pose === 'ataca';
+  // cola con aleta
+  aP(g, AQ.k, [-30, -8, -62, -6, -66, -18, -58, -18, -54, -4, -30, 4]); aP(g, AQ.q2, [-30, -7, -60.6, -5.6, -64.4, -16.6, -58.6, -16.6, -54.6, -3.4, -30, 3]);
+  aO(g, AQ.v2, -62, -12, 1.4, 1.4);
+  // turbina de atrás
+  const turbina = (x, y, lejos)=>{
+    aO(g, AQ.k, x, y, 7, 7); aO(g, lejos ? AQ.m1 : AQ.m2, x, y, 6, 6); aO(g, lejos ? AQ.v0 : AQ.v1, x, y, 4.4, 4.4);
+    aO(g, lejos ? AQ.v1 : AQ.v3, x, y, 1.8, 1.8);
+  };
+  // mástil del rotor (las aspas se pintan aparte, girando, en (2, -27))
+  aP(g, AQ.k, [-5, -14, 9, -14, 6, -24, -2, -24]); aP(g, AQ.m2, [-4, -14.6, 8, -14.6, 5.4, -23.4, -1.4, -23.4]);
+  aL(g, AQ.k, 3, [2, -24, 2, -28]); aO(g, AQ.v2, 2, -20, 1.4, 1.4);
+  // fuselaje
+  aP(g, AQ.k, [-34, -12, -8, -18, 30, -14, 50, -4, 52, 6, 30, 14, -20, 14, -34, 6]);
+  aP(g, aG(g, 0, -18, 0, 14, [AQ.q4, AQ.q3, AQ.q2, AQ.q0]), [-33, -11.4, -8, -17.2, 29.6, -13.2, 49, -3.6, 51, 5.4, 29.6, 13.2, -20, 13.2, -33, 5.4]);
+  aL(g, AQ.h2, 1.2, [-30, 0, 46, 1]);
+  for (let i = 0; i < 4; i++) aL(g, AQ.q1, 1, [-22 + i*14, -15, -20 + i*14, 12]);
+  // cabina
+  aP(g, AQ.k, [22, -12, 34, -12, 48, -3, 30, -2]); aP(g, AQ.v1, [23, -11, 33.4, -11, 46, -3.4, 30.4, -3]); aP(g, AQ.v3, [27, -10, 32, -10, 36, -7]);
+  // patines
+  aL(g, AQ.k, 2.6, [-14, 14, -16, 22]); aL(g, AQ.k, 2.6, [16, 14, 18, 22]); aL(g, AQ.k, 3, [-24, 22, 26, 22]); aL(g, AQ.m3, 1.6, [-24, 22, 26, 22]);
+  // cañón bajo el morro
+  aP(g, AQ.k, [30, 8, 46, 10, 58, 12, 58, 17, 46, 17, 30, 15]); aP(g, AQ.m2, [31, 9, 46, 11, 57, 13, 57, 16, 46, 16, 31, 14]);
+  aO(g, AQ.v2, 38, 12.6, 2, 2);
+  if (at){ aP(g, AQ.v2, [58, 11, 68, 14.6, 58, 18]); aP(g, AQ.v3, [58, 13, 64, 14.6, 58, 16]); }
+  turbina(-63, -12, false);                        // rotor de cola, anular
+}
+
+// ---- 13. Coloso de asedio (acorazado): caminante con cúpula, cañón de brazo y lanzamisiles al hombro
+function dibAcorazado2(g, pose, f){
+  const anda = pose === 'anda', ph = anda ? f/4*Math.PI*2 : 0, s1 = Math.sin(ph), c1 = Math.cos(ph), bote = anda ? Math.abs(c1)*1.5 : 0;
+  const pierna = (x, dx, lev, lejos)=>{
+    const m = lejos ? AQ.m1 : AQ.m2, ml = lejos ? AQ.m2 : AQ.m3;
+    const hx = x, hy = -46 + bote, kx = x + 10 + dx*0.3, ky = -26, fx = x + dx, fy = -lev;
+    aL(g, AQ.k, 14, [hx, hy, kx, ky]); aL(g, m, 11.4, [hx, hy, kx, ky]);
+    aL(g, AQ.k, 12, [kx, ky, fx, fy - 6]); aL(g, ml, 9.6, [kx, ky, fx, fy - 6]);
+    aL(g, lejos ? AQ.q1 : AQ.v1, 1.6, [kx - 2, ky + 3, fx - 2, fy - 7]);                 // pistón luminoso
+    aO(g, AQ.k, kx, ky, 7, 7); aO(g, lejos ? AQ.q1 : AQ.q3, kx, ky, 5.4, 5.4); aO(g, lejos ? AQ.v0 : AQ.v2, kx, ky, 2, 2);
+    aP(g, AQ.k, [fx - 12, fy - 8, fx + 12, fy - 8, fx + 18, fy + 0.6, fx - 14, fy + 0.6]);
+    aP(g, lejos ? AQ.m1 : AQ.m3, [fx - 11, fy - 7.2, fx + 11.4, fy - 7.2, fx + 16.4, fy - 0.2, fx - 13, fy - 0.2]);
+    for (let i = 0; i < 3; i++) aP(g, lejos ? AQ.h0 : AQ.h2, [fx + 10 + i*2, fy - 4 + i*1.2, fx + 20, fy - 1 + i*0.6, fx + 12 + i*2, fy - 0.4]);
+  };
+  pierna(-10, -s1*8, Math.max(0, -c1)*4, true);
+  g.save(); g.translate(0, -bote);
+  // lanzamisiles al hombro (atrás)
+  const mis = pose === 'misiles';
+  aP(g, AQ.k, [-34, -96, -4, -98, -2, -80, -34, -78]); aP(g, aG(g, 0, -98, 0, -78, [AQ.m3, AQ.m2, AQ.m1]), [-33, -95, -5, -97, -3, -81, -33, -79]);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++){
+    const x = -30 + i*7, y = -93 + j*7;
+    aO(g, AQ.k, x + 2, y + 2, 2.6, 2.6);
+    if (mis){ aP(g, AQ.r1, [x, y + 3, x + 2, y - 3 - j, x + 4, y + 3]); aO(g, AQ.r3, x + 2, y + 1, 0.8, 0.8); }
+    else aO(g, AQ.m1, x + 2, y + 2, 1.6, 1.6);
+  }
+  if (mis) aP(g, AQ.m1, [-34, -96, -4, -98, -8, -106, -30, -104]);              // la compuerta abierta
+  // casco
+  aP(g, AQ.k, [-30, -40, 30, -40, 38, -60, 30, -84, -24, -86, -36, -64]);
+  aP(g, aG(g, -30, -86, 30, -40, [AQ.q4, AQ.q3, AQ.q2, AQ.q1]), [-29, -41, 29, -41, 36.6, -60, 29, -83, -23.4, -84.6, -34.6, -64]);
+  aP(g, AQ.h2, [-24, -48, 24, -48, 26, -54, -24, -54]); aL(g, AQ.h0, 1, [-22, -51, 22, -51]);
+  for (const x of [-18, 0, 18]) aO(g, AQ.v2, x, -60, 1.6, 1.6);
+  aL(g, AQ.q1, 1.6, [-30, -64, 34, -64]);
+  // cúpula con el piloto
+  aP(g, AQ.k, [-12, -78, -8, -92, 6, -98, 20, -92, 24, -78]);
+  aP(g, aG(g, 0, -97, 0, -78, [AQ.v1, AQ.v0, AQ.q0]), [-10.6, -78.6, -7, -91, 6, -96.6, 19, -91, 22.6, -78.6]);
+  aP(g, AQ.q0, [2, -79, 1, -86, 4, -91, 10, -91, 13, -86, 12, -79]);                        // el piloto, en silueta
+  aO(g, AQ.r2, 9.6, -87, 1.1, 0.8); aO(g, AQ.r2, 6.4, -87.2, 0.9, 0.7);
+  aL(g, AQ.v3, 1.4, [-6, -88, 0, -93, 6, -95]);
+  aP(g, AQ.m2, [-11, -76, 23, -76, 21, -72, -9, -72]);
+  pierna(10, s1*8, Math.max(0, c1)*4, false);
+  // cañón de brazo: al disparar sale hacia delante y brilla
+  const disp = pose === 'dispara', ax = disp ? 36 : 28, ay = disp ? -64 : -58;
+  aL(g, AQ.k, 12, [22, -70, ax, ay]); aL(g, AQ.m2, 9.6, [22, -70, ax, ay]);
+  aP(g, AQ.k, [ax - 4, ay - 9, ax + 26, ay - 7, ax + 30, ay, ax + 26, ay + 7, ax - 4, ay + 9]);
+  aP(g, aG(g, 0, ay - 8, 0, ay + 8, [AQ.m4, AQ.m3, AQ.m1]), [ax - 3, ay - 8, ax + 25.4, ay - 6.2, ax + 29, ay, ax + 25.4, ay + 6.2, ax - 3, ay + 8]);
+  for (let i = 0; i < 3; i++) aL(g, AQ.v1, 1.4, [ax + 4 + i*6, ay - 7, ax + 4 + i*6, ay + 7]);
+  aO(g, AQ.k, ax + 30, ay, 4.6, 4.6); aO(g, disp ? AQ.v3 : AQ.v1, ax + 30, ay, 3.4, 3.4);
+  if (disp) aO(g, AQ.v2, ax + 30, ay, 1.8, 1.8);
+  g.restore();
+}
+
+Object.assign(AL_HD, { droide:2, cabezon:2, escaner:2, murcielago:2, caza40k:2, bicho:2, medico:2, voltio:2, machacador:2, ave:2, gravitron:2, helicaza:2, acorazado:2 });
+
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
 // El banco: raro al generar la ciudad, algo más probable al reconstruirla.
@@ -20927,7 +21439,7 @@ function regD(src, esc, encima){
   c.width = d.width; c.height = d.height;
   const g = c.getContext('2d'); g.drawImage(d, 0, 0);
   if (encima) encima(g);
-  return cvURL(c, esc);
+  return cvURL(c, esc/(src._hd || 1));
 }
 function regEdif(m, set, cat, etapa){
   return conMapa(m, ()=>{
@@ -20998,7 +21510,7 @@ function regVariantes(b){
   }
   if (id === 'desesperacion') return [[INF + ' · herida: se le cae la piel', ()=> cvURL(desespFrame(1, 'corre', 1), 0.85)],
                                       [INF + ' · sin brazos: a dos patas, a mordiscos', ()=> cvURL(desespFrame(2, 'corre', 1), 0.85)]];
-  if (id === 'arana') return [[VD + ' · patas de araña', ()=> regD(conMapa('infierno', ()=> alienFrame('arana', 'anda', 0)), 0.62)]];
+  if (id === 'arana') return [[VD + ' · patas de araña', ()=> regD(conMapa('infierno', ()=> alienFrame('arana', 'anda', 0)), 1.3)]];
   if (id === 'desgarrador') return [[VD + ' · despellejado', ()=> conMapa('infierno', ()=>
     regD(desFrame('cortaAviso', 0, 'carne'), 0.9, g=> g.drawImage(desFrame('cortaAviso', 0, 'huesos'), 0, 0)))]];
   if (id === 'tripode') return [[VD + ' · ojos y pezuñas', ()=> regD(tripodeIconCv(), 1.6, regOjosTripode)]];
@@ -25775,9 +26287,10 @@ function alienFrame(tipo, pose, f){
   c = document.createElement('canvas'); c.width = W*hd; c.height = H*hd;
   const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
   g.scale(hd, hd); g.translate(cx, py);
-  ({ droide:dibDroide, cabezon:dibCabezon, escaner:dibEscaner, arana:dibArana, murcielago:dibMurcielago, caza40k:dibCaza, bicho:dibBicho,
-     medico:dibMedico, voltio:dibVoltio, machacador:dibMachacador, ave:dibAve, gravitron:dibGravitron, helicaza:dibHelicaza, acorazado:dibAcorazado })[tipo](g, pose, f);
+  ({ droide:dibDroide2, cabezon:dibCabezon2, escaner:dibEscaner2, arana:dibArana, murcielago:dibMurcielago2, caza40k:dibCaza2, bicho:dibBicho2,
+     medico:dibMedico2, voltio:dibVoltio2, machacador:dibMachacador2, ave:dibAve2, gravitron:dibGravitron2, helicaza:dibHelicaza2, acorazado:dibAcorazado2 })[tipo](g, pose, f);
   pixelArte(c, '#0c0a16');
+  c._hd = hd;                                        // las fichas y retratos lo devuelven a su tamaño
   alCache.set(k, c);
   return c;
 }
@@ -26567,7 +27080,7 @@ function refuerzosIconCv(){
   if (_refzIcon) return _refzIcon;
   const c = document.createElement('canvas'); c.width = 200; c.height = 136;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const pon = (cv, x, y, s, flip)=>{ g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.drawImage(cv, -cv.width*s/2, -cv.height*s/2, cv.width*s, cv.height*s); g.restore(); };
+  const pon = (cv, x, y, s, flip)=>{ g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); s /= cv._hd || 1; g.drawImage(cv, -cv.width*s/2, -cv.height*s/2, cv.width*s, cv.height*s); g.restore(); };
   pon(alienFrame('gravitron', 'anda', 0), 118, 36, 0.95, true);
   pon(alienFrame('ave', 'anda', 0), 40, 34, 0.75, false);
   pon(tropaFrame('centElite', 1, 'aim', 4, 0), 26, 104, 1.1, false);
@@ -32087,7 +32600,7 @@ function drawMisilCayendo(m){
 }
 // Fichas del bestiario de lo nuevo.
 {
-  const ficha = (k, c, esc)=>{ const o = document.createElement('canvas'); o.width = c.width*esc; o.height = c.height*esc;
+  const ficha = (k, c, esc)=>{ const o = document.createElement('canvas'); o.width = c.width*esc/(c._hd || 1); o.height = c.height*esc/(c._hd || 1);
     const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height);
     const img = new Image(); img.src = o.toDataURL(); sprites[k] = { img, face:1 }; };
   ficha('heroeF', fantFrame('heroe', 'ataca', 0), 2); ficha('arqueroF', fantFrame('arquero', 'ataca', 0), 2);
@@ -32100,13 +32613,13 @@ function drawMisilCayendo(m){
 }
 // Fichas del registro del Mundo Alienígena.
 {
-  const ficha = (k, c, esc)=>{ const o = document.createElement('canvas'); o.width = c.width*esc; o.height = c.height*esc;
+  const ficha = (k, c, esc)=>{ const o = document.createElement('canvas'); o.width = c.width*esc/(c._hd || 1); o.height = c.height*esc/(c._hd || 1);
     const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height);
     const img = new Image(); img.src = o.toDataURL(); sprites[k] = { img, face:1 }; };
   ficha('centinelaF', tropaFrame('centinela', 1, 'aim', 4, 0), 2);
   ficha('centEliteF', tropaFrame('centElite', 1, 'aim', 4, 0), 2);
   ficha('droideF', alienFrame('droide', 'ataca', 0), 2); ficha('cabezonF', alienFrame('cabezon', 'ataca', 0), 2);
-  ficha('escanerF', alienFrame('escaner', 'ataca', 0), 2); ficha('aranaF', alienFrame('arana', 'anda', 0), 0.62);
+  ficha('escanerF', alienFrame('escaner', 'ataca', 0), 2); ficha('aranaF', alienFrame('arana', 'anda', 0), 1.3);
   ficha('murcielagoF', alienFrame('murcielago', 'ataca', 0), 2); ficha('caza40kF', alienFrame('caza40k', 'ataca', 0), 1.4);
   ficha('centurionF', centFrame('dispara', 0, false), 1.6);
   ficha('vengativoF', vengFrame('ataca', 0), 2.4);
@@ -32125,7 +32638,8 @@ function drawMisilCayendo(m){
   ficha('gravitronF', alienFrame('gravitron', 'anda', 0), 0.9); ficha('aracnidoF', aracFrame('anda', 0, false), 0.8);
   { // el helicóptero cazador, con sus aspas: en partida se pintan aparte (girando) y
     // la ficha solo copiaba el casco, así que no se veían. Aquí van quietas, bien marcadas.
-    const h = alienFrame('helicaza', 'anda', 0), [, , hx, hy] = AL_TAM.helicaza, m = 14;
+    const h0 = alienFrame('helicaza', 'anda', 0), [, , hx, hy] = AL_TAM.helicaza, m = 14, h = document.createElement('canvas');
+    h.width = AL_TAM.helicaza[0]; h.height = AL_TAM.helicaza[1]; h.getContext('2d').drawImage(h0, 0, 0, h.width, h.height);
     const c = document.createElement('canvas'); c.width = h.width + m*2; c.height = h.height + 6;
     const g = c.getContext('2d'); g.drawImage(h, m, 6);
     const ox = m + hx + 2, oy = 6 + hy - 27, R = 72;
