@@ -7047,7 +7047,7 @@ function zoomBase(){
   let objetivo = (form >= 1 || isDra() || isMaq() || isMag()) ? ZOOM_COLOSO : (hero === 'alien' && criaEtapa === 0 && gameMode !== 'vs') ? zoomEtapa1() : ZOOM_CRIA;
   if (buffActivo('gigante')) objetivo *= 0.78;    // hace falta más campo
   if (mapa === 'ciudad') objetivo *= (zoomLugarK || 1);   // de cerca en callejones y edificios
-  return objetivo;
+  return zoomTutorial(objetivo);
 }
 function updateZoom(dt){
   let objetivo = zoomBase();
@@ -7989,7 +7989,7 @@ function resetCiudadViva(){
 }
 // La partida de la cría empieza dentro de un callejón: la cámara lo encuadra.
 function inicioEnCallejon(){
-  if (mapa !== 'ciudad' || gameMode !== 'invasion') return;
+  if (mapa !== 'ciudad' || gameMode !== 'invasion' || TUT.activo) return;   // el tutorial, en la calle
   const a = callejonCerca(player.x, player.y);
   if (!a) return;
   player.x = a.x + a.w/2; player.y = a.y + a.h/2;
@@ -8729,7 +8729,7 @@ function alarmaEjercito(){
 }
 function policiasVivos(){ let n = 0, sx = 0; for (const e of enemies) if (!e.dead && e.type === 'police'){ n++; sx += e.x; } return { n, x: n ? sx/n : player.x }; }
 function updateEventosCiudad(dt){
-  if (gameMode !== 'invasion' || !running) return;
+  if (gameMode !== 'invasion' || !running || TUT.activo) return;
   if (_ev.prev === 0) _ev.prev = stage;
   if (stage !== _ev.prev){
     const antes = _ev.prev; _ev.prev = stage;
@@ -9096,6 +9096,61 @@ function cruceCalle(cx, cy, i, j){
     ctx.strokeStyle = '#5a5f64'; ctx.lineWidth = 1.2; ctx.strokeRect(ox - 7, oy - 7, 14, 14);
     ctx.fillStyle = 'rgba(120,124,128,0.5)'; for (let q = -4; q <= 4; q += 4) ctx.fillRect(ox - 5, oy + q - 0.5, 10, 1);
   }
+}
+
+// ================= TUTORIAL CON LA CÁMARA CERCANA =================
+// El tutorial pone cada cosa a una distancia pensada para la cámara de antes;
+// con la cría de cerca, el helicóptero o el tanque quedaban fuera de la
+// pantalla (o debajo del cartel del paso). La cámara se abre lo justo para
+// que se vea lo que señala la flecha y, si aun así queda fuera, una flecha en
+// el borde indica hacia dónde está.
+var _tutPanelY = { t: -1, y: 190 };
+function tutBordeArriba(){
+  const ahora = performance.now();
+  if (ahora - _tutPanelY.t > 400){
+    _tutPanelY.t = ahora;
+    const el = document.getElementById('tutPanel');
+    if (el && !el.classList.contains('hidden')){ const r = el.getBoundingClientRect(); if (r.height > 0) _tutPanelY.y = r.bottom; }
+  }
+  return Math.min(_tutPanelY.y + 28, CH*0.45);
+}
+function tutObjetivo(){
+  try {
+    if (!enTutorial() || TUT.ok > 0 || TUT.fin > 0) return null;
+    const m = TUT.marca;
+    return m && !m.dead ? m : null;
+  } catch(e){ return null; }
+}
+function zoomTutorial(z){
+  const m = tutObjetivo();
+  if (!m) return z;
+  const alt = m.alt ? alturaVisible(m) : 0;
+  const dx = Math.abs(m.x - player.x), dy = (m.y - alt - (m.h || 30)*0.5) - player.y;
+  const lado = 90, abajo = 110, arriba = tutBordeArriba();
+  let zz = z;
+  if (dx > 1) zz = Math.min(zz, (CW/2 - lado)/dx);
+  if (dy < -1) zz = Math.min(zz, Math.max(40, CH/2 - arriba)/(-dy));
+  else if (dy > 1) zz = Math.min(zz, (CH/2 - abajo)/dy);
+  return Math.max(0.7, zz);
+}
+// Flecha en el borde de la pantalla cuando lo señalado no se ve.
+function drawMarcaTutorialBorde(){
+  const m = tutObjetivo();
+  if (!m) return;
+  const alt = m.alt ? alturaVisible(m) : 0, s = S(m.x, m.y - alt);
+  const k = 1/ZOOM, mar = 34*k, top = tutBordeArriba()*k;
+  if (s.x > mar && s.x < VW - mar && s.y > top && s.y < VH - mar) return;
+  const p = S(player.x, player.y);
+  let ang = Math.atan2(s.y - p.y, s.x - p.x);
+  const x = clamp(s.x, mar, VW - mar), y = clamp(s.y, top, VH - mar);
+  const lat = 1 + Math.abs(Math.sin(gameTime*6))*0.18;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k*lat, k*lat);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-12, -16); ctx.lineTo(-5, 0); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffe14a'; ctx.strokeStyle = '#3a2c00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -39596,6 +39651,7 @@ function updateEnemies(dtG){
           m.sprite = 'missile';
           m.life = 5.5;
           m.blast = 70;
+          if (e.tut) m.pierce = true;
           if (blanco !== player) m._objZ = blanco;   // el misil persigue al zombi
           bullets.push(m);
         }
@@ -42997,7 +43053,7 @@ function draw(){
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
-  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawNumeros(); drawMarcaTutorial(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
+  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
   ctx.restore();
   escK = 0;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -44194,7 +44250,7 @@ function pasosTutorial(h){
     { tit:'AGARRAR', t:'Acércate al auto señalado y agárralo: clic izquierdo (o ' + K_('grab') + ') con el tentáculo apuntando hacia él.', m:'Apunta con el joystick derecho y toca ACCIÓN cerca del auto.',
       prep(){ TUT.auto = tutAuto(150, 0); TUT.marca = TUT.auto; }, ok: ()=> !!heldObject },
     { tit:'ESCUDO CONTRA MISILES', t:'¡Misiles! Pon lo que llevas entre tú y ellos: lo agarrado te protege. Para 3 impactos.', m:'Apunta con el joystick derecho hacia los misiles: lo que llevas los para.',
-      prep(){ TUT.obj = tutEnemigo('gunship', 420, -0.4, true); if (TUT.obj){ TUT.obj.hp = TUT.obj.maxhp = 99999; TUT.obj.shootCd = 0.8; } TUT.marca = TUT.obj; TUT.base.bl = runStats.blocks; },
+      prep(){ TUT.obj = tutEnemigo('gunship', 330, 0.15, true); if (TUT.obj){ TUT.obj.hp = TUT.obj.maxhp = 99999; TUT.obj.shootCd = 0.8; } TUT.marca = TUT.obj; TUT.base.bl = runStats.blocks; },
       cada(){ if (!heldObject && (!TUT.auto || TUT.auto.dead || !TUT.auto.held)){ if (!TUT.auto || TUT.auto.dead) TUT.auto = tutAuto(120, 2); TUT.marca = TUT.auto; } else TUT.marca = TUT.obj; },
       ok: ()=> runStats.blocks - TUT.base.bl >= 3, cuenta: ()=> Math.min(3, Math.floor(runStats.blocks - TUT.base.bl)) + '/3' },
     { tit:'LANZAR', t:'Lanza lo que llevas contra el tanque: clic derecho (o ' + K_('throw') + ').', m:'Apunta al tanque y toca ACCIÓN.',
@@ -44898,7 +44954,7 @@ function pintaHUD(){
     const o = heldObject;
     hudTxt('shieldlabel', o ? `ESCUDO: ${objLabel(o.ref)} (${Math.max(0,Math.ceil(o.dur))})` : '');
     refreshActionBtn();
-    hudTxt('wavebadge', gameMode === 'leyenda' ? 'COMBATE ' + (ley.ganadas + 1) + (ley.tipos[0] === 'oleadaLoca' ? ' · OLEADA LOCA' : ley.tipos.length > 2 ? ' · TRES RIVALES' : ley.tipos.length > 1 ? ' · DOS RIVALES' : '') :
+    hudTxt('wavebadge', TUT.activo ? 'TUTORIAL' : gameMode === 'leyenda' ? 'COMBATE ' + (ley.ganadas + 1) + (ley.tipos[0] === 'oleadaLoca' ? ' · OLEADA LOCA' : ley.tipos.length > 2 ? ' · TRES RIVALES' : ley.tipos.length > 1 ? ' · DOS RIVALES' : '') :
       finalWave() ? 'OLEADA FINAL' : form>=1 ? (esInfierno() ? 'OLEADA: CONDENADOS' : 'OLEADA: BLINDADOS')
       : esInfierno() ? (stage===1 ? 'OLEADA: VENGATIVOS' : stage===2 ? 'OLEADA: LOS QUE MATASTE' : 'OLEADA: DEFORMES')
       : esAlien() ? (stage===1 ? 'OLEADA: HABITANTES' : stage===2 ? 'OLEADA: CENTINELAS' : 'OLEADA: EJÉRCITO MARCIANO')
