@@ -2328,6 +2328,25 @@
   #avisoVsPc .avpcsi { background:linear-gradient(180deg,#ffcf5a,#c8861a); color:#2a1602; border:1px solid #ffe7a0; box-shadow:0 4px 0 #7a4c08; }
   #avisoVsPc .avpcno { background:#0f2418; color:#7bffa0; border:1px solid #2fe86e; }
 
+  /* ---- teléfono: combo y vida más compactos, para ver más del mapa ---- */
+  body.movil #combo { top:6px; transform:translateX(-50%) scale(0.56); transform-origin:50% 0; }
+  body.movil.duelo #combo { top:58px; }
+  body.movil #hud #vidaPanel { width:min(228px, 44vw); gap:6px; padding:4px 7px 4px 4px; border-radius:8px; }
+  body.movil #vidaPanel .hp-label { margin-bottom:2px; font-size:0.44rem; gap:4px; }
+  body.movil #vidaPanel .hp-label b { font-size:0.5rem; letter-spacing:1px; }
+  body.movil #vidaPanel .vp-num { font-size:0.6rem; }
+  body.movil #vidaPanel .vp-num small { font-size:0.42rem; }
+  body.movil #vidaPanel .vp-barra { height:11px; border-radius:4px; }
+  body.movil #vidaPanel #evowrap { height:7px; margin-top:3px; }
+  body.movil #vidaPanel .vp-evolbl { font-size:0.36rem; letter-spacing:1px; }
+  body.movil #vidaPanel .vp-retrato { flex:0 0 32px; width:32px; height:35px; }
+  body.movil #vidaPanel.h-cria .vp-retrato { flex:0 0 34px; width:34px; height:34px; }
+  body.movil #vidaPanel .vp-cv { width:38px; height:38px; margin:-19px 0 0 -19px; }
+  body.movil #vidaPanel.h-vil .vp-retrato { flex:0 0 33px; width:33px; height:36px; border-radius:9px 9px 8px 8px; }
+  body.movil #vidaPanel.h-vil .vp-cv { width:40px; height:40px; margin:-20px 0 0 -20px; }
+  body.movil #vidaPanel #shieldlabel { min-height:0; font-size:0.42rem; margin-top:2px; }
+  body.movil #vidaPanel #shieldlabel:empty { display:none; }
+
 </style>
 </head>
 <body>
@@ -8846,7 +8865,7 @@ function drawAlien(){
   const o = criaCuerpoOpc(SK);
   o.vx = _cp.vx; o.vy = _cp.vy;
   if (_atrav.t > 0){ o.atrav = Math.sin(_atrav.t/ATRAV_T*Math.PI); o.vert = _atrav.vert; }
-  criaCuerpo(ctx, s.x, s.y, R, ph, tip.angle, o);
+  criaCuerpo(ctx, s.x, s.y, R, ph, criaOjoAng(tip), o);
 }
 
 // ================= BASUREROS QUE SE VUELCAN =================
@@ -13044,6 +13063,130 @@ function avisoVsMovil(sigue){
   el.querySelector('#avisoVsSi').onclick = ()=>{ sfx('ui'); _avisoVsVisto = true; el.classList.add('hidden'); sigue(); };
   el.classList.remove('hidden');
   sfx('ui');
+}
+
+// ================= OJOS DE LA CRÍA (jugador) =================
+// En el teléfono, sin el joystick de apuntar, la "puntería" cae en el último
+// dedo que tocó la pantalla (el joystick de mover o un botón) y los ojos
+// saltaban de un lado a otro. Ahora miran hacia donde va (o hacia donde
+// apunta el joystick derecho, o a lo que lleva) y giran con suavidad.
+var _ojoCria = { a: 0, t: -1 };
+function criaOjoAng(tip){
+  const now = gameTime;
+  const dt = _ojoCria.t < 0 ? 1 : clamp(now - _ojoCria.t, 0, 0.1);
+  _ojoCria.t = now;
+  let obj = tip.angle;
+  let tocando = false;
+  try { tocando = tactil() && !aimJoy.active && !((draJoy.tipo === 'lanza' || draJoy.tipo === 'golpe') && draJoy.m > JOY_APUNTA); } catch(e){}
+  if (tocando && !heldObject){
+    const vx = _cp.vx || 0, vy = _cp.vy || 0;
+    obj = Math.hypot(vx, vy) > 12 ? Math.atan2(vy, vx) : _ojoCria.a;
+  }
+  if (!isFinite(obj)) obj = _ojoCria.a;
+  const a = dt >= 1 ? obj : angLerp(_ojoCria.a, obj, Math.min(1, dt*8));
+  _ojoCria.a = Math.atan2(Math.sin(a), Math.cos(a));
+  return _ojoCria.a;
+}
+
+// ================= LAS CRÍAS ENEMIGAS SE MUEVEN COMO LA DEL JUGADOR =================
+// Antes daban pasitos en el sitio (una pose fija) y cambiaban de rumbo de
+// golpe. Ahora cada una tiene sus propias patas clavadas en el suelo (o en el
+// borde de un muro) que se sueltan y dan la zancada cuando el cuerpo las deja
+// atrás, acelera y frena como el jugador y su cuerpo se estira al correr.
+function criaEMueve(e, mx, my, v, dt){
+  const k = 1 - Math.pow(0.82, dt*60);                       // la misma inercia que la cría del jugador
+  e.mvx = (e.mvx || 0) + (mx*v - (e.mvx || 0))*k;
+  e.mvy = (e.mvy || 0) + (my*v - (e.mvy || 0))*k;
+  e.x += e.mvx*dt; e.y += e.mvy*dt;
+}
+function criaEPataObjetivo(e, cp, a, L, lead){
+  const dx = Math.cos(a), dy = Math.sin(a);
+  const tx = e.x + dx*L*0.8 + cp.vx*lead, ty = e.y + dy*L*0.8 + cp.vy*lead;
+  const ox = e.x, oy = e.y, ex = tx + dx*L*0.25, ey = ty + dy*L*0.25;
+  const d = Math.hypot(ex - ox, ey - oy), pasos = Math.max(2, Math.min(14, Math.ceil(d/9)));
+  let px = ox, py = oy;
+  for (let k = 1; k <= pasos; k++){
+    const x = ox + (ex - ox)*k/pasos, y = oy + (ey - oy)*k/pasos;
+    if (criaMuroEn(x, y)) return { x: px, y: py, muro: true };
+    px = x; py = y;
+  }
+  return { x: tx, y: ty, muro: false };
+}
+function criaEPatasUpdate(e, R, n){
+  const cp = e._cp || (e._cp = { legs: [], t: -1, px: e.x, py: e.y, vx: 0, vy: 0, n: 0, R: 0 });
+  const now = gameTime;
+  let dt = cp.t < 0 ? 0 : now - cp.t;
+  cp.t = now; dt = Math.max(0, Math.min(dt, 0.05));
+  const L = R*2.5;
+  const salto = Math.hypot(e.x - cp.px, e.y - cp.py);
+  if (cp.n !== n || Math.abs(cp.R - R) > R*0.5 || salto > L*3){
+    cp.n = n; cp.R = R; cp.legs = []; cp.vx = 0; cp.vy = 0;
+    for (let i = 0; i < n; i++){
+      const a = i/n*Math.PI*2 + 0.35, o = criaEPataObjetivo(e, cp, a, L, 0);
+      cp.legs.push({ a, x: o.x, y: o.y, x0: o.x, y0: o.y, tx: o.x, ty: o.y, st: 1, muro: o.muro, tw: Math.random()*6 });
+    }
+  } else if (dt > 0){
+    const vx = (e.x - cp.px)/dt, vy = (e.y - cp.py)/dt, k = Math.min(1, dt*8);
+    cp.vx += (vx - cp.vx)*k; cp.vy += (vy - cp.vy)*k;
+  }
+  cp.px = e.x; cp.py = e.y;
+  if (dt <= 0) return cp;
+  const sp = Math.hypot(cp.vx, cp.vy), durPaso = Math.max(0.07, 0.15 - sp/4000)*(e.colosal ? 1.4 : 1);
+  let enPaso = 0;
+  for (const l of cp.legs) if (l.st < 1) enPaso++;
+  const maxPaso = Math.max(1, Math.ceil(n/3));
+  for (let i = 0; i < n; i++){
+    const l = cp.legs[i];
+    if (l.st < 1){
+      l.st = Math.min(1, l.st + dt/durPaso);
+      const q = l.st*l.st*(3 - 2*l.st);
+      l.x = l.x0 + (l.tx - l.x0)*q; l.y = l.y0 + (l.ty - l.y0)*q;
+      if (l.st >= 1){ enPaso--; if (l.muro && Math.random() < 0.3) criaPolvo(l.x, l.y, 2); if (e.colosal && Math.random() < 0.5) criaPolvo(l.x, l.y, 3); }
+      continue;
+    }
+    const dCuerpo = Math.hypot(l.x - e.x, l.y - e.y);
+    if (dCuerpo > L*2){ const o = criaEPataObjetivo(e, cp, l.a, L, 0); l.x = l.x0 = l.tx = o.x; l.y = l.y0 = l.ty = o.y; l.muro = o.muro; continue; }
+    // sin muros por medio, el objetivo es fácil de calcular: solo se busca el muro al dar el paso
+    const ox = e.x + Math.cos(l.a)*L*0.8 + cp.vx*0.12, oy = e.y + Math.sin(l.a)*L*0.8 + cp.vy*0.12;
+    const dObj = Math.hypot(l.x - ox, l.y - oy);
+    const quiere = dCuerpo > L*1.3 || dObj > L*(sp > 30 ? 0.5 : 0.8);
+    if (!quiere || enPaso >= maxPaso) continue;
+    const vecino = cp.legs[(i + 1) % n].st < 1 || cp.legs[(i + n - 1) % n].st < 1;
+    if (vecino && dCuerpo < L*1.6) continue;
+    const o2 = criaEPataObjetivo(e, cp, l.a, L, 0.22);
+    l.x0 = l.x; l.y0 = l.y; l.tx = o2.x; l.ty = o2.y; l.muro = o2.muro; l.st = 0; enPaso++;
+  }
+  return cp;
+}
+// Dibujo de la cría enemiga en partida: patas de verdad, tentáculo y cuerpo que se estira.
+function pintaCriaE(e, s, R, tx, ty, agarra, roja){
+  if (e.nace > 0){ pintaCria(ctx, s.x, s.y, R, e.colosal, e.ph, tx, ty, agarra, roja); return; }   // aún saliendo del humo
+  const f = FORMS[e.colosal ? 1 : 0], SK = roja ? CRIA_ROJA : skinById('verde'), gir = f.girth*(R/f.r);
+  const colT = civMezcla(SK.c[1], 0.22), luzT = SK.c[0], n = f.tentacles + 1, ph = e.ph;
+  const cp = criaEPatasUpdate(e, R, n);
+  for (let i = 0; i < cp.legs.length; i++){
+    const l = cp.legs[i], q = S(l.x, l.y);
+    const tw = Math.sin(ph*2.2 + l.tw)*R*0.06;
+    const ex = q.x + tw, ey = q.y + tw*0.5;
+    const ang = Math.atan2(ey - s.y, ex - s.x);
+    const x0 = s.x + Math.cos(ang)*R*0.55, y0 = s.y + Math.sin(ang)*R*0.45;
+    const lift = l.st < 1 ? Math.sin(l.st*Math.PI) : 0;
+    const lado = i % 2 ? 1 : -1, d = Math.hypot(ex - x0, ey - y0);
+    const mx = (x0 + ex)/2 + Math.cos(ang + Math.PI/2)*lado*d*0.16;
+    const my = (y0 + ey)/2 + Math.sin(ang + Math.PI/2)*lado*d*0.16 - R*0.35 - lift*R*0.9;
+    if (lift < 0.2){ ctx.fillStyle = 'rgba(6,14,8,0.25)'; ctx.beginPath(); ctx.ellipse(ex, ey + 1, gir*0.9, gir*0.45, 0, 0, Math.PI*2); ctx.fill(); }
+    criaTentaculo(ctx, x0, y0, mx, my, ex, ey - lift*R*0.25, gir*2.0, gir*0.55, colT, luzT, null, 0);
+    if (lift < 0.35) criaDedos(ctx, ex, ey, ang, R, gir, colT, SK.tip, l.muro);
+  }
+  const ang = Math.atan2(ty - s.y, tx - s.x), reach = Math.hypot(tx - s.x, ty - s.y), perp = Math.sin(ph*4)*R*0.45;
+  const gmx = s.x + Math.cos(ang)*reach*0.5 + Math.cos(ang + 1.57)*perp, gmy = s.y + Math.sin(ang)*reach*0.5 + Math.sin(ang + 1.57)*perp - R*0.3;
+  criaTentaculo(ctx, s.x, s.y, gmx, gmy, tx, ty, gir*2.3, gir*1.0, colT, luzT, agarra ? '#ffd24d' : SK.tip, gir*0.75);
+  const o = criaCuerpoOpc(SK); o.borde = roja ? CRIA_ROJA.borde : null;
+  o.vx = cp.vx; o.vy = cp.vy;
+  // los ojos, hacia ti (con un giro suave, como los tuyos)
+  const aj = Math.atan2(player.y - e.y, player.x - e.x);
+  e._ojoA = e._ojoA === undefined ? aj : angLerp(e._ojoA, aj, 0.15);
+  criaCuerpo(ctx, s.x, s.y, R, ph, e._ojoA, o);
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -49063,7 +49206,7 @@ function updateCriaJefe(e, dt, a, ang){
   }
   const m = Math.hypot(mx, my); if (m > 1){ mx /= m; my /= m; }
   const v = e.speed*(e.tentFase === 'arrastra' ? 0.5 : 1);
-  e.x += mx*v*dt; e.y += my*v*dt;
+  criaEMueve(e, mx, my, v, dt);
   collideBuildings(e, R*0.8, dt, e.colosal ? 170 : 0);   // la colosal derriba lo que se le pone delante
   e.x = clamp(e.x, 50, WORLD_W - 50); e.y = clamp(e.y, 50, WORLD_H - 50);
   if (e.x < 90 || e.x > WORLD_W - 90 || e.y < 90 || e.y > WORLD_H - 90){ e.giraCd = (e.giraCd || 0) - dt; if (e.giraCd <= 0){ e.deriva = -e.deriva; e.giraCd = 2; } }
@@ -49133,7 +49276,7 @@ function drawCriaJefe(e){
   else if (e.golpeT > 0){ const kk = Math.sin(clamp(1 - e.golpeT/0.3, 0, 1)*Math.PI); tx = s.x + Math.cos(e.golpeA)*(R*1.4 + reach*0.4*kk); ty = s.y + Math.sin(e.golpeA)*(R*1.4 + reach*0.4*kk); }
   else if (e.lanzaT > 0){ tx = s.x + Math.cos(e.lanzaA)*reach*0.55; ty = s.y + Math.sin(e.lanzaA)*reach*0.55; }
   else { const a = Math.atan2(player.y - e.y, player.x - e.x) + Math.sin(e.ph*1.3)*0.5; tx = s.x + Math.cos(a)*R*2.2*k; ty = s.y + Math.sin(a)*R*2.2*k; }
-  pintaCria(ctx, s.x, s.y, R, e.colosal, e.ph, tx, ty, e.tentFase === 'arrastra', esInfierno());
+  pintaCriaE(e, s, R, tx, ty, e.tentFase === 'arrastra', esInfierno());
   if (!e.colosal && showHpBars) hpBar(s.x, s.y - R - 14, 40, e.hp, e.maxhp, esInfierno() ? CRIA_ROJA.vida : '#3fd16a');
 }
 // Retrato para la presentación y el registro: la colosal con una cría al lado.
