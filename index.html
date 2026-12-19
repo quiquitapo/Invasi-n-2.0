@@ -2440,6 +2440,39 @@
   @media (orientation: portrait) and (max-width: 640px){ #menu #btnInvadir.mbtn.minv { width:min(330px, 86vw) !important; } }
   @media (orientation: landscape) and (max-height: 640px){ #menu #btnInvadir.mbtn.minv { width:min(300px, 36vw, 64vh) !important; padding:0 !important; } }
 
+  /* ---- INVADIR 2: placa vectorial (marco de acero, neón que late, venas y barrido de luz) ---- */
+  #menu #btnInvadir.mbtn.minv.minv2 { background:none !important; width:min(410px, 84vw) !important; aspect-ratio:480/124; position:relative; }
+  #menu #btnInvadir.minv2 > svg.inv2 { position:absolute !important; inset:0; width:100% !important; height:100% !important; clip:auto; overflow:visible !important;
+      opacity:1; pointer-events:none; }
+  #btnInvadir .inv2 .i2neon { animation:inv2Late 1.8s ease-in-out infinite; }
+  #btnInvadir .inv2 .i2venas { animation:inv2Venas 2.6s ease-in-out infinite; }
+  #btnInvadir .inv2 .i2barre { animation:inv2Barre 3.6s cubic-bezier(.5,0,.3,1) infinite; }
+  #btnInvadir .inv2 .i2flecha { animation:inv2Flecha 1.1s ease-in-out infinite; }
+  #menu #btnInvadir.minv2:hover .inv2 .i2barre { animation-duration:1.6s; }
+  #menu #btnInvadir.minv2:hover .inv2 .i2neon, #menu #btnInvadir.minv2:hover .inv2 .i2venas { animation:none; opacity:1; }
+  @keyframes inv2Late { 0%,100% { opacity:.72; } 50% { opacity:1; } }
+  @keyframes inv2Venas { 0%,100% { opacity:.55; } 40% { opacity:1; } 46% { opacity:.7; } 52% { opacity:1; } }
+  @keyframes inv2Barre { 0% { transform:skewX(-22deg) translateX(0); } 55%,100% { transform:skewX(-22deg) translateX(560px); } }
+  @keyframes inv2Flecha { 0%,100% { transform:translateX(0); } 50% { transform:translateX(3px); } }
+  @media (prefers-reduced-motion: reduce){ #btnInvadir .inv2 * { animation:none !important; } }
+  @media (orientation: portrait) and (max-width: 640px){ #menu #btnInvadir.mbtn.minv.minv2 { width:min(340px, 88vw) !important; } }
+  @media (orientation: landscape) and (max-height: 640px){ #menu #btnInvadir.mbtn.minv.minv2 { width:min(300px, 36vw, 62vh) !important; } }
+
+  /* ---- MENÚ: logo más grande; INVADIR, las placas y las monedas más abajo ---- */
+  #menu .logofila #gamelogo { width:min(280px, 37vh) !important; }
+  #menu > .overlay-inner::before { flex:0.5 1 0; }
+  #menu .menuhueco { flex:4.2 1 0; }
+  #menu > .overlay-inner::after { flex:0.32 1 0; }
+  @media (orientation: portrait) and (max-width: 640px){
+    #menu .logofila #gamelogo { width:min(210px, 52vw, 28vh) !important; }
+    #menu > .overlay-inner { grid-template-rows:minmax(0,0.3fr) auto auto auto auto minmax(0,3fr) auto auto auto auto minmax(0,0.15fr) !important; }
+  }
+  @media (orientation: landscape) and (max-height: 640px){
+    #menu .logofila #gamelogo { width:min(136px, 31vh) !important; }
+    #menu > .overlay-inner { align-content:stretch !important; grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto !important; }
+    #menu #btnInvadir { align-self:end; }
+  }
+
 </style>
 </head>
 <body>
@@ -2757,7 +2790,7 @@
       <div id="globalmsg" class="globalmsg"></div>
     </div>
     <div class="menuhueco" aria-hidden="true"></div>
-    <button class="imgbtn imgbtn-main mbtn minv" id="btnInvadir" aria-label="Invadir"><span class="mbi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8C6.9 1.8 3.6 5.5 3.6 10c0 4.9 3.9 9.9 8.4 12.3 4.5-2.4 8.4-7.4 8.4-12.3 0-4.5-3.3-8.2-8.4-8.2zM6.6 11.2c-.3-2 1.6-3 4.2-2 .5 2.4-1.4 3.8-4.2 2zm10.8 0c-2.8 1.8-4.7.4-4.2-2 2.6-1 4.5 0 4.2 2zM9.6 16.4c1.6.9 3.2.9 4.8 0-.6 1.2-1.4 1.8-2.4 1.8s-1.8-.6-2.4-1.8z"/></svg></span><span class="mbt"><b>INVADIR</b><small>Elegir modo y empezar</small></span><span class="mbf" aria-hidden="true">&#9654;</span></button>
+    <button class="imgbtn imgbtn-main mbtn minv minv2" id="btnInvadir" aria-label="Invadir"><svg class="inv2" viewBox="0 0 480 124" aria-hidden="true" focusable="false"><defs><linearGradient id="i2m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69737c"/><stop offset=".12" stop-color="#3e474f"/><stop offset=".5" stop-color="#20262b"/><stop offset=".86" stop-color="#14181b"/><stop offset="1" stop-color="#2c3338"/></linearGradient><linearGradient id="i2r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa4ad"/><stop offset=".5" stop-color="#3a4248"/><stop offset="1" stop-color="#11151a"/></linearGradient><radialGradient id="i2p" cx=".66" cy=".5" r=".75"><stop offset="0" stop-color="#145c34"/><stop offset=".45" stop-color="#08291a"/><stop offset="1" stop-color="#020a06"/></radialGradient><linearGradient id="i2t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#e4f7ec"/><stop offset=".5" stop-color="#9bb6a6"/><stop offset=".62" stop-color="#c9e6d4"/><stop offset="1" stop-color="#f4fff8"/></linearGradient><linearGradient id="i2f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2fff7"/><stop offset=".55" stop-color="#5dffa3"/><stop offset="1" stop-color="#18c860"/></linearGradient><linearGradient id="i2b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#e8fff1" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><pattern id="i2s" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" fill-opacity=".35"/></pattern><radialGradient id="i2n"><stop offset="0" stop-color="#b8ffd6" stop-opacity=".75"/><stop offset=".35" stop-color="#39ff8a" stop-opacity=".35"/><stop offset="1" stop-color="#39ff8a" stop-opacity="0"/></radialGradient><pattern id="i2x" width="9" height="2" patternUnits="userSpaceOnUse"><rect width="6" height="1" fill="#fff" fill-opacity=".05"/><rect x="2" y="1" width="5" height="1" fill="#000" fill-opacity=".12"/></pattern><clipPath id="i2c"><path d="M44 26H372L384 38V86L372 98H44L32 86V38Z"/></clipPath></defs><path d="M30 10H170L180 4H300L310 10H440L462 26H470L476 40V84L470 98H462L440 114H310L300 120H180L170 114H30L12 98H6L4 84V40L6 26H12Z" fill="url(#i2m)" stroke="#030405" stroke-width="3" stroke-linejoin="round"/><path d="M30 10H170L180 4H300L310 10H440L462 26H470L476 40V84L470 98H462L440 114H310L300 120H180L170 114H30L12 98H6L4 84V40L6 26H12Z" fill="url(#i2x)"/><path d="M26 20H118M392 104H454M120 110H160M330 14H372" stroke="#000" stroke-opacity=".45" stroke-width="1.2"/><path d="M26 21H118M392 105H454" stroke="#fff" stroke-opacity=".12" stroke-width="1"/><path d="M31 14H171L181 8H299L309 14H438L458 29H467L471 41" fill="none" stroke="#c4ccd3" stroke-opacity=".55" stroke-width="1.6"/><path d="M471 83L467 95H458L438 110H309L299 116H181L171 110H31L14 95H9L8 84" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.6"/><g class="i2neon"><path d="M6 46V30L13 26H24L34 16H96" fill="none" stroke="#39ff8a" stroke-opacity=".25" stroke-width="6" stroke-linecap="round"/><path d="M6 46V30L13 26H24L34 16H96" fill="none" stroke="#7dffb4" stroke-width="2" stroke-linecap="round"/><path d="M474 78V94L467 98H456L436 108H384" fill="none" stroke="#39ff8a" stroke-opacity=".25" stroke-width="6" stroke-linecap="round"/><path d="M474 78V94L467 98H456L436 108H384" fill="none" stroke="#7dffb4" stroke-width="2" stroke-linecap="round"/><rect x="186" y="5" width="108" height="8" rx="4" fill="#39ff8a" fill-opacity=".3"/><rect x="192" y="7" width="96" height="4" rx="2" fill="#b6ffd3"/><rect x="186" y="111" width="108" height="8" rx="4" fill="#39ff8a" fill-opacity=".3"/><rect x="192" y="113" width="96" height="4" rx="2" fill="#b6ffd3"/><path d="M128 13h12l-5 5h-12zM146 13h12l-5 5h-12zM164 13h12l-5 5h-12zM304 106h12l-5 5h-12zM322 106h12l-5 5h-12zM340 106h12l-5 5h-12z" fill="#5dffa3"/><circle cx="17" cy="45" r="6.5" fill="#39ff8a" fill-opacity=".28"/><circle cx="17" cy="45" r="3.4" fill="#c8ffe0"/><circle cx="17" cy="79" r="6.5" fill="#39ff8a" fill-opacity=".28"/><circle cx="17" cy="79" r="3.4" fill="#c8ffe0"/><rect x="13" y="54" width="8" height="16" rx="3" fill="#39ff8a" fill-opacity=".3"/><rect x="15" y="56" width="4" height="12" rx="2" fill="#8dffbc"/></g><g fill="#8b959e" stroke="#06080a" stroke-width="1.2"><circle cx="40" cy="17" r="2.6"/><circle cx="160" cy="111" r="2.6"/><circle cx="320" cy="17" r="2.6"/><circle cx="398" cy="111" r="2.6"/><circle cx="452" cy="20" r="2.6"/><circle cx="30" cy="104" r="2.6"/></g><path d="M44 26H372L384 38V86L372 98H44L32 86V38Z" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="M44 26H372L384 38V86L372 98H44L32 86V38Z" fill="url(#i2p)"/><g clip-path="url(#i2c)"><g class="i2venas" fill="none" stroke-linecap="round"><path d="M388 62C362 57 346 46 322 49S290 39 268 43S240 36 226 40M322 49C312 60 296 62 284 72S266 80 252 78M352 57C346 70 334 76 330 90M388 62C366 70 352 84 340 98M300 45C292 35 280 31 264 29M284 72C276 76 268 84 264 96M346 51C352 41 350 33 357 25M330 90C320 92 312 88 302 96M268 43C262 52 252 56 242 54M372 60C376 48 372 38 378 30M362 66C368 78 376 84 384 92" stroke="#1aff7a" stroke-opacity=".2" stroke-width="8"/><path d="M388 62C362 57 346 46 322 49S290 39 268 43S240 36 226 40M322 49C312 60 296 62 284 72S266 80 252 78M352 57C346 70 334 76 330 90M388 62C366 70 352 84 340 98M300 45C292 35 280 31 264 29M284 72C276 76 268 84 264 96M346 51C352 41 350 33 357 25M330 90C320 92 312 88 302 96M268 43C262 52 252 56 242 54M372 60C376 48 372 38 378 30M362 66C368 78 376 84 384 92" stroke="#3dff8e" stroke-opacity=".75" stroke-width="3"/><path d="M388 62C362 57 346 46 322 49S290 39 268 43S240 36 226 40M322 49C312 60 296 62 284 72S266 80 252 78M352 57C346 70 334 76 330 90M388 62C366 70 352 84 340 98M300 45C292 35 280 31 264 29M284 72C276 76 268 84 264 96M346 51C352 41 350 33 357 25M330 90C320 92 312 88 302 96M268 43C262 52 252 56 242 54M372 60C376 48 372 38 378 30M362 66C368 78 376 84 384 92" stroke="#d8ffe8" stroke-width="1.1"/></g><circle cx="384" cy="62" r="34" fill="url(#i2n)"/><rect x="30" y="24" width="360" height="76" fill="url(#i2s)"/><rect class="i2barre" x="-90" y="20" width="70" height="84" fill="url(#i2b)" transform="skewX(-22)"/><path d="M34 27H382" stroke="#7dffb4" stroke-opacity=".5" stroke-width="2"/></g><path d="M44 26H372L384 38V86L372 98H44L32 86V38Z" fill="none" stroke="#39ff8a" stroke-opacity=".75" stroke-width="1.6"/><g font-family="'Arial Black','Segoe UI Black',Impact,'Roboto',sans-serif" font-weight="900" font-size="46" letter-spacing="3"><text x="60" y="81" textLength="268" lengthAdjust="spacingAndGlyphs" fill="none" stroke="#39ff8a" stroke-opacity=".22" stroke-width="12" stroke-linejoin="round">INVADIR</text><text x="60" y="84" textLength="268" lengthAdjust="spacingAndGlyphs" fill="#000" fill-opacity=".7">INVADIR</text><text x="60" y="81" textLength="268" lengthAdjust="spacingAndGlyphs" fill="url(#i2t)" stroke="#041109" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">INVADIR</text></g><path d="M411 24H439L458 43V81L439 100H411L392 81V43Z" fill="url(#i2r)" stroke="#030405" stroke-width="3" stroke-linejoin="round"/><path d="M414 32H436L450 46V78L436 92H414L400 78V46Z" fill="#03120a" stroke="#000" stroke-width="2"/><path class="i2neon" d="M414 32H436L450 46V78L436 92H414L400 78V46Z" fill="none" stroke="#39ff8a" stroke-width="2.4"/><g class="i2flecha"><path d="M414 44L444 62L414 80L420 62Z" fill="#39ff8a" fill-opacity=".3" stroke="#39ff8a" stroke-opacity=".3" stroke-width="7" stroke-linejoin="round"/><path d="M414 44L444 62L414 80L420 62Z" fill="url(#i2f)" stroke="#052a14" stroke-width="1.5" stroke-linejoin="round"/></g></svg><span class="mbi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8C6.9 1.8 3.6 5.5 3.6 10c0 4.9 3.9 9.9 8.4 12.3 4.5-2.4 8.4-7.4 8.4-12.3 0-4.5-3.3-8.2-8.4-8.2zM6.6 11.2c-.3-2 1.6-3 4.2-2 .5 2.4-1.4 3.8-4.2 2zm10.8 0c-2.8 1.8-4.7.4-4.2-2 2.6-1 4.5 0 4.2 2zM9.6 16.4c1.6.9 3.2.9 4.8 0-.6 1.2-1.4 1.8-2.4 1.8s-1.8-.6-2.4-1.8z"/></svg></span><span class="mbt"><b>INVADIR</b><small>Elegir modo y empezar</small></span><span class="mbf" aria-hidden="true">&#9654;</span></button>
     <div class="menu-row">
       <button class="imgbtn mtile mplaca" id="btnTienda" aria-label="Tienda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.4l2.5 10.4a1.8 1.8 0 0 0 1.8 1.4h8a1.8 1.8 0 0 0 1.7-1.3L21 8H6"/><circle cx="9.8" cy="19.6" r="1.5"/><circle cx="17" cy="19.6" r="1.5"/></svg><b>TIENDA</b><small>Mejoras y skins</small></button>
       <button class="imgbtn mtile mplaca" id="btnRegistro" aria-label="Registros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4.5h6a2.5 2.5 0 0 1 2.5 2.5v13a2 2 0 0 0-2-2H3.5zM20.5 4.5h-6A2.5 2.5 0 0 0 12 7v13a2 2 0 0 1 2-2h6.5zM6 8.5h3M6 11.5h3M15 8.5h3M15 11.5h3"/></svg><b>REGISTROS</b><small>Jefes y criaturas</small></button>
@@ -9653,6 +9686,11 @@ function updatePortales(dt){
     shake(16, 0.5); sfx('crack');
     const quedan = enemies.filter(o => o.type === 'portalM' && !o.dead).length;
     if (quedan > 0) toast(quedan === 1 ? '¡PORTAL CERRADO! QUEDA UNO' : '¡PORTAL CERRADO! QUEDAN ' + quedan, 2.2);
+    if (quedan > 0 && !portalesM.mega){                  // el primero que cae: los humanos mandan a su robot guardián
+      portalesM.mega = true;
+      const vsM = portalesM.vs;
+      setTimeout(()=>{ if (running){ toast('¡LOS HUMANOS ENVÍAN A SU ROBOT GUARDIÁN!', 2.2); lanzaMegabots(vsM, player.x, player.y, 1); } }, 1400);
+    }
     else {
       jefeDerrotado({ type:'portalM', x:e.px, y:e.py });
       portalesM.fin = 2.6;
@@ -14463,7 +14501,9 @@ var MB_INC_L = 440, MB_INC_AP = 0.5, MB_INC_DPS = 30, MB_INC_CARGA = 1.5, MB_INC
 var MB_AUTO_R = 520, MB_AUTO_VEL = 760;
 var MB_CAPS_T = 1.35, MB_CAPS_R = 80, MB_CAPS_DMG = 20;
 // Fases en las que el escudo no cubre (o no está delante): ahí entra todo el daño.
-var MB_ABIERTO = { incCarga:1, incinera:1, enfria:1, alza:1, apunta:1, lanza:1, despega:1, vuela:1, picado:1, aterriza:1, frena:1, sobrecarga:1 };
+var MB_MIS_VEL = 520, MB_MIS_VIDA = 1.5, MB_MIS_MECHA = 2.2, MB_MIS_R = 86, MB_MIS_DMG = 18, MB_MIS_CD = 5.5;
+var MB_IMP_VEL = 640, MB_IMP_T = 0.42, MB_IMP_CD = 4;
+var MB_ABIERTO = { misil:1, incCarga:1, incinera:1, enfria:1, alza:1, apunta:1, lanza:1, despega:1, vuela:1, picado:1, aterriza:1, frena:1, sobrecarga:1 };
 // ---------------------------------------------------------------- el dibujo
 var mbCache = new Map();
 function mbFrame(pose, f, fur, esc){
@@ -14496,6 +14536,9 @@ var MB_POSES = {
   incinera: { b:[[-42, -70], [-52, -80]], d:[[42, -70], [52, -80]], esc:[56, -76, -0.3], abre:1, rot:-0.05 },
   enfria:   { b:[[-31, -60], [-30, -44]], d:[[34, -58], [38, -42]], esc:[44, -46, 0.3], rot:0.08 },
   aterriza: { b:[[-14, -50], [-4, -26]], d:[[34, -58], [40, -72]], esc:[44, -64, 0.1], baja:18, rot:0.16, rodilla:1 },
+  misil0:   { b:[[8, -82], [44, -88]], d:[[32, -62], [38, -74]], esc:[44, -66, 0.1], bDel:1, rot:-0.05 },
+  misil1:   { b:[[2, -80], [36, -84]], d:[[32, -62], [38, -74]], esc:[44, -66, 0.1], bDel:1, rot:-0.13 },
+  impulso:  { b:[[-40, -66], [-54, -58]], d:[[40, -70], [50, -82]], esc:[56, -76, -0.15], rot:0.42, baja:2 },
   sobrecarga:{ b:[[-42, -66], [-50, -50]], d:[[44, -66], [52, -50]], esc:[56, -56, 0.35], rot:-0.12, abre:0.7 }
 };
 function mbPose(p){ return MB_POSES[p] || MB_POSES.anda; }
@@ -14536,21 +14579,25 @@ function dibMegabot(g, pose, f, fur, esc){
     g.fillStyle = K; for (let i = -h; i < w + h; i += 5){ g.beginPath(); g.moveTo(x0 + i, y0 + h); g.lineTo(x0 + i + 2.5, y0 + h); g.lineTo(x0 + i + 2.5 + h, y0); g.lineTo(x0 + i + h, y0); g.closePath(); g.fill(); }
     g.restore();
   };
-  // un cohete: cuerpo cilíndrico, punta roja, aletas y tobera abajo
-  const cohete = (x, top, len, w, atras)=>{
-    const b = top + len;
-    g.fillStyle = K; g.beginPath(); g.moveTo(x - w - 1.2, top + w*1.6); g.lineTo(x, top - 1.5); g.lineTo(x + w + 1.2, top + w*1.6); g.lineTo(x + w + 1.2, b); g.lineTo(x - w - 1.2, b); g.closePath(); g.fill();
-    g.fillStyle = atras ? A3 : acero(x - w, top, x + w, b); g.fillRect(x - w, top + w*1.6, w*2, len - w*1.6);
-    jR(g, atras ? A2 : A0, x - w*0.6, top + w*1.8, w*0.5, len - w*2.4);
-    g.fillStyle = atras ? R3 : R2; g.beginPath(); g.moveTo(x - w, top + w*1.65); g.lineTo(x, top); g.lineTo(x + w, top + w*1.65); g.closePath(); g.fill();
-    jR(g, R0, x - 0.6, top + 1.2, 1.2, w*0.9);
-    jR(g, Y1, x - w, top + w*2.4, w*2, 1.6); jR(g, K, x - w, top + w*2.4 + 1.6, w*2, 0.6);
-    // aletas
-    g.fillStyle = K; g.beginPath(); g.moveTo(x - w, b - 9); g.lineTo(x - w - 4.5, b + 1); g.lineTo(x - w, b); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(x + w, b - 9); g.lineTo(x + w + 4.5, b + 1); g.lineTo(x + w, b); g.closePath(); g.fill();
-    jR(g, A5, x - w*0.8, b, w*1.6, 3); jR(g, R4, x - w*0.55, b + 2.4, w*1.1, 1.2);
+  // un propulsor de la espalda: toma de aire arriba, turbina con aros de refrigeración y tobera de campana abajo
+  const propulsor = (x, top, len, w, atras)=>{
+    const b = top + len - 5, cuerpo = atras ? A3 : acero(x - w, top, x + w, b);
+    jO(g, K, x, top + w*0.9, w + 1.4, w*0.95 + 1.4);                                   // la toma de aire
+    g.fillStyle = atras ? A4 : acero(x - w, top, x + w, top + w*2); g.beginPath(); g.ellipse(x, top + w*0.9, w, w*0.95, 0, 0, Math.PI*2); g.fill();
+    jO(g, A5, x, top + w*0.75, w*0.62, w*0.42); jL(g, K, 0.8, x - w*0.5, top + w*0.75, x + w*0.5, top + w*0.75);
+    jR(g, K, x - w - 1.3, top + w, w*2 + 2.6, b - top - w + 0.5);
+    g.fillStyle = cuerpo; g.fillRect(x - w, top + w, w*2, b - top - w);
+    jR(g, atras ? A2 : A0, x - w*0.62, top + w*1.3, w*0.42, b - top - w*1.8);           // el brillo del cilindro
+    jR(g, atras ? A5 : A4, x + w*0.45, top + w*1.2, w*0.5, b - top - w*1.6);
+    for (const q of [0.38, 0.62]){ const yy = top + len*q;                                 // aros de refrigeración
+      jR(g, K, x - w - 1.8, yy - 1.4, w*2 + 3.6, 3.4); jR(g, atras ? A3 : A1, x - w - 1, yy - 0.8, w*2 + 2, 1.2); }
+    jR(g, Y1, x - w, top + w*1.55, w*2, 2.4); jR(g, K, x - w, top + w*1.55 + 2.4, w*2, 0.6);   // la franja amarilla
+    jR(g, atras ? '#5c4a3a' : '#7a6248', x - w, b - 4, w*2, 4);                           // el metal tostado por el calor
+    g.fillStyle = K; g.beginPath(); g.moveTo(x - w*0.85 - 1.2, b - 0.5); g.lineTo(x - w*1.5 - 1.4, b + 8.5); g.lineTo(x + w*1.5 + 1.4, b + 8.5); g.lineTo(x + w*0.85 + 1.2, b - 0.5); g.closePath(); g.fill();
+    g.fillStyle = atras ? A5 : A4; g.beginPath(); g.moveTo(x - w*0.85, b); g.lineTo(x - w*1.5, b + 7.5); g.lineTo(x + w*1.5, b + 7.5); g.lineTo(x + w*0.85, b); g.closePath(); g.fill();
+    jL(g, atras ? A3 : A2, 1, x - w*0.85, b + 0.6, x - w*1.42, b + 7);
+    jO(g, R4, x, b + 7.4, w*1.35, 1.9); jO(g, fur ? R2 : R3, x, b + 7.6, w*0.95, 1.1);    // la boca, al rojo
   };
-  // el puño: un mazo con nudillos
   const puno = (x, y, r, atras)=>{
     jO(g, K, x, y, r + 1.5, r*0.95 + 1.5);
     g.fillStyle = atras ? A4 : acero(x - r, y - r, x + r, y + r); g.beginPath(); g.ellipse(x, y, r, r*0.95, 0, 0, Math.PI*2); g.fill();
@@ -14605,9 +14652,9 @@ function dibMegabot(g, pose, f, fur, esc){
   g.save();
   if (pp.rot || pp.baja){ g.translate(0, pp.baja || 0); if (pp.rot){ g.translate(0, -50); g.rotate(pp.rot); g.translate(0, 50); } }
   const atrasCuerpo = ()=>{
-    cohete(-34, -110, 44, 4.6, true);
-    cohete(-23, -120, 50, 5.2, false);
-    cohete(-12, -113, 42, 4.6, false);
+    propulsor(-34, -110, 44, 4.6, true);
+    propulsor(-23, -120, 50, 5.2, false);
+    propulsor(-12, -113, 42, 4.6, false);
     // el soporte que los sujeta a la espalda
     jR(g, K, -40, -84, 32, 8); jR(g, A4, -39, -83, 30, 6); jR(g, A3, -39, -83, 30, 1.6);
     remache(-36, -80); remache(-25, -80); remache(-14, -80);
@@ -14726,6 +14773,9 @@ function mbPoseDe(e){
   const f = e.fase;
   if (e.held || e.thrown || e.stunT > 0) return 'aterriza';
   switch (f){
+    case 'misilAviso': return 'misil0';
+    case 'misil': return 'misil1';
+    case 'impulso': return 'impulso';
     case 'golpeAviso': return 'puno0';
     case 'golpe': return 'puno1';
     case 'escudoAviso': return 'escudo0';
@@ -14821,12 +14871,14 @@ function megaElige(e, a, ang){
   if (a > 250 && megaCuantos({ despega:1, vuela:1, picado:1 }) < 2) L.push(['vuelo', 1]);
   if (a > 160 && a < 600) L.push(['carga', 1.2]);
   if (e.incCd <= 0 && a < 520 && !megaCuantos({ incCarga:1, incinera:1 })) L.push(['inc', 1.5]);
+  if (!(e.misCd > 0) && a > 170 && a < 680) L.push(['misil', 1.4]);
   if (!L.length){ e.cd = 0.5; return; }
   let s = 0; for (const q of L) s += q[1];
   let r = Math.random()*s, el = L[L.length - 1][0];
   for (const q of L){ r -= q[1]; if (r <= 0){ el = q[0]; break; } }
   if (el === 'auto'){ e.fase = 'vaAuto'; e.ft = 2.6; e.auto = auto; }
   else if (el === 'vuelo'){ e.fase = 'despega'; e.ft = 0.5/vel; anilloPolvo(e.x, e.y + 8, 80, 14, '#a89e8e'); sfxEn('cargaM', e.x, e.y, 0.7); }
+  else if (el === 'misil'){ e.fase = 'misilAviso'; e.ft = 0.6/vel; e.mA = ang; e.misCd = MB_MIS_CD/(e.roto ? 1.3 : 1); sfxEn('cargaM', e.x, e.y, 0.5); }
   else if (el === 'carga'){ e.fase = 'cargaAviso'; e.ft = 0.75/vel; e.eA = ang; sfxEn('cargaM', e.x, e.y, 0.8); }
   else { e.fase = 'incCarga'; e.ft = MB_INC_CARGA/vel; e.incA = ang; e.incCd = (e.roto ? 6.5 : MB_INC_CD); sfxEn('cargaInc', e.x, e.y); toast('¡EL MEGABOT ABRE SU HORNO!', 1.4); }
 }
@@ -14834,7 +14886,7 @@ function updateMegabot(e, dt, a, ang){
   e.anim = (e.anim || 0) + dt;
   if (e.escFlash > 0) e.escFlash -= dt;
   const vel = e.roto ? 1.25 : 1, fd0 = e.facing;
-  e.cd -= dt*vel; e.golpeCd -= dt*vel; e.incCd -= dt;
+  e.cd -= dt*vel; e.golpeCd -= dt*vel; e.incCd -= dt; e.misCd = (e.misCd || 0) - dt; e.impCd = (e.impCd || 0) - dt;
   if (!e.roto && e.hp < e.maxhp*0.45 && (e.fase === '' || e.fase === 'enfria' || e.fase === 'frena')){
     e.roto = true; e.fase = 'sobrecarga'; e.ft = 1.1;
     toast('¡UN MEGABOT ENTRA EN SOBRECARGA!', 1.6); rugido('megabot', 1); shake(8, 0.4);
@@ -14850,6 +14902,32 @@ function updateMegabot(e, dt, a, ang){
     case 'sobrecarga': {
       e.ft -= dt; if (Math.random() < 0.6) addParticles(e.x + rand(-30, 30), e.y - rand(40, 120), Math.random() < 0.5 ? '#e8eef4' : '#ff8a3a', 1, 90);
       if (e.ft <= 0){ e.fase = ''; e.cd = 0.4; }
+      break;
+    }
+    case 'misilAviso': {
+      e.ft -= dt; e.mA = giraHacia(e.mA, ang, 3*dt); e.facing = Math.cos(e.mA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){
+        e.fase = 'misil'; e.ft = 0.38;
+        const n = e.roto ? 2 : 1;
+        for (let k = 0; k < n; k++) megaDisparaMisil(e, e.mA + (n > 1 ? (k - 0.5)*0.34 : 0));
+      }
+      break;
+    }
+    case 'misil': {
+      e.ft -= dt;
+      if (e.ft <= 0){ e.fase = ''; e.cd = Math.max(e.cd, rand(0.7, 1.2)/vel); }
+      break;
+    }
+    case 'impulso': {
+      e.ft -= dt; e.eA = giraHacia(e.eA, ang, 2*dt); e.facing = Math.cos(e.eA) >= 0 ? 1 : -1;
+      const v = MB_IMP_VEL*vel*(0.55 + 0.45*Math.max(0, e.ft)/MB_IMP_T);
+      e.x += Math.cos(e.eA)*v*dt; e.y += Math.sin(e.eA)*v*dt;
+      collideBuildings(e, 30, dt, 0);
+      if (Math.random() < 0.8) addParticles(e.x - Math.cos(e.eA)*30 + rand(-10, 10), e.y + 6, '#b8b0a2', 1, 90);
+      if (e.ft <= 0 || a < 105){
+        if (a < 150 && e.golpeCd <= 0){ e.fase = 'golpeAviso'; e.ft = 0.3/vel; e.pA = ang; }
+        else { e.fase = ''; e.cd = Math.max(e.cd, 0.4); }
+      }
       break;
     }
     case 'golpeAviso': {
@@ -15024,6 +15102,12 @@ function updateMegabot(e, dt, a, ang){
       // de cerca: puñetazo propulsado (y escudazo)
       if (e.golpeCd <= 0 && a < 140){ e.fase = 'golpeAviso'; e.ft = 0.52/vel; e.pA = ang; sfxEn('cargaM', e.x, e.y, 0.5); break; }
       if (e.cd <= 0){ megaElige(e, a, ang); if (e.fase) break; }
+      // a media distancia, enciende los propulsores de la espalda y se te echa encima
+      if (!(e.impCd > 0) && a > 200 && a < 470 && Math.random() < dt*0.9){
+        e.fase = 'impulso'; e.ft = MB_IMP_T; e.eA = ang; e.impCd = MB_IMP_CD/vel;
+        sfxEn('cohete', e.x, e.y, 0.7); anilloPolvo(e.x - Math.cos(ang)*20, e.y + 8, 70, 12, '#a89e8e'); shake(4, 0.15);
+        break;
+      }
       // camina hacia ti, pesado
       if (a > 95){ const v = (e.speed || 92)*vel; e.x += Math.cos(ang)*v*dt; e.y += Math.sin(ang)*v*dt; megaPaso(e, dt, v); }
       collideBuildings(e, 30, dt, 0);
@@ -15108,12 +15192,137 @@ function megaUltimo(e){
 }
 // ---------------------------------------------------------------- las cápsulas
 var megaCaps = [];
-function limpiaMegabot(){ megaCaps.length = 0; }
+// ---------------------------------------------------------------- el misil pegajoso
+// Sale del cohete del antebrazo, persigue un poco y se pega a lo primero que toca
+// (a ti, a un civil, a un auto o al suelo). Pita cada vez más rápido y revienta.
+// Pegado a ti, se suelta si te mueves muy deprisa.
+var megaMisiles = [];
+function megaDisparaMisil(e, an){
+  const pp = mbPose('misil1'), [hx, hy] = pp.b[1], p = mbPunto(e, hx + 6, hy, 'misil1');
+  megaMisiles.push({ x: p.x, y: e.y, z: e.y + 6 - p.y, an, v: MB_MIS_VEL*(e.roto ? 1.12 : 1), t: 0, fase: 'vuela', mecha: 0, pega: null, ox: 0, oy: 0, sacude: 0, def: !!e.deforme, pip: 0 });
+  addParticles(p.x, p.y, '#e8e0d0', 8, 140); addParticles(p.x, p.y, '#ffb43a', 5, 160);
+  sfxEn('cohete', e.x, e.y, 0.5); sfxEn('throw', e.x, e.y);
+}
+function megaMisilPega(m, que, ref){
+  m.fase = 'pegado'; m.pega = que; m.ref = ref || null; m.t = 0;
+  m.mecha = que === 'jug' ? MB_MIS_MECHA : que === 'suelo' ? 1.3 : 1.5;
+  if (que === 'jug'){ m.ox = rand(-8, 8); m.oy = rand(-26, -10); toast('¡MISIL PEGAJOSO! ¡MUÉVETE RÁPIDO!', 1.8); sfx('chof'); shake(4, 0.12); }
+  else if (ref){ m.ox = m.x - ref.x; m.oy = -m.z*0.6; sfxEn('chof', m.x, m.y); }
+  else { m.z = 0; sfxEn('chof', m.x, m.y); }
+  addParticles(m.x, m.y - m.z, '#9cff3a', 8, 90);
+}
+function megaMisilRevienta(m){
+  const x = m.x, y = m.y;
+  boomNuevo(x, y - 10, 16, MB_MIS_R + 20, 0.45, 0.45, true);
+  addParticles(x, y - 14, '#ffb43a', 18, 240); addParticles(x, y - 14, '#9cff3a', 10, 200); addParticles(x, y - 10, '#6a6458', 12, 160);
+  kaiOndas.push({ x, y, t: 0, max: 0.35, R: MB_MIS_R + 20, col: '#ffd08a' });
+  quemadura(x, y, 34);
+  sfxEn('boom', x, y); shake(10, 0.3);
+  if (!vil.intro && (m.pega === 'jug' || dist(player.x, player.y, x, y) < MB_MIS_R + F().r*0.5)){
+    golpeDesSuave(MB_MIS_DMG*(m.def ? 1.3 : 1)*(m.pega === 'jug' ? 1.25 : 1));
+    centLanzaJugador(m.pega === 'jug' ? Math.random()*Math.PI*2 : Math.atan2(player.y - y, player.x - x), 620); sfx('hurt');
+  }
+  for (const pool of [civilians, enemies]) for (let i = 0; i < pool.length; i++){ const t = pool[i];
+    if (t.dead || t.held || JEFES[t.type] || dist(t.x, t.y, x, y) > MB_MIS_R) continue;
+    damageEnemy(t, 70, x, y);
+  }
+  for (let i = 0; i < cars.length; i++){ const c = cars[i];
+    if (c.dead || c.held || c.thrown || enPresa(c) || dist(c.x, c.y, x, y) > MB_MIS_R) continue;
+    c.hp -= 90; if (c.hp <= 0) autoAbatido(c); else autoEmpuja(c, Math.atan2(c.y - y, c.x - x), 520);
+  }
+  for (let i = 0; i < buildings.length; i++){ const b = buildings[i]; if (b.stage < 2 && dist(clamp(x, b.x, b.x + b.w), clamp(y, b.y, b.y + b.h), x, y) < MB_MIS_R*0.5) damageBuilding(b, 60); }
+}
+function updateMegaMisiles(dt){
+  for (let i = megaMisiles.length - 1; i >= 0; i--){
+    const m = megaMisiles[i];
+    m.t += dt;
+    if (m.fase === 'vuela'){
+      const ao = Math.atan2(player.y - m.y, player.x - m.x);
+      if (m.t > 0.12) m.an = giraHacia(m.an, ao, 1.9*dt);                     // persigue, pero no mucho
+      m.x += Math.cos(m.an)*m.v*dt; m.y += Math.sin(m.an)*m.v*dt;
+      m.z = Math.max(14, m.z - 70*dt);
+      if (Math.random() < 0.9) addParticles(m.x - Math.cos(m.an)*12, m.y - m.z, Math.random() < 0.4 ? '#ffb43a' : '#cfc8bc', 1, 50);
+      if (!vil.intro && dist(m.x, m.y, player.x, player.y) < 22 + F().r*0.5){ megaMisilPega(m, 'jug'); continue; }
+      let pegado = false;
+      for (const pool of [civilians, enemies]){ if (pegado) break;
+        for (let k = 0; k < pool.length; k++){ const t = pool[k];
+          if (t.dead || t.held || t.thrown || t.type === 'megabot' || t.type === 'portalM' || dist(t.x, t.y, m.x, m.y) > 20) continue;
+          megaMisilPega(m, 'ent', t); pegado = true; break; } }
+      if (pegado) continue;
+      for (let k = 0; k < cars.length; k++){ const c = cars[k];
+        if (c.dead || c.held || c.thrown || enPresa(c) || dist(c.x, c.y, m.x, m.y) > 26) continue;
+        megaMisilPega(m, 'ent', c); pegado = true; break; }
+      if (pegado) continue;
+      if (m.t > MB_MIS_VIDA || dentroDeEdificio(m.x, m.y, 2) || m.x < 10 || m.y < 10 || m.x > WORLD_W - 10 || m.y > WORLD_H - 10) megaMisilPega(m, 'suelo');
+      continue;
+    }
+    // pegado: sigue a lo que lleva encima y pita
+    if (m.pega === 'jug'){
+      m.x = player.x + m.ox; m.y = player.y;
+      const mx = player.x - (m._px == null ? player.x : m._px), my = player.y - (m._py == null ? player.y : m._py);
+      m._px = player.x; m._py = player.y;
+      const vel = dt > 0 ? Math.hypot(mx, my)/dt : 0;
+      if (vel > 430) m.sacude += dt; else m.sacude = Math.max(0, m.sacude - dt*0.5);
+      if (m.sacude > 0.4){                                                    // te lo quitas de encima: cae al suelo
+        m.pega = 'suelo'; m.z = 0; m.mecha = Math.min(m.mecha, 0.7); m.y = player.y + 6;
+        toast('¡TE LO QUITASTE DE ENCIMA!', 1.2); addParticles(m.x, m.y - 10, '#9cff3a', 8, 120);
+      }
+    } else if (m.pega === 'ent' && m.ref){
+      if (m.ref.dead){ m.pega = 'suelo'; m.z = 0; }
+      else { m.x = m.ref.x + m.ox; m.y = m.ref.y; }
+    }
+    m.mecha -= dt; m.pip -= dt;
+    if (m.pip <= 0){ m.pip = Math.max(0.08, m.mecha*0.22); sfxEn('ui', m.x, m.y, 0.5); }
+    if (m.mecha <= 0){ megaMisilRevienta(m); megaMisiles.splice(i, 1); }
+  }
+}
+function drawMegaMisiles(){
+  for (const m of megaMisiles){
+    const pegJ = m.fase === 'pegado' && m.pega === 'jug';
+    const s = S(m.x, m.y);
+    const sx = s.x, sy = pegJ ? s.y + m.oy : s.y - m.z;
+    ctx.save();
+    if (m.fase === 'vuela'){
+      sombra(s.x, s.y + 4, 10, 4, 0.35);
+      ctx.translate(sx, sy); ctx.rotate(m.an);
+      ctx.globalCompositeOperation = 'lighter';                                 // la llama
+      const L = 14 + Math.random()*8;
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.moveTo(-9, -3.5); ctx.lineTo(-9 - L, 0); ctx.lineTo(-9, 3.5); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(-9, -1.8); ctx.lineTo(-9 - L*0.5, 0); ctx.lineTo(-9, 1.8); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      ctx.fillStyle = '#07090c'; ctx.fillRect(-10, -4.2, 18, 8.4);
+      ctx.fillStyle = '#c9d3dd'; ctx.fillRect(-9, -3.2, 16, 6.4); ctx.fillStyle = '#f4f8fc'; ctx.fillRect(-8, -2.6, 14, 1.4);
+      ctx.fillStyle = '#ffb81c'; ctx.fillRect(-3, -3.2, 2.4, 6.4);
+      ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(-14, -8); ctx.lineTo(-7, -4); ctx.moveTo(-10, 4); ctx.lineTo(-14, 8); ctx.lineTo(-7, 4); ctx.fill();
+      ctx.fillStyle = '#2a4a0c'; ctx.beginPath(); ctx.arc(9, 0, 5.4, 0, Math.PI*2); ctx.fill();   // la carga de pegamento
+      ctx.fillStyle = '#8fe62a'; ctx.beginPath(); ctx.arc(9, 0, 4.3, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#e4ffb0'; ctx.beginPath(); ctx.arc(10, -1.6, 1.4, 0, Math.PI*2); ctx.fill();
+    } else {
+      const k = 1 - clamp(m.mecha/(m.pega === 'jug' ? MB_MIS_MECHA : 1.5), 0, 1), on = Math.sin(m.t*(10 + k*40)) > 0;
+      if (!pegJ){ ctx.globalAlpha = 0.25 + 0.3*k; ctx.strokeStyle = '#ff3a1a'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -gameTime*80;
+        ctx.beginPath(); ctx.ellipse(s.x, s.y, MB_MIS_R, MB_MIS_R*0.6, 0, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+      ctx.translate(sx, sy);
+      ctx.fillStyle = '#2a4a0c'; ctx.beginPath(); ctx.ellipse(0, 1, 10, 7, 0, 0, Math.PI*2); ctx.fill();            // la mancha verde
+      ctx.fillStyle = '#7ed322'; ctx.beginPath(); ctx.ellipse(0, 0.5, 8.6, 5.8, 0, 0, Math.PI*2); ctx.fill();
+      for (const [gx, gy, r] of [[-9, 3, 2.6], [8, 4, 2.2], [4, -6, 2]]){ ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI*2); ctx.fill(); }
+      ctx.fillStyle = '#d4ff8a'; ctx.beginPath(); ctx.arc(-3, -2, 1.8, 0, Math.PI*2); ctx.fill();
+      ctx.rotate(-0.7);                                                                // el misil, clavado
+      ctx.fillStyle = '#07090c'; ctx.fillRect(-2, -4.2, 18, 8.4);
+      ctx.fillStyle = '#c9d3dd'; ctx.fillRect(-1, -3.2, 16, 6.4); ctx.fillStyle = '#ffb81c'; ctx.fillRect(6, -3.2, 2.4, 6.4);
+      ctx.rotate(0.7);
+      ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.arc(0, -3, 3.6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = on ? '#ff2a1a' : '#5a0a04'; ctx.beginPath(); ctx.arc(0, -3, 2.6, 0, Math.PI*2); ctx.fill();
+      if (on){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7; const r = 12 + k*10; ctx.drawImage(centBrillo('#ff3a1a'), -r, -3 - r, r*2, r*2); }
+    }
+    ctx.restore();
+  }
+}
+function limpiaMegabot(){ megaCaps.length = 0; megaMisiles.length = 0; }
 function megaCapsulasActivas(){ for (const c of megaCaps) if (c.fase !== 'vacia') return true; return false; }
-function lanzaMegabots(vs, x0, y0){
-  const cx = x0 != null ? x0 : player.x, cy = y0 != null ? y0 : player.y;
+function lanzaMegabots(vs, x0, y0, num){
+  const cx = x0 != null ? x0 : player.x, cy = y0 != null ? y0 : player.y, N = num || 1;
   const a0 = Math.random()*Math.PI*2;
-  for (let i = 0; i < 3; i++){
+  for (let i = 0; i < N; i++){
     let x = 0, y = 0, ok = false;
     for (let k = 0; k < 14 && !ok; k++){
       const an = a0 + i*Math.PI*2/3 + rand(-0.4, 0.4), d = (vs ? rand(140, 230) : rand(250, 380));
@@ -15123,10 +15332,11 @@ function lanzaMegabots(vs, x0, y0){
     if (!ok){ x = clamp(cx + (i - 1)*120, 90, WORLD_W - 90); y = clamp(cy + 160, 90, WORLD_H - 90); }
     megaCaps.push({ x, y, t: -i*0.45, fase: 'cae', vs: !!vs, n: i, abre: 0, vida: 0, def: esInfierno() });
   }
-  toast('¡CÁPSULAS ENTRANDO EN LA ATMÓSFERA! ¡APÁRTATE!', 2.2);
+  toast(N > 1 ? '¡CÁPSULAS ENTRANDO EN LA ATMÓSFERA! ¡APÁRTATE!' : '¡UNA CÁPSULA ENTRA EN LA ATMÓSFERA! ¡APÁRTATE!', 2.2);
   sfx('alarma'); sfx('caeCielo');
 }
 function updateMegaExtra(dt){
+  updateMegaMisiles(dt);
   for (let i = megaCaps.length - 1; i >= 0; i--){
     const c = megaCaps[i];
     c.t += dt;
@@ -15264,6 +15474,12 @@ function drawMegaSuelo(){
       ctx.globalAlpha = 0.12 + 0.16*p; ctx.fillStyle = '#ff4a1a'; ctx.fill();
       ctx.globalAlpha = 0.85; ctx.strokeStyle = p > 0.75 ? '#fff0d0' : '#ff8a3a'; ctx.lineWidth = 2.5; ctx.setLineDash([12, 9]); ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 0.25 + 0.2*Math.sin(gameTime*20)*p; conePath(so.x, so.y, e.incA, MB_INC_L*p, MB_INC_AP*0.95, false); ctx.fillStyle = '#ff2a0a'; ctx.fill();
+    } else if (e.fase === 'misilAviso'){
+      const L = Math.min(560, dist(e.x, e.y, player.x, player.y) + 40), p = clamp(1 - e.ft/(0.6/(e.roto ? 1.25 : 1)), 0, 1);
+      ctx.translate(s.x, s.y); ctx.rotate(e.mA);
+      ctx.globalAlpha = 0.4 + 0.5*p; ctx.strokeStyle = p > 0.7 ? '#e4ffb0' : '#8fe62a'; ctx.lineWidth = 2; ctx.setLineDash([6, 7]); ctx.lineDashOffset = -gameTime*140;
+      ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(L, 0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(L, 0, 10 + 8*(1 - p), 0, Math.PI*2); ctx.stroke();
     } else if (e.fase === 'apunta' || e.fase === 'alza'){
       const a = e.fase === 'apunta' ? e.lA : Math.atan2(player.y - e.y, player.x - e.x), L = Math.min(620, dist(e.x, e.y, player.x, player.y) + 60);
       ctx.translate(s.x, s.y); ctx.rotate(a);
@@ -15312,14 +15528,21 @@ function drawMegabot(e){
   const pt = (u, v)=>{ const [x, y] = mbGira(pp, u, v); return { x: X(x), y: Y(y) }; };
   const cols = fur ? ['#ff4a1a', '#ffb43a', '#fff4d0'] : ['#ff7a1a', '#ffcf5a', '#fffbe8'];
   // 1) llamas detrás del cuerpo: los cohetes de la espalda y de los antebrazos
-  const espalda = e.fase === 'despega' || e.fase === 'vuela' || e.fase === 'picado' || e.fase === 'carga' || e.fase === 'sale' && e.ft > 0.9;
-  const brazos = e.fase === 'carga' || e.fase === 'cargaAviso' || e.fase === 'golpe' || e.fase === 'vuela' || e.fase === 'vaAuto';
+  // los propulsores de la espalda: siempre encendidos al ralentí, y a fondo cuando lo empujan
+  const POT = { despega:0.75, vuela:1.25, picado:1.4, carga:0.95, impulso:1.2, golpe:0.85, escudazo:0.7, cargaAviso:0.45, golpeAviso:0.4, misil:0.5, frena:0.5 };
+  let pot = (e.held || e.thrown || e.stunT > 0) ? 0.5 : (POT[e.fase] || (e.fase === 'sale' && e.ft > 0.9 ? 1 : e.fase === 'aterriza' && e.ft > 0.45 ? 0.7 : 0.22));
+  const brazos = e.fase === 'carga' || e.fase === 'cargaAviso' || e.fase === 'golpe' || e.fase === 'vuela' || e.fase === 'vaAuto' || e.fase === 'impulso';
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  if (espalda){
-    const fl = (0.85 + Math.random()*0.3)*(e.fase === 'despega' ? 0.7 : e.fase === 'carga' ? 0.8 : 1.25);
-    let dx = 0, dyy = 1;
-    if (e.fase === 'vuela' || e.fase === 'carga'){ const r = (pp.rot || 0)*fd; dx = -Math.sin(r); dyy = Math.cos(r); }
-    for (const [u, top, len] of [[-34, -110, 44], [-23, -120, 50], [-12, -113, 42]]){ const p = pt(u, top + len + 3); mbLlama(p.x, p.y, dx, dyy, 34*fl*E, 5*E, cols); }
+  {
+    const fuerte = pot >= 0.45, fl = (0.85 + Math.random()*0.3)*pot;
+    const r = (pp.rot || 0)*fd + (e.thrown ? (e.rot || 0) : 0), dx = -Math.sin(r), dyy = Math.cos(r);
+    const colsP = fuerte ? cols : ['#2a6aff', '#8ac4ff', '#f0faff'];
+    for (const [u, top, len] of [[-34, -110, 44], [-23, -120, 50], [-12, -113, 42]]){
+      const p = pt(u, top + len + 3);
+      mbLlama(p.x, p.y, dx, dyy, (fuerte ? 34 : 26)*fl*E, (fuerte ? 5 : 3.6)*E, colsP);
+      ctx.globalAlpha = fuerte ? 0.8 : 0.45; const rr = (fuerte ? 16 : 9)*E; ctx.drawImage(centBrillo(fuerte ? '#ffb43a' : '#6ab0ff'), p.x - rr, p.y - rr, rr*2, rr*2); ctx.globalAlpha = 1;
+    }
+    if (fuerte && Math.random() < pot*0.5){ const p = pt(-23, -64); addParticles(p.x + camX + rand(-6, 6), p.y + camY + rand(0, 10), '#cfc8bc', 1, 60); }
   }
   if (brazos){
     const fl = (0.85 + Math.random()*0.3)*(e.fase === 'cargaAviso' ? 0.55 : 1);
@@ -15371,6 +15594,7 @@ function drawMegabot(e){
 }
 // Efectos por encima: la gran ráfaga de incineración.
 function drawMegaEfectos(){
+  drawMegaMisiles();
   for (const e of enemies){
     if (e.dead || e.type !== 'megabot' || e.fase !== 'incinera') continue;
     const o = megaIncOrigen(e), so = S(o.x, o.y), pec = mbPecho(e), sp = S(pec.x, pec.y), a = e.incA, L = MB_INC_L;
@@ -17380,7 +17604,7 @@ let bossAlive = false;
 // el de antes sale con la mitad de probabilidad; a partir del tercero, todo
 // vuelve a la normalidad.
 // 'marciana' no es una unidad: es el evento que trae a los trípodes.
-const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal', 'megabots'];   // 'crias': la camada (evento)
+const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal'];   // 'crias': la camada (evento)
 const PESO_PENULTIMO = 0.5;
 // Lo que pesa cada jefe en el sorteo (1 = normal): el Omnidroide sale bastante
 // más, el Kaiyin le sigue; el Artillero, el tanque de fuego y la camada de
@@ -25639,7 +25863,7 @@ const BESTIARY = [
   { id:'centurion', name:'EL CENTURIÓN', hp:2200, dmg:'embestida con agarre, puñetazos, bombas, misiles, minigun, corte láser (ondas sónicas contra el viltrumita), rayo congelante, doble láser, ráfaga giratoria, lluvia de árboles y autos y edificios lanzados', sprite:'centurionF', verb:'DERROTADOS',
     hint:'El guardián del Mundo Alienígena. Aún no lo has derrotado.',
     desc:'El guardián del planeta: vuela y alterna embestidas, bombas pegajosas, misiles, láseres y un rayo congelante, todo marcado antes. A media vida se transforma, te agarra al embestir y te lanza edificios. <b>Lánzale cosas:</b> su campo de fuerza frena los golpes cuerpo a cuerpo.' },
-  { id:'megabot', name:'MEGABOT', hp:'3 × 1300', dmg:'puñetazo propulsado, escudazo, autos lanzados, embestida con escudo, caída en picado y gran ráfaga de incineración', sprite:'megabotF', verb:'DESTRUIDOS',
+  { id:'megabot', name:'MEGABOT', hp:'1300', dmg:'puñetazo propulsado, escudazo, autos lanzados, misil pegajoso, embestida con escudo, caída en picado y gran ráfaga de incineración', sprite:'megabotF', verb:'DESTRUIDOS',
     hint:'Algo cae del cielo en cápsulas sobre la ciudad. Aún no lo has visto.',
     desc:'Tres robots musculosos con cohetes en los brazos y la espalda caen en cápsulas. Su escudo de metal frena lo que llega de frente hasta romperse. <b>Atácalos cuando abren el horno</b> o mientras echan vapor después: ahí el escudo no cubre. El viltrumita puede llevárselos con su embestida.' },
   { id:'muerteVeloz', name:'MUERTE VELOZ', hp:2400, dmg:'tajos supersónicos, embestidas, giro de sierras y tornado', sprite:'muerteVelozF', verb:'DERROTADAS',
@@ -27584,7 +27808,7 @@ const P2_CIUDAD = [
   { type:'siege',    name:'ASEDIO',    cost:600, cool:12.0,sprite:'siege'   },
   { type:'plane',    name:'CAZA',      cost:380, cool:8.0, sprite:'plane'   },
   { type:'flametank',name:'T. FUEGO',  cost:900, cool:20.0,sprite:'flametank' },
-  { type:'megabots', name:'MEGABOTS',  cost:1500,cool:36.0,sprite:'megabotF', especial:'megabots' },
+  { type:'megabots', name:'MEGABOT',   cost:1100,cool:30.0,sprite:'megabotF', especial:'megabots' },
   { type:'omni',     name:'OMNIDROIDE',cost:850, cool:18.0,sprite:null },
   { type:'artillero',name:'ARTILLERO', cost:1100,cool:24.0,sprite:'artOk'  },
   { type:'superx',   name:'SUPER X2',  cost:1000,cool:22.0,sprite:'superx' },
