@@ -917,6 +917,18 @@
   .seed.inf img { filter:drop-shadow(0 0 2px rgba(255,50,20,0.85)); }
   .seed.inf.sel { border-color:#ffe066; background:linear-gradient(90deg, rgba(150,22,10,0.92), rgba(70,10,6,0.88));
                   box-shadow:0 0 6px rgba(255,90,40,0.7), inset 0 0 6px rgba(255,200,80,0.3); }
+  .seed.ali { background:linear-gradient(90deg, rgba(8,58,78,0.88), rgba(4,24,36,0.82)); border-color:#3ac8f0;
+              box-shadow:inset 0 0 6px rgba(80,210,255,0.35); }
+  .seed.ali .seedname { color:#9ae8ff; }
+  .seed.ali img { filter:drop-shadow(0 0 2px rgba(90,215,255,0.85)); }
+  .seed.ali.sel { border-color:#ffe066; background:linear-gradient(90deg, rgba(14,96,128,0.92), rgba(6,44,62,0.88));
+                  box-shadow:0 0 6px rgba(90,215,255,0.7), inset 0 0 6px rgba(255,230,120,0.3); }
+  .seed.hum { background:linear-gradient(90deg, rgba(14,62,26,0.88), rgba(6,28,12,0.82)); border-color:#3fce5e;
+              box-shadow:inset 0 0 6px rgba(90,255,120,0.3); }
+  .seed.hum .seedname { color:#a8ffb8; }
+  .seed.hum img { filter:drop-shadow(0 0 2px rgba(90,255,120,0.75)); }
+  .seed.hum.sel { border-color:#ffe066; background:linear-gradient(90deg, rgba(24,100,42,0.92), rgba(10,46,20,0.88));
+                  box-shadow:0 0 6px rgba(90,255,120,0.65), inset 0 0 6px rgba(255,230,120,0.3); }
   .seed img { width:30px; height:24px; object-fit:contain; image-rendering:pixelated; flex:0 0 30px; }
   .seedinfo { display:flex; flex-direction:column; line-height:1.15; min-width:0; }
   .seedname { color:#bfe9cd; font-size:0.5rem; letter-spacing:1px; }
@@ -9680,6 +9692,7 @@ function updatePortales(dt){
     const e = enemies[i];
     if (e.type !== 'portalM' || !e.dead || e._cerrado) continue;
     e._cerrado = true;
+    portalesM.cerrados = (portalesM.cerrados || 0) + 1;   // al segundo portal cerrado, suena PLANETA ROJO
     portalesM.x = e.px; portalesM.y = e.py;
     boomNuevo(e.px, e.py - 50, 30, 170, 0.6, 0.6, true, true);
     addParticles(e.px, e.py - 60, '#f0d8ff', 40, 300); addParticles(e.px, e.py - 60, '#8a3aff', 30, 220);
@@ -12096,6 +12109,7 @@ function updatePortalesInf(dt){
     const e = enemies[i];
     if (e.type !== 'portalI' || !e.dead || e._cerrado) continue;
     e._cerrado = true;
+    P.cerrados = (P.cerrados || 0) + 1;                   // a la segunda grieta cerrada, suena LO ÚNICO QUE TEMEN
     P.x = e.px; P.y = e.py;
     boomNuevo(e.px, e.py - 50, 30, 170, 0.6, 0.6, true, true);
     addParticles(e.px, e.py - 60, '#ffd27a', 40, 300); addParticles(e.px, e.py - 60, '#c81a0a', 30, 220);
@@ -12351,6 +12365,13 @@ function p2Todo(){
 // Unidades del infierno: las deformadas y las criaturas propias del castigo.
 function p2EsInfernal(u){
   return !!(u.deforme || u.especial === 'portalesInf' || u.especial === 'horda' || u.type === 'amalgama' || u.type === 'desesperacion');
+}
+// El bando de cada unidad para el selector: rojo lo infernal, celeste lo alienígena, verde lo humano.
+var P2_ALIENIGENA = { tripode:1, crias:1, kaiyin:1, portalesAlien:1 };
+function p2Faccion(u){
+  if (p2EsInfernal(u)) return 'inf';
+  if (P2_ALIEN.indexOf(u) >= 0 || P2_ALIENIGENA[u.type] || u.especial === 'portales') return 'ali';
+  return 'hum';
 }
 function p2LanzaPortales(u){
   if (u.especial === 'portales'){ lanzaPortales(true); return true; }
@@ -15080,13 +15101,13 @@ function updateMegabot(e, dt, a, ang){
       break;
     }
     case 'incCarga': {
-      e.ft -= dt; e.incA = giraHacia(e.incA, ang, 2.2*dt); e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
+      e.ft -= dt; e.incA = giraHacia(e.incA, ang, 1.7*dt); e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
       if (Math.random() < 0.7){ const p = mbPecho(e); addParticles(p.x + rand(-50, 50), p.y + rand(-40, 40), '#ffb43a', 1, 40); }
       if (e.ft <= 0){ e.fase = 'incinera'; e.ft = MB_INC_T*(e.roto ? 1.25 : 1); e.incTick = 0; sfxEn('incinera', e.x, e.y); sfxEn('bigboom', e.x, e.y, 0.5); shake(10, 0.3); }
       break;
     }
     case 'incinera': {
-      e.ft -= dt; e.incA = giraHacia(e.incA, ang, (e.roto ? 0.95 : 0.7)*dt); e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
+      e.ft -= dt; e.incA = giraHacia(e.incA, ang, (e.roto ? 0.68 : 0.5)*dt);   // barre despacio e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
       megaIncinera(e, dt);
       if (e.ft <= 0){ e.fase = 'enfria'; e.ft = 1.15; sfxEn('silbido', e.x, e.y, 0.6); }
       break;
@@ -15610,7 +15631,7 @@ function drawMegaEfectos(){
     ctx.save();
     conePath(so.x, so.y, a, L*0.97, MB_INC_AP*0.92, true);
     ctx.globalAlpha = 0.24; ctx.fillStyle = '#ff5a12'; ctx.fill(); ctx.globalAlpha = 1;
-    pintaFuegoBolas(ctx, so.x, so.y, a, L, MB_INC_AP, gameTime + (e.id || 0)*0.41, 1, false);
+    pintaFuegoBolas(ctx, so.x, so.y, a, L, MB_INC_AP, gameTime*0.72 + (e.id || 0)*0.41, 1, false);   // el fuego avanza algo más lento
     ctx.restore();
   }
 }
@@ -15618,6 +15639,211 @@ function drawMegaEfectos(){
 function damageEnemy(e, dmg, fx, fy){
   if (e && e.type === 'megabot' && !e.dead) dmg = megaFiltraDano(e, dmg, fx, fy);
   return damageEnemyBase(e, dmg, fx, fy);
+}
+
+// ================= MÁQUINA ABERRANTE: DISPAROS CON MÁS PEGADA =================
+// Fogonazos en estrella, trazadoras con brillo, casquillos que saltan y rebotan,
+// chispas y polvo donde pega cada bala, la escopeta con su llamarada en abanico
+// y un aro de humo, y los cohetes con estela de fuego, chorro trasero al salir
+// y una explosión con onda expansiva y metralla. Todo es solo vista y sonido:
+// el daño de cada arma no cambia.
+var maqFx = [];
+var MAQFX_MAX = 220;
+function maqFxPon(o){ if (maqFx.length >= MAQFX_MAX) maqFx.shift(); maqFx.push(o); }
+// Al disparar: tipo 'raf' (ráfaga), 'mini' (minigun), 'esc' (escopeta) o 'coh' (cohete).
+function maqFxDisparo(x, y, a, tipo){
+  const ca = Math.cos(a), sa = Math.sin(a), sob = maqSob();
+  if (tipo === 'esc'){
+    maqFxPon({ k:'fogon', x: x + ca*10, y: y + sa*7, a, t:0, max:0.1, sz:46, abanico:1, sob });
+    maqFxPon({ k:'aro', x: x + ca*22, y: y + sa*15, a, t:0, max:0.45, sz:30 });
+    for (let i = 0; i < 7; i++){ const b = a + rand(-0.5, 0.5), v = rand(260, 520);
+      maqFxPon({ k:'chispa', x: x + ca*12, y: y + sa*8, vx: Math.cos(b)*v, vy: Math.sin(b)*v, t:0, max: rand(0.12, 0.24), col: Math.random() < 0.5 ? '#ffd27b' : '#fff3d0' }); }
+    maqFxCasquillo(x, y, a, '#c8281e', 1.5);
+    // a quemarropa, el golpe se nota: congela un instante si hay alguien en el cono
+    let cerca = false;
+    for (let i = 0; i < enemies.length && !cerca; i++){ const e = enemies[i];
+      if (e.dead || e.held) continue;
+      const dx = e.x - player.x, dy = e.y - player.y, d = Math.hypot(dx, dy);
+      if (d < 120 && Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a), Math.cos(Math.atan2(dy, dx) - a))) < 0.6) cerca = true; }
+    if (cerca){ hitstop(0.04); shake(10, 0.16); } else shake(7, 0.13);
+    sfxEn('boom', x, y, 0.32);
+  } else if (tipo === 'coh'){
+    maqFxPon({ k:'fogon', x: x + ca*8, y: y + sa*6, a, t:0, max:0.09, sz:30, sob });
+    for (let i = 0; i < 9; i++){ const b = a + Math.PI + rand(-0.45, 0.45), v = rand(120, 300);      // el chorro de atrás
+      maqFxPon({ k:'humo', x: x - ca*6, y: y - sa*4, vx: Math.cos(b)*v, vy: Math.sin(b)*v, t:0, max: rand(0.45, 0.8), sz: rand(7, 12) }); }
+    maqFxPon({ k:'fogon', x: x - ca*14, y: y - sa*10, a: a + Math.PI, t:0, max:0.08, sz:22, sob });
+    shake(4, 0.1);
+    sfxEn('whoosh', x, y, 0.6);
+  } else {
+    maqFxPon({ k:'fogon', x: x + ca*4, y: y + sa*3, a, t:0, max: tipo === 'mini' ? 0.045 : 0.055, sz: tipo === 'mini' ? 20 : 17, sob, giro: Math.random()*Math.PI });
+    if (Math.random() < 0.75) maqFxCasquillo(x, y, a, '#e8b23a', 1);
+    shake(tipo === 'mini' ? 2.2 : 1.6, 0.05);
+  }
+}
+// Un casquillo que sale disparado hacia atrás y a un lado, rebota y se queda un momento en el suelo.
+function maqFxCasquillo(x, y, a, col, tam){
+  const lado = Math.cos(a) >= 0 ? -1 : 1, b = a + Math.PI*0.5*lado + rand(-0.4, 0.4) + Math.PI*0.15, v = rand(90, 170);
+  maqFxPon({ k:'casq', x, y: player.y, z: player.y - y, vx: Math.cos(b)*v - Math.cos(a)*40, vy: Math.sin(b)*v*0.5, vz: rand(120, 190), rot: Math.random()*6, vr: rand(-22, 22),
+             t:0, max: 1.4, col, tam, bota: 0 });
+}
+// Donde pega una bala: chispas (metal), salpicón (carne) o polvo (muro).
+function maqFxImpacto(x, y, vx, vy, tipo, grande){
+  const a = Math.atan2(vy, vx) + Math.PI, n = grande ? 6 : 3;
+  const cols = tipo === 'carne' ? ['#ffe9b8', '#ffffff'] : tipo === 'muro' ? ['#c8c0b0', '#ffd27b'] : ['#fff3d0', '#ffd27b'];
+  for (let i = 0; i < n; i++){ const b = a + rand(-0.9, 0.9), v = rand(120, 300);
+    maqFxPon({ k:'chispa', x, y, vx: Math.cos(b)*v, vy: Math.sin(b)*v, t:0, max: rand(0.08, 0.18), col: cols[i % 2] }); }
+  maqFxPon({ k:'flash', x, y, t:0, max: grande ? 0.09 : 0.06, sz: grande ? 18 : 11 });
+  if (tipo === 'muro') maqFxPon({ k:'humo', x, y, vx: Math.cos(a)*40, vy: Math.sin(a)*40 - 20, t:0, max:0.5, sz:6 });
+}
+// La explosión del cohete: onda, fogonazo, metralla y humo que sube.
+function maqFxExplosion(x, y, R){
+  maqFxPon({ k:'onda', x, y, t:0, max:0.32, sz: R*1.15 });
+  maqFxPon({ k:'flash', x, y: y - 8, t:0, max:0.12, sz: R*0.9 });
+  for (let i = 0; i < 12; i++){ const b = Math.random()*Math.PI*2, v = rand(220, 520);
+    maqFxPon({ k:'chispa', x, y: y - 8, vx: Math.cos(b)*v, vy: Math.sin(b)*v*0.7, t:0, max: rand(0.2, 0.42), col: Math.random() < 0.5 ? '#ffb03a' : '#fff0c0', gordo:1 }); }
+  for (let i = 0; i < 6; i++){ const b = Math.random()*Math.PI*2, v = rand(30, 90);
+    maqFxPon({ k:'humo', x: x + Math.cos(b)*R*0.3, y: y + Math.sin(b)*R*0.2, vx: Math.cos(b)*v, vy: Math.sin(b)*v*0.5 - 40, t:0, max: rand(0.7, 1.1), sz: rand(12, 20), oscuro:1 }); }
+  shake(11, 0.25); hitstop(0.03);
+}
+// La estela del cohete en vuelo: fuego que se apaga y humo detrás.
+function maqFxEstela(p){
+  const l = Math.hypot(p.vx, p.vy) || 1, ux = p.vx/l, uy = p.vy/l;
+  maqFxPon({ k:'brasa', x: p.x - ux*16 + rand(-2, 2), y: p.y - uy*16 + rand(-2, 2), vx: -ux*60 + rand(-20, 20), vy: -uy*60 + rand(-20, 20), t:0, max: rand(0.12, 0.22), sz: rand(4, 7) });
+}
+function updateMaqFx(dt){
+  for (let i = maqFx.length - 1; i >= 0; i--){
+    const f = maqFx[i];
+    f.t += dt;
+    if (f.t >= f.max){ maqFx.splice(i, 1); continue; }
+    if (f.k === 'casq'){
+      f.x += f.vx*dt; f.y += f.vy*dt; f.rot += f.vr*dt;
+      if (f.z > 0 || f.vz > 0){ f.vz -= 620*dt; f.z += f.vz*dt;
+        if (f.z <= 0){ f.z = 0; if (f.bota < 1 && f.vz < -60){ f.vz = -f.vz*0.35; f.bota++; f.vr *= 0.5; if (Math.random() < 0.3) sfxEn('ui', f.x, f.y, 0.12); } else { f.vz = 0; f.vx *= 0.2; f.vy *= 0.2; f.vr = 0; } } }
+      else { f.vx *= 0.9; f.vy *= 0.9; }
+    } else if (f.vx !== undefined){
+      f.x += f.vx*dt; f.y += f.vy*dt;
+      const fr = f.k === 'humo' ? 0.92 : 0.86; f.vx *= Math.pow(fr, dt*60); f.vy *= Math.pow(fr, dt*60);
+      if (f.k === 'humo') f.vy -= 30*dt;
+    }
+  }
+}
+function drawMaqFx(){
+  if (!maqFx.length) return;
+  ctx.save();
+  // casquillos y humo: sin sumar luz
+  for (const f of maqFx){
+    const s = S(f.x, f.y), k = f.t/f.max;
+    if (f.k === 'casq'){
+      ctx.globalAlpha = k > 0.7 ? (1 - k)/0.3 : 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(s.x - 2, s.y, 4, 1.5);
+      ctx.save(); ctx.translate(s.x, s.y - f.z); ctx.rotate(f.rot);
+      const w = 5*f.tam, h = 2.2*f.tam;
+      ctx.fillStyle = '#1a1206'; ctx.fillRect(-w/2 - 0.6, -h/2 - 0.6, w + 1.2, h + 1.2);
+      ctx.fillStyle = f.col; ctx.fillRect(-w/2, -h/2, w, h);
+      ctx.fillStyle = f.tam > 1 ? '#e8c060' : '#fff0b0'; ctx.fillRect(-w/2, -h/2, f.tam > 1 ? w*0.3 : w, f.tam > 1 ? h : h*0.35);
+      ctx.restore();
+    } else if (f.k === 'humo'){
+      const r = f.sz*(1 + k*1.6);
+      ctx.globalAlpha = (1 - k)*(f.oscuro ? 0.5 : 0.38);
+      ctx.fillStyle = f.oscuro ? '#3a3632' : '#b8b4ac';
+      ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2); ctx.fill();
+    } else if (f.k === 'aro'){
+      const a = f.a, r = f.sz*(0.4 + k*1.4);
+      ctx.globalAlpha = (1 - k)*0.55; ctx.strokeStyle = '#d8d2c8'; ctx.lineWidth = 5*(1 - k) + 1;
+      ctx.beginPath(); ctx.ellipse(s.x + Math.cos(a)*k*30, s.y + Math.sin(a)*k*20, r, r*0.55, a, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+  // fuego, chispas y destellos: sumando luz
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const f of maqFx){
+    const s = S(f.x, f.y), k = f.t/f.max;
+    if (f.k === 'fogon'){
+      const r = f.sz*(1 - k*0.4), al = 1 - k;
+      ctx.globalAlpha = al*0.9; ctx.drawImage(centBrillo(f.sob ? '#ff7a3a' : '#ffc45a'), s.x - r, s.y - r, r*2, r*2);
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(f.a);
+      if (f.abanico){                                                    // la escopeta: una llamarada en abanico
+        for (const [L, w, c, aa] of [[r*1.6, r*0.75, '#ff7a1a', 0.75], [r*1.15, r*0.45, '#ffd27b', 0.9], [r*0.7, r*0.22, '#fffbe8', 1]]){
+          ctx.globalAlpha = al*aa; ctx.fillStyle = c;
+          ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(L*0.85, -w); ctx.quadraticCurveTo(L*1.1, 0, L*0.85, w); ctx.closePath(); ctx.fill();
+        }
+      } else {                                                           // estrella de cuatro puntas, girada al azar
+        ctx.globalAlpha = al; ctx.fillStyle = '#fff6d0';
+        ctx.beginPath(); ctx.moveTo(0, -r*0.18); ctx.lineTo(r*1.25, 0); ctx.lineTo(0, r*0.18); ctx.lineTo(-r*0.2, 0); ctx.closePath(); ctx.fill();
+        ctx.rotate(f.giro || 0.9); ctx.globalAlpha = al*0.75; ctx.fillStyle = '#ffb43a';
+        ctx.beginPath(); ctx.moveTo(0, -r*0.5); ctx.lineTo(r*0.12, 0); ctx.lineTo(0, r*0.5); ctx.lineTo(-r*0.12, 0); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    } else if (f.k === 'chispa'){
+      const v = Math.hypot(f.vx, f.vy), L = Math.min(f.gordo ? 22 : 12, v*0.03) + 2;
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = f.gordo ? 2.6 : 1.6;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - f.vx/(v || 1)*L, s.y - f.vy/(v || 1)*L); ctx.stroke();
+    } else if (f.k === 'flash'){
+      const r = f.sz*(0.6 + k*0.8);
+      ctx.globalAlpha = (1 - k)*0.95; ctx.drawImage(centBrillo('#fff0c0'), s.x - r, s.y - r, r*2, r*2);
+    } else if (f.k === 'brasa'){
+      const r = f.sz*(1 - k*0.6);
+      ctx.globalAlpha = (1 - k)*0.9; ctx.drawImage(centBrillo(k < 0.4 ? '#ffd27b' : '#ff6a1a'), s.x - r*1.6, s.y - r*1.6, r*3.2, r*3.2);
+    } else if (f.k === 'onda'){
+      const r = f.sz*(0.25 + k*0.85);
+      ctx.globalAlpha = (1 - k)*0.8; ctx.strokeStyle = '#ffe0a0'; ctx.lineWidth = 7*(1 - k) + 1.5;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, r, r*0.6, 0, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+// Las balas y los cohetes de la máquina, con más vida que antes.
+function maqDibujaProy(p, s){
+  if (p.k === 'bala'){
+    const l = Math.hypot(p.vx, p.vy) || 1, ux = p.vx/l, uy = p.vy/l;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    if (p.perd){                                                         // perdigón al rojo, con su estela corta
+      const c = p.sob ? '#ff6a2a' : '#ff9a2a';
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = c; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*14, s.y - uy*14); ctx.lineTo(s.x + ux*2, s.y + uy*2); ctx.stroke();
+      ctx.globalAlpha = 0.95; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*10, s.y - uy*10); ctx.lineTo(s.x + ux*2, s.y + uy*2); ctx.stroke();
+      ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*4, s.y - uy*4); ctx.lineTo(s.x + ux*2, s.y + uy*2); ctx.stroke();
+    } else {                                                             // trazadora: halo, cuerpo y punta blanca
+      const c = p.sob ? '#ff7a3a' : '#ffc84a', L = p.sob ? 26 : 22;
+      ctx.globalAlpha = 0.3; ctx.strokeStyle = c; ctx.lineWidth = p.sob ? 8 : 6.5;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*L, s.y - uy*L); ctx.lineTo(s.x + ux*3, s.y + uy*3); ctx.stroke();
+      ctx.globalAlpha = 0.9; ctx.lineWidth = p.sob ? 3 : 2.4;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*L*0.8, s.y - uy*L*0.8); ctx.lineTo(s.x + ux*3, s.y + uy*3); ctx.stroke();
+      ctx.strokeStyle = '#fffdf0'; ctx.lineWidth = 1.4; ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(s.x - ux*7, s.y - uy*7); ctx.lineTo(s.x + ux*3, s.y + uy*3); ctx.stroke();
+    }
+    ctx.restore();
+    return true;
+  }
+  if (p.k === 'cohete'){
+    const a = Math.atan2(p.vy, p.vx), f = 0.75 + Math.random()*0.5;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85;
+    ctx.drawImage(centBrillo('#ff9a3a'), s.x - Math.cos(a)*20 - 16, s.y - Math.sin(a)*20 - 16, 32, 32);
+    ctx.translate(s.x, s.y); ctx.rotate(a);
+    for (const [L, w, c] of [[26*f, 4.5, '#ff6a1a'], [17*f, 3, '#ffd27b'], [9*f, 1.6, '#fffbe8']]){         // la llama del motor
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-15, -w); ctx.lineTo(-15 - L, 0); ctx.lineTo(-15, w); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    const cuerpo = p.sob ? '#7a1f14' : '#3c4450', luz = p.sob ? '#ff6a3a' : '#d4dde6';
+    ctx.fillStyle = '#07090c'; ctx.fillRect(-16, -4.6, 25, 9.2);
+    ctx.fillStyle = cuerpo; ctx.fillRect(-15, -3.6, 23, 7.2);
+    ctx.fillStyle = luz; ctx.fillRect(-13, -3.6, 19, 2);
+    ctx.fillStyle = '#ffb81c'; ctx.fillRect(-4, -3.6, 2.4, 7.2);                       // la franja
+    ctx.fillStyle = '#07090c'; ctx.beginPath(); ctx.moveTo(8, -4.6); ctx.lineTo(16, 0); ctx.lineTo(8, 4.6); ctx.fill();
+    ctx.fillStyle = '#e03a2a'; ctx.beginPath(); ctx.moveTo(8, -3.6); ctx.lineTo(14.2, 0); ctx.lineTo(8, 3.6); ctx.fill();
+    ctx.fillStyle = '#ff9a8a'; ctx.fillRect(8.5, -2.6, 2.4, 1.2);
+    ctx.fillStyle = '#07090c';                                                          // las aletas
+    ctx.beginPath(); ctx.moveTo(-15, -3.6); ctx.lineTo(-19, -8.5); ctx.lineTo(-10, -3.6); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-15, 3.6); ctx.lineTo(-19, 8.5); ctx.lineTo(-10, 3.6); ctx.fill();
+    ctx.fillStyle = cuerpo;
+    ctx.beginPath(); ctx.moveTo(-14.5, -3.6); ctx.lineTo(-17.6, -7.2); ctx.lineTo(-11, -3.6); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-14.5, 3.6); ctx.lineTo(-17.6, 7.2); ctx.lineTo(-11, 3.6); ctx.fill();
+    ctx.restore();
+    return true;
+  }
+  return false;
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -16022,7 +16248,7 @@ function resetGame(){
     vil._sangre.length = 0; vil.manos = 0; vil.aterrizaT = 0; vil.punchT = 0; }
   if (typeof draReset === 'function') draReset();
   maqReset(); magReset(); borReset();
-  proyJ.length = 0; grietas.length = 0; zombis.length = 0; chatarra.length = 0; quemaduras.length = 0; restosAuto.length = 0; caidasAero.length = 0; congelados.clear(); proyRed.length = 0; limpiaJefes2(); limpiaAlien();
+  proyJ.length = 0; maqFx.length = 0; grietas.length = 0; zombis.length = 0; chatarra.length = 0; quemaduras.length = 0; restosAuto.length = 0; caidasAero.length = 0; congelados.clear(); proyRed.length = 0; limpiaJefes2(); limpiaAlien();
   if (typeof isVil === 'function' && isDra()){
     vil.intro = 1; vil.introY = player.y;
     // antes de bajar, su sombra gigante da vueltas sobre el sitio (al
@@ -25706,7 +25932,8 @@ function updateBossMusic(dt){
   if (!cual && refz) cual = 'refuerzos';
   if (!cual && portalesM) cual = 'tripode';
   if (portalesI) cual = '_castigo';
-  const nuevo = cual === '_castigo' ? INFIERNO_TRACK : cual ? BOSS_TRACKS[cual] : null;
+  if (portalesM && portalesM.cerrados >= 2) cual = '_rojo';            // segundo portal alien cerrado: PLANETA ROJO
+  const nuevo = cual === '_rojo' ? ALIEN_TRACK : cual === '_castigo' ? (portalesI.cerrados >= 2 ? INFIERNO_TRACK2 : INFIERNO_TRACK) : cual ? BOSS_TRACKS[cual] : null;
   if (nuevo !== bossTrack){ bossTrack = nuevo; retuneMusic(); }
   const base = pistaBase();
   if (base !== updateBossMusic.ultima){ updateBossMusic.ultima = base; retuneMusic(); }
@@ -28279,7 +28506,7 @@ function construyeP2Seeds(sigImgs){
   cont.innerHTML = P2_UNITS.map(u=>{
     const ic = iconoUnidadP2(u);
     const img = ic ? `<img src="${ic}" alt="">` : '';
-    return `<div class="seed${p2EsInfernal(u) ? ' inf' : ''}">
+    return `<div class="seed ${p2Faccion(u)}">
       ${img}<span class="seedinfo"><span class="seedname">${u.name}</span>
       <span class="seedcost">◈ ${u.cost}</span></span>
       <span class="seedcool" style="display:none"></span></div>`;
@@ -37598,6 +37825,7 @@ function updateProyJ(dt){
       continue;
     }
     if (p.k === 'cohete' && Math.random() < 0.8) addSmoke(p.x - p.vx*0.02, p.y - p.vy*0.02);
+    if (p.k === 'cohete'){ maqFxEstela(p); maqFxEstela(p); }
     // pasos cortos: a 900 px/s una bala atravesaría a un soldado de un salto
     const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy)*dt / 14));
     let fin = false;
@@ -37607,7 +37835,7 @@ function updateProyJ(dt){
       if (p.k === 'cohete'){
         const llego = Math.hypot(p.tx - p.x, p.ty - p.y) < 16;
         if (llego || proyJBlanco(p, 6) || proyJAuto(p, 4) || proyJMuro(p)){
-          explotaPropia(p.x, p.y, p.R, p.dmg); fin = true;
+          explotaPropia(p.x, p.y, p.R, p.dmg); maqFxExplosion(p.x, p.y, p.R); fin = true;
         }
         continue;
       }
@@ -37615,6 +37843,7 @@ function updateProyJ(dt){
       if (t){
         const jf = JEFES[t.type] ? 0.8 : 1;
         porJugador(()=> damageEnemy(t, p.dmg*jf, p.x, p.y));
+        maqFxImpacto(p.x, p.y, p.vx, p.vy, (t.person || t.kind === 'civ') ? 'carne' : 'metal', !!p.perd);
         if (p.perd && !t.dead && t.person){                    // perdigón: lo echa para atrás
           const l = Math.hypot(p.vx, p.vy) || 1;
           t.stunT = Math.max(t.stunT || 0, 0.45); t.stunVx = p.vx/l*MAQ_ESC_EMP; t.stunVy = p.vy/l*MAQ_ESC_EMP;
@@ -37622,12 +37851,12 @@ function updateProyJ(dt){
         fin = true; break;
       }
       const c = proyJAuto(p, 2);
-      if (c){ danaAuto(c, p.dmg*0.7); addParticles(p.x, p.y, '#ffd27b', 3, 70); fin = true; break; }
+      if (c){ danaAuto(c, p.dmg*0.7); addParticles(p.x, p.y, '#ffd27b', 3, 70); maqFxImpacto(p.x, p.y, p.vx, p.vy, 'metal', !!p.perd); fin = true; break; }
       const b = proyJMuro(p);
-      if (b){ porJugador(()=> damageBuilding(b, p.dmg*(p.perd ? 0.5 : 0.25))); addParticles(p.x, p.y, '#9aa6ad', 2, 60); fin = true; break; }
+      if (b){ porJugador(()=> damageBuilding(b, p.dmg*(p.perd ? 0.5 : 0.25))); addParticles(p.x, p.y, '#9aa6ad', 2, 60); maqFxImpacto(p.x, p.y, p.vx, p.vy, 'muro', !!p.perd); fin = true; break; }
     }
     if (fin || p.t <= 0 || p.x < -50 || p.y < -50 || p.x > WORLD_W + 50 || p.y > WORLD_H + 50){
-      if (!fin && p.k === 'cohete') explotaPropia(p.x, p.y, p.R, p.dmg);
+      if (!fin && p.k === 'cohete'){ explotaPropia(p.x, p.y, p.R, p.dmg); maqFxExplosion(p.x, p.y, p.R); }
       proyJ.splice(i, 1);
     }
   }
@@ -37635,6 +37864,7 @@ function updateProyJ(dt){
 function drawProyJ(lista){
   for (const p of lista){
     const s = S(p.x, p.y);
+    if (maqDibujaProy(p, s)) continue;
     if (p.k === 'bala'){
       const l = Math.hypot(p.vx, p.vy) || 1, ux = p.vx/l, uy = p.vy/l;
       if (p.perd){                                                       // perdigón: corto, gordo y al rojo
@@ -37869,7 +38099,7 @@ function maqDisparo(dt, ap){
         const a = ap.a + rand(-0.1, 0.1), m = maqBoca(ap.a);
         proyJ.push({ k:'bala', x:m.x, y:m.y, vx:Math.cos(a)*MAQ_BALA_V, vy:Math.sin(a)*MAQ_BALA_V,
                      t:MAQ_BALA_T, dmg: MAQ_BALA_DMG*MAQ_SOB*MAQ_MINI_DMG, sob:1 });
-        maq.retroceso = 0.7; maq.fogon = 0.05;
+        maq.retroceso = 0.7; maq.fogon = 0.05; maqFxDisparo(m.x, m.y, ap.a, 'mini');
         sfx('rafaga');
       }
     } else maq.rafT = 0;
@@ -37885,7 +38115,7 @@ function maqDisparo(dt, ap){
         const lat = rand(-5, 5);                                       // y no todas por el mismo agujero
         proyJ.push({ k:'bala', x:m.x + vx*atraso - Math.sin(ap.a)*lat, y:m.y + vy*atraso + Math.cos(ap.a)*lat, vx, vy,
                      t:MAQ_BALA_T - atraso, dmg: maq.rafDmg, sob: sob ? 1 : 0 });
-        maq.retroceso = 1; maq.fogon = 0.06;
+        maq.retroceso = 1; maq.fogon = 0.06; maqFxDisparo(m.x, m.y, ap.a, 'raf');
         sfx('rafaga');
         if (!maq.rafN) maq.disCd = MAQ_RAF_CD*(sob ? 0.7 : 1);
       }
@@ -37905,7 +38135,7 @@ function maqDisparo(dt, ap){
       const a = Math.atan2(ty - m.y, tx - m.x);
       proyJ.push({ k:'cohete', x:m.x, y:m.y, vx:Math.cos(a)*MAQ_COH_V, vy:Math.sin(a)*MAQ_COH_V, t:1.6,
                    tx, ty, R: MAQ_COH_R*(sob ? 1.35 : 1), dmg: MAQ_COH_DMG*(sob ? MAQ_SOB : 1), sob: sob ? 1 : 0 });
-      maq.retroceso = 1.6; maq.fogon = 0.1;
+      maq.retroceso = 1.6; maq.fogon = 0.1; maqFxDisparo(m.x, m.y, a, 'coh');
       addParticles(m.x, m.y, '#cfd6dd', 6, 90);
       sfx('cohete');
     }
@@ -38030,7 +38260,7 @@ function maqEscopetazo(ap){
     proyJ.push({ k:'bala', x:ox, y:oy, vx:Math.cos(a)*v, vy:Math.sin(a)*v, t:MAQ_ESC_T*rand(0.9, 1.12),
                  dmg, sob: sob ? 1 : 0, perd:1 });
   }
-  maq.retroceso = 2.8; maq.fogon = 0.12; maq.escT = 0.55;
+  maq.retroceso = 2.8; maq.fogon = 0.12; maq.escT = 0.55; maqFxDisparo(m.x, m.y, ap.a, 'esc');
   player.vx -= Math.cos(ap.a)*140; player.vy -= Math.sin(ap.a)*140;      // la culata empuja
   addParticles(m.x + Math.cos(ap.a)*14, m.y + Math.sin(ap.a)*14, '#ffd27b', 10, 210);
   addSmoke(m.x + Math.cos(ap.a)*18, m.y + Math.sin(ap.a)*18);
@@ -49586,7 +49816,7 @@ function draw(){
   drawCallejonesAire();
   drawDraSombraIntro();                      // cae desde el cielo: sobre tejados y todo
   drawBorosEfectos(); drawRivPunos();
-  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed);
+  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed); drawMaqFx();
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
@@ -51395,7 +51625,7 @@ function pasoBucle(t){
     const vidaIntro = vil.intro ? hp : -1;          // cualquier personaje, mientras entra
     { const px0 = player.x, py0 = player.y; updatePlayer(dt); frenaJugador(px0, py0); leyEmpuja(dt); }
     edifPreparaAdelante(); updateSalenVecinos(dt);
-    updateProyJ(dt); updateCongelados(dt);
+    updateProyJ(dt); updateMaqFx(dt); updateCongelados(dt);
     updateCivilians(dt); updateCars(dt); updateTrees(dt); updateRam(dt); updateThrown(dt); updateCiudadViva(dt);
     Online.culpaInv = false;
     updateVS(dt);
