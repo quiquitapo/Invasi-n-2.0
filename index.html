@@ -8313,6 +8313,7 @@ function updateCiudadViva(dt){
     updateZoomLugar(dt);
     updatePortales(dt);
     updateLluviaMarciana(dt);
+    updateMegaExtra(dt);
     updatePortalesInf(dt);
   } catch(e){ console.error('ciudad viva', e); }
 }
@@ -14233,6 +14234,1168 @@ function drawCentDialogo(){
   ctx.restore();
 }
 
+// ================= CENTURIÓN: ANIMACIÓN, ESTELAS Y GOLPES MÁS LEGIBLES =================
+// El mismo guardián, con más vida: se inclina hacia donde vuela, se agacha
+// antes de embestir y se estira en el puñetazo, deja estelas de sí mismo en
+// los movimientos rápidos, sus propulsores son llamas de verdad que se
+// orientan con el vuelo, y cada ataque se ve venir: la energía se le junta en
+// el reactor, el cañón o las palmas antes de soltarla, y el puño revienta el
+// aire al golpear.
+var CENT_RAPIDAS = { embiste:1, agarre:1, golpe:1 };
+var CENT_CARGAS = { corteCarga:1.9, hieloCarga:1.45, sonicoCarga:1.25, levantaCarga:1.0, dobleAviso:1.3, giroCarga:1.0, transforma:1.8 };
+function centPoseDe(e){
+  const f = e.fase;
+  return (f === 'minigun' || f === 'hieloCarga' || f === 'hielo' || f === 'dobleAviso' || f === 'dobleRayo' || f === 'giro') ? 'dispara'
+       : (f === 'corteCarga' || f === 'corte' || f === 'transforma' || f === 'edifAlza' || f === 'edifLanza') ? 'carga'
+       : f === 'golpeApunta' ? 'puno0'
+       : f === 'agarre' ? (e.roto ? 'agarra' : 'puno1')
+       : f === 'golpe' ? 'puno1'
+       : (f === 'sonicoCarga' || f === 'sonico') ? 'sonico'
+       : (f === 'levantaCarga' || f === 'levanta') ? 'levanta'
+       : (f === 'embiste' || f === 'embisteAviso') ? 'embiste' : 'vuela';
+}
+// Silueta teñida de un color (para las estelas), una por fotograma y color.
+var _centTinte = new WeakMap();
+function centTinte(c, col){
+  let m = _centTinte.get(c);
+  if (!m){ m = {}; _centTinte.set(c, m); }
+  if (m[col]) return m[col];
+  const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+  const g = t.getContext('2d'); g.drawImage(c, 0, 0);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = col; g.globalAlpha = 0.85; g.fillRect(0, 0, t.width, t.height);
+  return (m[col] = t);
+}
+// Lo que se calcula en el paso del juego: velocidad, cambios de fase y estelas.
+function updateCenturion(e, dt, a, ang){
+  const x0 = e.x, y0 = e.y, f0 = e.fase;
+  updateCenturionBase(e, dt, a, ang);
+  if (e.dead || !dt) return;
+  const vx = (e.x - x0)/dt, vy = (e.y - y0)/dt, k = Math.min(1, dt*10);
+  e._cvx = (e._cvx || 0) + (vx - (e._cvx || 0))*k; e._cvy = (e._cvy || 0) + (vy - (e._cvy || 0))*k;
+  if (e.fase !== f0){ e._faseT0 = gameTime; centFaseNueva(e, f0); }
+  if (e._faseT0 === undefined) e._faseT0 = gameTime;
+  // estelas: copias de sí mismo en los movimientos rápidos
+  const rapido = CENT_RAPIDAS[e.fase] || Math.hypot(e._cvx, e._cvy) > 520;
+  e._ghT = (e._ghT || 0) - dt;
+  if (!e._gh) e._gh = [];
+  if (rapido && e._ghT <= 0){
+    e._ghT = 0.035;
+    e._gh.push({ x: e.x, y: e.y, alt: e.alt || 0, t: gameTime, pose: centPoseDe(e), fd: e.facing < 0 ? -1 : 1, f2: !!e.roto });
+    if (e._gh.length > 7) e._gh.shift();
+  }
+  while (e._gh.length && gameTime - e._gh[0].t > 0.24) e._gh.shift();
+  // polvo levantado al pasar rasante
+  if (rapido && (e.alt || 0) < 40 && Math.random() < 0.5) addParticles(e.x + rand(-20, 20), e.y + 6, '#b8b0a2', 1, 70);
+}
+// Al empezar cada fase: el gesto que la anuncia.
+function centFaseNueva(e, antes){
+  const f2 = !!e.roto, col = f2 ? '#ffb4a0' : '#c8f8ff';
+  if (e.fase === 'golpe'){
+    const a = e.pA || 0, d = (f2 ? 70 : 62)*CENT_ESC;
+    const fx = e.x + Math.cos(a)*d, fy = e.y - (e.alt || 0)*0.4 - 40 + Math.sin(a)*d*0.6;
+    kaiOndas.push({ x: fx, y: fy, t: 0, max: 0.32, R: f2 ? 120 : 95, col });
+    addParticles(fx, fy, '#ffffff', 10, 260); addParticles(fx, fy, col, 10, 200);
+    windRings.push({ x: fx, y: fy, ang: a, r: 14, life: 0.3, max: 0.3 });
+    shake(7, 0.14);
+  } else if (e.fase === 'embiste' || (e.fase === 'agarre' && antes !== 'agarre')){
+    const a = e.fase === 'agarre' ? (e.agA || 0) : (e.eA || 0);
+    sonicBoom(e.x, e.y - (e.alt || 0) - 40, a);
+    anilloPolvo(e.x, e.y + 8, 70, 12, '#a89e8e');
+  } else if (e.fase === 'corte' || e.fase === 'hielo' || e.fase === 'sonico' || e.fase === 'dobleRayo'){
+    const p = e.fase === 'hielo' ? centCanon(e) : { x: e.x, y: e.y - (e.alt || 0) - 60 };
+    kaiOndas.push({ x: p.x, y: p.y, t: 0, max: 0.28, R: 70, col: e.fase === 'hielo' ? '#bff0ff' : col });
+  }
+}
+// ---- dibujo ----
+function drawCenturion(e){
+  const s = S(e.x, e.y), E = CENT_ESC, t = e.anim || 0, fase2 = !!e.roto;
+  const vx = e._cvx || 0, vy = e._cvy || 0, vel = Math.hypot(vx, vy);
+  const dy = s.y + 6 - (e.alt || 0);
+  const desde = gameTime - (e._faseT0 === undefined ? gameTime : e._faseT0);
+  // 1) las estelas, detrás
+  if (e._gh && e._gh.length && !e.held && !e.thrown){
+    const col = fase2 ? '#ff6a4a' : '#5ae8ff', [W, H, cx, py] = CENT_TAM;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const suave = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    for (let i = 0; i < e._gh.length; i++){
+      const g = e._gh[i], k = 1 - (gameTime - g.t)/0.24;
+      if (k <= 0) continue;
+      const q = S(g.x, g.y), fr = centFrame(g.pose, 0, g.f2, g.f2 ? 1 : 0);
+      ctx.globalAlpha = 0.42*k*k;
+      ctx.save(); ctx.translate(q.x, q.y + 6 - g.alt); ctx.scale(g.fd*E, E);
+      ctx.drawImage(centTinte(fr, col), -cx, -py); ctx.restore();
+    }
+    ctx.imageSmoothingEnabled = suave; ctx.restore();
+  }
+  // 2) el cuerpo, con su inclinación y su estiramiento
+  let rot = 0, sx = 1, sy = 1, ox = 0, oy = 0;
+  const fd = e.facing < 0 ? -1 : 1;
+  if (e.thrown){ rot = e.rot || 0; }
+  else if (e.held){ rot = 0.55*fd + Math.sin(gameTime*30)*0.06; ox = rand(-1.5, 1.5); }
+  else {
+    const lean = clamp(vx/850, -1, 1)*0.2;
+    rot = e.fase === 'embiste' || e.fase === 'agarre' ? lean*0.35 : lean;
+    if (e.fase === 'golpeApunta'){ const k = clamp(desde/(e.gTot || 0.6), 0, 1); sx = 1 - 0.07*k; sy = 1 + 0.05*k; ox = -fd*5*k; rot -= fd*0.08*k; }
+    else if (e.fase === 'golpe'){ const k = Math.max(0, 1 - desde/0.18); sx = 1 + 0.1*k; sy = 1 - 0.05*k; ox = fd*6*k; }
+    else if (e.fase === 'embisteAviso'){ const k = clamp(desde/0.6, 0, 1); sx = 1 + 0.05*k; sy = 1 - 0.07*k; ox = rand(-1, 1)*k; rot -= fd*0.06*k; }
+    else if (CENT_CARGAS[e.fase] && e.fase !== 'transforma'){ const k = clamp(desde/CENT_CARGAS[e.fase], 0, 1); ox = rand(-1, 1)*k*1.4; sy = 1 + 0.03*k; }
+    else if (!e.fase){ sy = 1 + Math.sin(t*2.6 + 1)*0.012; }          // respira mientras flota
+  }
+  const px = s.x, pyv = dy - 50*E;                                    // el giro, sobre el centro del cuerpo
+  ctx.save();
+  ctx.translate(px + ox, pyv + oy); ctx.rotate(rot); ctx.scale(sx, sy); ctx.translate(-px, -pyv);
+  drawCenturionBase(e);
+  ctx.restore();
+  if (e.held || e.thrown) return;
+  const P = centPts(e), X = (u)=> s.x + fd*u*E, Y = (v)=> dy + v*E;
+  // 3) los ojos dejan un trazo de luz cuando va deprisa
+  if (vel > 320){
+    const k = Math.min(1, (vel - 320)/600), ex = X(P.ojos[0]), ey = Y(P.ojos[1]), L = 16 + 40*k;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = P.col; ctx.globalAlpha = 0.55*k; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - vx/vel*L, ey - vy/vel*L*0.7); ctx.stroke();
+    ctx.restore();
+  }
+  // 4) la energía que se junta antes de cada ataque cargado
+  if (CENT_CARGAS[e.fase] && e.fase !== 'transforma' && e.fase !== 'giroCarga'){
+    const k = clamp(desde/CENT_CARGAS[e.fase], 0, 1);
+    let p;
+    if (e.fase === 'hieloCarga' || e.fase === 'dobleAviso'){ const m = centCanon(e); p = S(m.x, m.y); }
+    else if (e.fase === 'levantaCarga') p = { x: X(P.palma[0]), y: Y(P.palma[1]) };
+    else p = { x: X(P.pecho[0]), y: Y(P.pecho[1]) };
+    const col = e.fase === 'hieloCarga' ? '#9ae8ff' : P.col;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = col;
+    for (let i = 0; i < 10; i++){
+      const q = (t*1.6 + i*0.137) % 1, an = i*2.39996 + Math.floor(t*1.6 + i*0.137)*1.3, R = (1 - q)*(30 + 34*k) + 4;
+      const ax = p.x + Math.cos(an)*R, ay = p.y + Math.sin(an)*R*0.8, bx = p.x + Math.cos(an)*(R - 8 - 6*k), by = p.y + Math.sin(an)*(R - 8 - 6*k)*0.8;
+      ctx.globalAlpha = (0.25 + 0.6*k)*q; ctx.lineWidth = 1.5 + k*1.5;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    const r = (6 + 12*k)*(0.9 + Math.random()*0.2);
+    ctx.globalAlpha = 0.35 + 0.5*k; ctx.drawImage(centBrillo(col), p.x - r*2, p.y - r*2, r*4, r*4);
+    ctx.restore();
+  }
+  // 5) el puñetazo revienta el aire: líneas de velocidad y un destello en el puño
+  if (e.fase === 'golpe' && desde < 0.22){
+    const a = e.pA || 0, k = 1 - desde/0.22, d = (fase2 ? 66 : 58)*E;
+    const fx = s.x + Math.cos(a)*d, fy = dy - 46*E + Math.sin(a)*d*0.6;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = fase2 ? '#ffd0c0' : '#e8fcff';
+    for (let i = -3; i <= 3; i++){
+      const off = i*7, nx = -Math.sin(a)*off, ny = Math.cos(a)*off, L = 50 + (3 - Math.abs(i))*16;
+      ctx.globalAlpha = 0.6*k; ctx.lineWidth = i ? 1.6 : 3;
+      ctx.beginPath(); ctx.moveTo(fx + nx - Math.cos(a)*L, fy + ny - Math.sin(a)*L); ctx.lineTo(fx + nx - Math.cos(a)*10, fy + ny - Math.sin(a)*10); ctx.stroke();
+    }
+    const r = 22 + 26*(1 - k);
+    ctx.globalAlpha = 0.9*k; ctx.drawImage(centBrillo(fase2 ? '#ff8a5a' : '#8af4ff'), fx - r, fy - r, r*2, r*2);
+    ctx.globalAlpha = k; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx, fy, 5*k + 2, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // 6) aviso del puñetazo: el brazo cargado brilla cada vez más
+  if (e.fase === 'golpeApunta'){
+    const k = clamp(desde/(e.gTot || 0.6), 0, 1), hx = X(fase2 ? 20 : 16), hy = Y(fase2 ? -70 : -68);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.6*k;
+    const r = 10 + 16*k + Math.sin(t*40)*2; ctx.drawImage(centBrillo(P.col), hx - r, hy - r, r*2, r*2); ctx.restore();
+  }
+}
+// Llamas de los propulsores de las botas (y, con la armadura de asalto, de
+// las hombreras): apuntan contra el sentido del vuelo y crecen con la velocidad.
+function centLlamas(e, X, Y, P, fase2){
+  const vx = e._cvx || 0, vy = e._cvy || 0, vel = Math.hypot(vx, vy);
+  const rapido = e.fase === 'agarre' || e.fase === 'embiste' || vel > 500;
+  const k = Math.min(1, vel/900), fl = (0.85 + Math.random()*0.3)*(rapido ? 1.9 : 1 + k*0.6);
+  // hacia dónde salen: hacia abajo, y hacia atrás cuanto más rápido va
+  let dx = -vx/(vel || 1)*k*0.85, dyy = 1 - k*0.5;
+  const n = Math.hypot(dx, dyy) || 1; dx /= n; dyy /= n;
+  const cF = fase2 ? ['#ff6a1a', '#ffb43a', '#fff2c0'] : ['#1aa8ff', '#5ae8ff', '#f0ffff'];
+  const llama = (x, y, L, w)=>{
+    const nx = -dyy, ny = dx, mx = x + dx*L*0.55 + Math.sin(gameTime*40 + x)*1.5, my = y + dyy*L*0.55;
+    ctx.globalAlpha = 0.5; ctx.drawImage(centBrillo(cF[0]), x - w*2.6, y - w*2.2, w*5.2, w*4.4);
+    for (const [c, sc, al] of [[cF[0], 1, 0.75], [cF[1], 0.62, 0.9], [cF[2], 0.3, 1]]){
+      ctx.globalAlpha = al; ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(x + nx*w*sc, y + ny*w*sc);
+      ctx.quadraticCurveTo(mx + nx*w*sc*0.9, my + ny*w*sc*0.9, x + dx*L*sc*1.05, y + dyy*L*sc*1.05);
+      ctx.quadraticCurveTo(mx - nx*w*sc*0.9, my - ny*w*sc*0.9, x - nx*w*sc, y - ny*w*sc);
+      ctx.closePath(); ctx.fill();
+    }
+  };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 2; j++) llama(X(P.pies[j]), Y(fase2 ? 1 : 4), 20*fl, 5.5);
+  if (fase2 && rapido) for (const [hx, hy] of P.hombros) llama(X(hx + (hx > 0 ? 3.5 : -3.5)), Y(hy - 4), 26*fl, 7);
+  ctx.restore();
+  if (running && rapido && Math.random() < 0.5) addParticles(e.x - vx*0.03, e.y + 4, fase2 ? '#ffb43a' : '#8af4ff', 1, 90);
+}
+// El viltrumita también puede llevárselo con su embestida (C), como a los rivales.
+function jefeLlevable(t){
+  if (!t || t.dead) return false;
+  if (t.type === 'centurion') return t.fase !== 'transforma' && t.fase !== 'agarre';
+  if (t.type === 'megabot') return t.fase !== 'sale' && t.fase !== 'sobrecarga';
+  return false;
+}
+function jefeAgarrado(t){
+  if (t.type === 'centurion'){
+    centCorta(t);
+    if (tela && tela.e === t) sueltaTela(false);
+    t.fase = ''; t.ft = 0; t.cd = Math.max(t.cd || 0, 1.3); t.escT = 0; t._gh = [];
+  } else if (t.type === 'megabot') megaCorta(t);
+  t.alt = 0;
+  toast('¡LO TIENES! ¡LLÉVATELO!', 1.2);
+}
+
+// ================= MEGABOT =================
+// Tres robots de combate caen del cielo en cápsulas. Son moles musculosas de
+// acero con cohetes sujetos a los antebrazos y un haz de tres a la espalda, y
+// un escudo de metal en el brazo de delante que para buena parte de lo que les
+// llega de frente (hasta que se rompe). Caminan hacia ti haciendo temblar el
+// suelo; de cerca te encadenan un puñetazo propulsado y un escudazo; de lejos
+// arrancan autos y te los lanzan, embisten detrás del escudo con los cohetes
+// de los brazos a tope, despegan y caen en picado sobre ti, y abren el horno
+// del pecho para soltar una gran ráfaga de incineración que barre la calle.
+// Tras incinerar se quedan echando vapor con el escudo bajado: es el momento.
+// A poca vida entran en sobrecarga: más rápidos y con el blindaje al rojo.
+// El viltrumita puede llevárselos con su embestida (C).
+var MB_HP = 1300, MB_ESC = 0.95, MB_TAM = [200, 190, 92, 165];
+var MB_ESC_HP = 420, MB_ESC_ABS = 0.62, MB_TOPE = 0.12;
+var MB_GOLPE_L = 128, MB_GOLPE_W = 52, MB_GOLPE_DMG = 16, MB_GOLPE_CD = 2.4;
+var MB_CARGA_L = 560, MB_CARGA_VEL = 920, MB_CARGA_W = 48, MB_CARGA_DMG = 20;
+var MB_SLAM_R = 115, MB_SLAM_DMG = 22;
+var MB_INC_L = 440, MB_INC_AP = 0.5, MB_INC_DPS = 30, MB_INC_CARGA = 1.5, MB_INC_T = 2.4, MB_INC_CD = 9;
+var MB_AUTO_R = 520, MB_AUTO_VEL = 760;
+var MB_CAPS_T = 1.35, MB_CAPS_R = 80, MB_CAPS_DMG = 20;
+// Fases en las que el escudo no cubre (o no está delante): ahí entra todo el daño.
+var MB_ABIERTO = { incCarga:1, incinera:1, enfria:1, alza:1, apunta:1, lanza:1, despega:1, vuela:1, picado:1, aterriza:1, frena:1, sobrecarga:1 };
+// ---------------------------------------------------------------- el dibujo
+var mbCache = new Map();
+function mbFrame(pose, f, fur, esc){
+  const k = pose + f + (fur ? 'F' : '') + esc;
+  let c = mbCache.get(k);
+  if (c) return c;
+  const [W, H, cx, py] = MB_TAM;
+  c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(cx, py);
+  dibMegabot(g, pose, f, fur, esc);
+  pixelArte(c, '#08080e');
+  mbCache.set(k, c);
+  return c;
+}
+// Cada pose: codo y mano de los dos brazos, rodillas y tobillos, cuánto se
+// agacha el cuerpo (baja), si se inclina (rot) y dónde va el escudo.
+var MB_POSES = {
+  anda:     { b:[[-31, -62], [-27, -46]], d:[[35, -62], [39, -79]], esc:[44, -70, 0.05] },
+  puno0:    { b:[[-38, -72], [-30, -88]], d:[[35, -62], [39, -79]], esc:[44, -70, 0.05], rot:-0.06 },
+  puno1:    { b:[[12, -77], [54, -79]], d:[[32, -60], [38, -70]], esc:[44, -64, 0.15], bDel:1, rot:0.1 },
+  escudo0:  { b:[[-31, -62], [-26, -48]], d:[[30, -66], [34, -80]], esc:[38, -72, -0.15], rot:-0.08 },
+  escudazo: { b:[[-31, -62], [-24, -50]], d:[[46, -72], [60, -74]], esc:[66, -74, 0], rot:0.14 },
+  alza:     { b:[[-24, -100], [-10, -118]], d:[[30, -100], [18, -119]], esc:[34, -104, -1.1] },
+  apunta:   { b:[[-30, -98], [-22, -118]], d:[[30, -100], [22, -119]], esc:[36, -104, -1.1], rot:-0.12 },
+  lanza:    { b:[[14, -84], [46, -70]], d:[[40, -70], [52, -58]], esc:[54, -62, 0.4], bDel:1, rot:0.22 },
+  carga:    { b:[[-36, -68], [-48, -60]], d:[[40, -70], [46, -84]], esc:[54, -74, 0], rot:0.3, baja:4 },
+  vuela:    { b:[[-32, -64], [-40, -52]], d:[[42, -84], [58, -92]], esc:[60, -86, -0.55], rot:0.55, junta:1 },
+  incCarga: { b:[[-42, -72], [-50, -86]], d:[[42, -72], [50, -86]], esc:[54, -80, -0.35], abre:0.5 },
+  incinera: { b:[[-42, -70], [-52, -80]], d:[[42, -70], [52, -80]], esc:[56, -76, -0.3], abre:1, rot:-0.05 },
+  enfria:   { b:[[-31, -60], [-30, -44]], d:[[34, -58], [38, -42]], esc:[44, -46, 0.3], rot:0.08 },
+  aterriza: { b:[[-14, -50], [-4, -26]], d:[[34, -58], [40, -72]], esc:[44, -64, 0.1], baja:18, rot:0.16, rodilla:1 },
+  sobrecarga:{ b:[[-42, -66], [-50, -50]], d:[[44, -66], [52, -50]], esc:[56, -56, 0.35], rot:-0.12, abre:0.7 }
+};
+function mbPose(p){ return MB_POSES[p] || MB_POSES.anda; }
+// De un punto del dibujo (sin girar) a donde queda con el giro de la pose.
+function mbGira(pp, x, y){
+  const r = pp.rot || 0, b = pp.baja || 0;
+  y += b;
+  if (!r) return [x, y];
+  const c = Math.cos(r), s = Math.sin(r), py0 = -50;
+  return [x*c - (y - py0)*s, x*s + (y - py0)*c + py0];
+}
+function dibMegabot(g, pose, f, fur, esc){
+  const A0 = '#f4f8fc', A1 = '#c9d3dd', A2 = '#93a1b0', A3 = '#64717f', A4 = '#3f4955', A5 = '#262d36', K = '#07090c';
+  const Y0 = '#ffe58a', Y1 = '#ffb81c', Y2 = '#b8700a';
+  const R0 = '#fff3cc', R1 = '#ffb43a', R2 = '#ff6a1a', R3 = '#c8320a', R4 = '#4a0e04';
+  const pp = mbPose(pose), anda = pose === 'anda';
+  const acero = (x0, y0, x1, y1)=>{ const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, A0); gr.addColorStop(0.28, A1); gr.addColorStop(0.65, A2); gr.addColorStop(1, A4); return gr; };
+  const cono = (x0, y0, r0, x1, y1, r1, col)=>{
+    const l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0)/l, ny = (x1 - x0)/l;
+    g.fillStyle = col; g.beginPath(); g.moveTo(x0 + nx*r0, y0 + ny*r0); g.lineTo(x1 + nx*r1, y1 + ny*r1); g.lineTo(x1 - nx*r1, y1 - ny*r1); g.lineTo(x0 - nx*r0, y0 - ny*r0); g.closePath(); g.fill();
+    g.beginPath(); g.arc(x0, y0, r0, 0, Math.PI*2); g.arc(x1, y1, r1, 0, Math.PI*2); g.fill();
+  };
+  // un tramo blindado: contorno, acero con su brillo y una franja de sombra
+  const tramo = (x0, y0, r0, x1, y1, r1, atras)=>{
+    cono(x0, y0, r0 + 1.4, x1, y1, r1 + 1.4, K);
+    cono(x0, y0, r0, x1, y1, r1, atras ? A4 : acero(x0 - r0, y0 - r0, x1 + r1, y1 + r1));
+    const l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0)/l, ny = (x1 - x0)/l;
+    cono(x0 - nx*r0*0.35, y0 - ny*r0*0.35, r0*0.32, x1 - nx*r1*0.35, y1 - ny*r1*0.35, r1*0.28, atras ? A3 : A0);
+    cono(x0 + nx*r0*0.55, y0 + ny*r0*0.55, r0*0.25, x1 + nx*r1*0.55, y1 + ny*r1*0.55, r1*0.22, atras ? A5 : A3);
+  };
+  const remache = (x, y)=>{ jO(g, K, x, y, 1.3, 1.3); jO(g, A0, x - 0.3, y - 0.3, 0.7, 0.7); };
+  const luz = (x, y, r, on)=>{ jO(g, K, x, y, r + 1, r + 1); jO(g, on ? R2 : R3, x, y, r, r); jO(g, on ? R0 : R1, x - r*0.25, y - r*0.25, r*0.45, r*0.45); };
+  // franjas de peligro amarillas y negras dentro de una forma
+  const peligro = (clip, x0, y0, w, h)=>{
+    g.save(); clip(); g.clip();
+    g.fillStyle = Y1; g.fillRect(x0, y0, w, h);
+    g.fillStyle = K; for (let i = -h; i < w + h; i += 5){ g.beginPath(); g.moveTo(x0 + i, y0 + h); g.lineTo(x0 + i + 2.5, y0 + h); g.lineTo(x0 + i + 2.5 + h, y0); g.lineTo(x0 + i + h, y0); g.closePath(); g.fill(); }
+    g.restore();
+  };
+  // un cohete: cuerpo cilíndrico, punta roja, aletas y tobera abajo
+  const cohete = (x, top, len, w, atras)=>{
+    const b = top + len;
+    g.fillStyle = K; g.beginPath(); g.moveTo(x - w - 1.2, top + w*1.6); g.lineTo(x, top - 1.5); g.lineTo(x + w + 1.2, top + w*1.6); g.lineTo(x + w + 1.2, b); g.lineTo(x - w - 1.2, b); g.closePath(); g.fill();
+    g.fillStyle = atras ? A3 : acero(x - w, top, x + w, b); g.fillRect(x - w, top + w*1.6, w*2, len - w*1.6);
+    jR(g, atras ? A2 : A0, x - w*0.6, top + w*1.8, w*0.5, len - w*2.4);
+    g.fillStyle = atras ? R3 : R2; g.beginPath(); g.moveTo(x - w, top + w*1.65); g.lineTo(x, top); g.lineTo(x + w, top + w*1.65); g.closePath(); g.fill();
+    jR(g, R0, x - 0.6, top + 1.2, 1.2, w*0.9);
+    jR(g, Y1, x - w, top + w*2.4, w*2, 1.6); jR(g, K, x - w, top + w*2.4 + 1.6, w*2, 0.6);
+    // aletas
+    g.fillStyle = K; g.beginPath(); g.moveTo(x - w, b - 9); g.lineTo(x - w - 4.5, b + 1); g.lineTo(x - w, b); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(x + w, b - 9); g.lineTo(x + w + 4.5, b + 1); g.lineTo(x + w, b); g.closePath(); g.fill();
+    jR(g, A5, x - w*0.8, b, w*1.6, 3); jR(g, R4, x - w*0.55, b + 2.4, w*1.1, 1.2);
+  };
+  // el puño: un mazo con nudillos
+  const puno = (x, y, r, atras)=>{
+    jO(g, K, x, y, r + 1.5, r*0.95 + 1.5);
+    g.fillStyle = atras ? A4 : acero(x - r, y - r, x + r, y + r); g.beginPath(); g.ellipse(x, y, r, r*0.95, 0, 0, Math.PI*2); g.fill();
+    for (let i = 0; i < 3; i++) jR(g, atras ? A5 : A3, x - r*0.62 + i*r*0.48, y - r*0.15, 1.1, r*0.7);
+    if (!atras){ jO(g, A0, x - r*0.4, y - r*0.45, r*0.32, r*0.22); }
+  };
+  // el antebrazo con su cohete sujeto con dos cinchas (la tobera, hacia el codo)
+  const antebrazo = (ex, ey, mx, my, atras)=>{
+    tramo(ex, ey, 8.6, mx, my, 7.6, atras);
+    const l = Math.hypot(mx - ex, my - ey) || 1, ux = (mx - ex)/l, uy = (my - ey)/l, nx = -uy, ny = ux;
+    const o = 6.2, ax = ex + ux*2 + nx*o, ay = ey + uy*2 + ny*o, bx = mx - ux*3 + nx*o, by = my - uy*3 + ny*o;
+    cono(ax, ay, 4.4, bx, by, 4.4, K); cono(ax, ay, 3.4, bx, by, 3.4, atras ? A3 : A1);
+    jL(g, atras ? A2 : A0, 1, ax - nx*1.2, ay - ny*1.2, bx - nx*1.2, by - ny*1.2);
+    jO(g, K, bx + ux*1.5, by + uy*1.5, 4.2, 4.2); jO(g, atras ? R3 : R2, bx + ux*1.6, by + uy*1.6, 3, 3); jO(g, R0, bx + ux*1.2, by + uy*1.2, 1.1, 1.1);
+    jO(g, K, ax - ux*1.5, ay - uy*1.5, 3.8, 3.8); jO(g, A5, ax - ux*1.6, ay - uy*1.6, 2.7, 2.7); jO(g, R4, ax - ux*2, ay - uy*2, 1.6, 1.6);
+    for (const q of [0.3, 0.72]){ const cx2 = ex + (mx - ex)*q, cy2 = ey + (my - ey)*q;
+      jL(g, K, 2.6, cx2 - nx*8, cy2 - ny*8, cx2 + nx*10.5, cy2 + ny*10.5); jL(g, atras ? Y2 : Y1, 1.4, cx2 - nx*7.6, cy2 - ny*7.6, cx2 + nx*10, cy2 + ny*10); }
+  };
+  const brazo = (sx, sy, def, atras)=>{
+    const [[ex, ey], [mx, my]] = def;
+    tramo(sx, sy, 9.5, ex, ey, 8.2, atras);
+    // el bíceps, abultado
+    const bx = sx + (ex - sx)*0.45, by = sy + (ey - sy)*0.45;
+    jO(g, K, bx, by, 10.4, 9.4); g.fillStyle = atras ? A4 : acero(bx - 9, by - 9, bx + 9, by + 9); g.beginPath(); g.ellipse(bx, by, 9.2, 8.2, Math.atan2(ey - sy, ex - sx), 0, Math.PI*2); g.fill();
+    if (!atras) jO(g, A0, bx - 3, by - 3.4, 3, 2);
+    jO(g, K, ex, ey, 6.4, 6); jO(g, atras ? A4 : A2, ex, ey, 5, 4.6); jO(g, fur ? R2 : (atras ? A3 : A0), ex - 1.2, ey - 1.2, 1.8, 1.4);   // el codo
+    antebrazo(ex, ey, mx, my, atras);
+    puno(mx + (mx - ex)*0.06, my + (my - ey)*0.06, 8, atras);
+  };
+  // el escudo: un pavés de acero con el reborde, remaches, el emblema y la franja de peligro
+  const escudo = (x, y, r)=>{
+    g.save(); g.translate(x, y); g.rotate(r);
+    const w = 15, h = 25;
+    const forma = (m)=>{ g.beginPath(); g.moveTo(-w - m, -h - m + 5); g.quadraticCurveTo(-w - m, -h - m, -w - m + 5, -h - m); g.lineTo(w + m - 5, -h - m); g.quadraticCurveTo(w + m, -h - m, w + m, -h - m + 5);
+      g.lineTo(w + m, h*0.45); g.quadraticCurveTo(w + m, h + m, 0, h + m + 4); g.quadraticCurveTo(-w - m, h + m, -w - m, h*0.45); g.closePath(); };
+    forma(1.6); g.fillStyle = K; g.fill();
+    forma(0); g.fillStyle = A2; g.fill();
+    forma(-2.4); g.fillStyle = acero(-w, -h, w, h); g.fill();
+    peligro(()=> forma(-2.4), -w, -h, w*2, 7);
+    jR(g, K, -w + 2.4, -h + 7, w*2 - 4.8, 1);
+    jL(g, A0, 1.4, -w + 4, -h + 10, -w + 4, h*0.3);                      // el brillo del canto
+    jO(g, K, 0, 2, 8, 8); jO(g, A4, 0, 2, 6.8, 6.8); jO(g, A3, 0.6, 2.6, 5.2, 5.2);
+    g.fillStyle = Y1; g.beginPath(); g.moveTo(1.5, -4); g.lineTo(-3.2, 3); g.lineTo(0.2, 3); g.lineTo(-1.6, 8); g.lineTo(3.4, 0.6); g.lineTo(0.2, 0.6); g.closePath(); g.fill();   // el rayo
+    for (const [rx, ry] of [[-w + 3, -h + 10], [w - 3, -h + 10], [-w + 3, h*0.3], [w - 3, h*0.3], [0, h - 1]]) remache(rx, ry);
+    if (esc === 2){                                                       // abollado y rayado
+      jL(g, K, 1.4, -9, -6, -3, 6); jL(g, A0, 0.7, -8.4, -5, -2.4, 6.8); jL(g, K, 1.2, 6, 10, 11, 2);
+      jO(g, A4, 7, -8, 3, 2.2); jO(g, A2, 7.6, -7.4, 1.8, 1.2);
+    }
+    g.restore();
+  };
+  // ---- 1) los tres cohetes de la espalda ----
+  g.save();
+  if (pp.rot || pp.baja){ g.translate(0, pp.baja || 0); if (pp.rot){ g.translate(0, -50); g.rotate(pp.rot); g.translate(0, 50); } }
+  const atrasCuerpo = ()=>{
+    cohete(-34, -110, 44, 4.6, true);
+    cohete(-23, -120, 50, 5.2, false);
+    cohete(-12, -113, 42, 4.6, false);
+    // el soporte que los sujeta a la espalda
+    jR(g, K, -40, -84, 32, 8); jR(g, A4, -39, -83, 30, 6); jR(g, A3, -39, -83, 30, 1.6);
+    remache(-36, -80); remache(-25, -80); remache(-14, -80);
+  };
+  atrasCuerpo();
+  g.restore();
+  // ---- 2) piernas (no se inclinan con el cuerpo, salvo en vuelo) ----
+  const ph = anda ? f/4*Math.PI*2 : 0, sw = anda ? Math.sin(ph) : 0, lf = anda ? Math.max(0, -Math.cos(ph)) : 0, lb = anda ? Math.max(0, Math.cos(ph)) : 0;
+  const pierna = (hx, hy, kx, ky, ax, ay, atras)=>{
+    tramo(hx, hy, 10.5, kx, ky, 8.4, atras);
+    tramo(kx, ky, 8.6, ax, ay, 7.2, atras);
+    jO(g, K, kx + 1, ky, 7.6, 6.6); g.fillStyle = atras ? A4 : acero(kx - 6, ky - 6, kx + 7, ky + 6); g.beginPath(); g.ellipse(kx + 1, ky, 6.4, 5.4, 0, 0, Math.PI*2); g.fill();
+    jR(g, atras ? Y2 : Y1, kx - 3, ky - 0.6, 8, 1.4); luz(kx + 3, ky - 2.6, 1.2, fur);
+    // la bota: enorme, con la puntera hacia delante
+    g.fillStyle = K; g.beginPath(); g.moveTo(ax - 9.5, ay - 4.5); g.lineTo(ax + 7, ay - 4.5); g.lineTo(ax + 14, ay + 2); g.lineTo(ax + 14, ay + 7.5); g.lineTo(ax - 10.5, ay + 7.5); g.closePath(); g.fill();
+    g.fillStyle = atras ? A4 : acero(ax - 9, ay - 4, ax + 13, ay + 7); g.beginPath(); g.moveTo(ax - 8.3, ay - 3.4); g.lineTo(ax + 6.4, ay - 3.4); g.lineTo(ax + 12.6, ay + 2.4); g.lineTo(ax + 12.6, ay + 4.6); g.lineTo(ax - 9.2, ay + 4.6); g.closePath(); g.fill();
+    jR(g, A5, ax - 10.5, ay + 4.6, 24.5, 2.9); jR(g, atras ? Y2 : Y1, ax + 4, ay + 0.4, 6, 1.2);
+    if (!atras) jR(g, A0, ax - 6.5, ay - 2.4, 9, 1);
+  };
+  const baja = pp.baja || 0, hipY = -46 + baja;
+  if (pose === 'vuela'){
+    g.save(); g.translate(0, -50); g.rotate(pp.rot*0.85); g.translate(0, 50);
+    pierna(-8, hipY, -12, -25, -18, -8, true);
+    g.restore();
+  } else if (pp.rodilla){
+    pierna(-9, hipY, -22, -14, -20, -6, true);                           // la rodilla de atrás, al suelo
+  } else pierna(-9, hipY, -12 - sw*7, -24 + lb*2, -11 - sw*11, -7 - lb*5, true);
+  // ---- 3) brazo de atrás (si no va por delante) y su hombrera ----
+  g.save();
+  if (pp.rot || baja){ g.translate(0, baja); if (pp.rot){ g.translate(0, -50); g.rotate(pp.rot); g.translate(0, 50); } }
+  if (!pp.bDel) brazo(-25, -81, pp.b, true);
+  jO(g, K, -26, -84, 14.4, 12.4); jO(g, A4, -26, -84, 13, 11); jO(g, A3, -28, -87, 8, 6);
+  jL(g, A5, 1.2, -36, -80, -16, -80); remache(-31, -79); remache(-21, -79);
+  g.restore();
+  // ---- 4) cadera y pierna de delante ----
+  g.save(); g.translate(0, baja);
+  g.fillStyle = K; g.beginPath(); g.moveTo(-17, -55); g.lineTo(18, -55); g.lineTo(15, -36); g.lineTo(-14, -36); g.closePath(); g.fill();
+  g.fillStyle = A4; g.beginPath(); g.moveTo(-15.6, -54); g.lineTo(16.6, -54); g.lineTo(13.8, -37.4); g.lineTo(-12.8, -37.4); g.closePath(); g.fill();
+  jR(g, A3, -14, -54, 29, 3); jR(g, A2, -14, -54, 29, 1);
+  for (let i = 0; i < 3; i++) jR(g, A5, -12 + i*9.4, -49, 1.2, 11);
+  jR(g, K, -3, -52, 8, 6); jR(g, Y1, -2, -51, 6, 4); jR(g, Y0, -1.4, -50.6, 2, 1.4);        // la hebilla
+  g.restore();
+  if (pose === 'vuela'){
+    g.save(); g.translate(0, -50); g.rotate(pp.rot*0.85); g.translate(0, 50);
+    pierna(8, hipY, 4, -26, -2, -8, false);
+    g.restore();
+  } else if (pp.rodilla) pierna(9, hipY, 16, -22, 14, -6, false);
+  else pierna(9, hipY, 12 + sw*7, -24 + lf*2, 12 + sw*11, -7 - lf*5, false);
+  // ---- 5) torso, cabeza y brazo de delante: todo inclinado con la pose ----
+  g.save();
+  if (pp.rot || baja){ g.translate(0, baja); if (pp.rot){ g.translate(0, -50); g.rotate(pp.rot); g.translate(0, 50); } }
+  // el pecho en V, enorme
+  g.fillStyle = K; g.beginPath(); g.moveTo(-31, -92); g.lineTo(34, -92); g.lineTo(30, -71); g.lineTo(16, -52); g.lineTo(-13, -52); g.lineTo(-27, -71); g.closePath(); g.fill();
+  g.fillStyle = A4; g.beginPath(); g.moveTo(-29.6, -90.8); g.lineTo(32.6, -90.8); g.lineTo(28.8, -71); g.lineTo(15.2, -53.2); g.lineTo(-12.2, -53.2); g.lineTo(-25.8, -71); g.closePath(); g.fill();
+  // abdominales por placas
+  for (let r = 0; r < 3; r++) for (let s2 = 0; s2 < 2; s2++){
+    const x = -8.4 + s2*9.8 - r*0.2, y = -66 + r*4.4;
+    jR(g, K, x - 0.6, y - 0.6, 9.2, 4.6); jR(g, A3, x, y, 8, 3.4); jR(g, A1, x, y, 8, 1);
+  }
+  // los pectorales: dos placas curvas con brillo
+  const pecto = (x, dir)=>{
+    jO(g, K, x, -78, 17.2, 12.6);
+    g.fillStyle = acero(x - 15, -90, x + 15, -66); g.beginPath(); g.ellipse(x, -78.4, 15.8, 11.2, dir*0.12, 0, Math.PI*2); g.fill();
+    jO(g, A0, x - 5*dir - 2, -84, 5, 2.2);
+    jL(g, A3, 1.2, x - 11, -70.5, x + 11, -70.5);
+    if (fur){ jL(g, R2, 1.1, x - 9, -73, x - 3, -77); jL(g, R1, 0.6, x - 9, -73, x - 3, -77); }
+  };
+  pecto(-11, 1); pecto(14, -1);
+  // el horno del pecho, entre los pectorales: rejilla que se abre para incinerar
+  const abre = pp.abre || 0;
+  jO(g, K, 1.5, -71, 8.6, 7.4); jO(g, A5, 1.5, -71, 7.4, 6.2);
+  jO(g, abre ? R1 : R3, 1.5, -71, 5.6 + abre*0.8, 4.6 + abre*0.8); jO(g, abre ? R0 : (f ? R2 : R1), 1.5, -71.4, 3 + abre*2, 2.4 + abre*1.6);
+  if (abre < 1) for (let i = 0; i < 4; i++){ const y = -74.4 + i*2.3; jR(g, K, -5, y, 13, 1.2*(1 - abre*0.7)); }
+  // trapecios y cuello
+  g.fillStyle = K; g.beginPath(); g.moveTo(-17, -90); g.lineTo(19, -90); g.lineTo(12, -99); g.lineTo(-9, -99); g.closePath(); g.fill();
+  g.fillStyle = A3; g.beginPath(); g.moveTo(-15.4, -90.6); g.lineTo(17.4, -90.6); g.lineTo(11.2, -98); g.lineTo(-8.2, -98); g.closePath(); g.fill();
+  jL(g, A1, 1, -13, -91.4, -7, -97.4); jL(g, A1, 1, 15, -91.4, 10, -97.4);
+  // la cabeza: pequeña, hundida, con el visor de una pieza
+  const hx = 3, hy = -100 - (pose === 'sobrecarga' ? 2 : 0);
+  jO(g, K, hx, hy, 9.6, 9.2);
+  g.fillStyle = acero(hx - 8, hy - 9, hx + 8, hy + 8); g.beginPath(); g.ellipse(hx, hy - 0.4, 8.4, 8, 0, 0, Math.PI*2); g.fill();
+  jR(g, Y1, hx - 2.6, hy - 9.6, 5.2, 2.4); jR(g, K, hx - 2.6, hy - 7.6, 5.2, 0.6);           // la cresta de refrigeración
+  jR(g, K, hx - 4.4, hy - 3.2, 13.4, 5.2);
+  jR(g, R3, hx - 3.4, hy - 2.2, 11.6, 3.2); jR(g, fur || f ? R1 : R2, hx - 2.6, hy - 1.6, 10, 2); jR(g, R0, hx + 4.4, hy - 1.4, 3.6, 1.2);
+  jR(g, K, hx - 1, hy + 3, 10, 4.4); for (let i = 0; i < 4; i++) jR(g, A3, hx + i*2.4, hy + 3.6, 1.2, 3.2);   // la rejilla de la boca
+  jO(g, A0, hx - 4.6, hy - 5, 2, 1.4);
+  // hombrera de delante: enorme, con franjas de peligro y remaches
+  const sx0 = 29, sy0 = -83;
+  jO(g, K, sx0, sy0, 15.6, 13.4);
+  g.fillStyle = acero(sx0 - 14, sy0 - 12, sx0 + 14, sy0 + 12); g.beginPath(); g.ellipse(sx0, sy0, 14.2, 12, 0, 0, Math.PI*2); g.fill();
+  peligro(()=>{ g.beginPath(); g.ellipse(sx0, sy0, 14.2, 12, 0, 0, Math.PI*2); }, sx0 - 15, sy0 + 3, 30, 4.6);
+  jO(g, A0, sx0 - 5, sy0 - 6, 4.6, 2.6);
+  remache(sx0 - 9, sy0 - 1); remache(sx0 + 1, sy0 - 4); remache(sx0 + 9, sy0 - 1);
+  if (fur){ jL(g, R2, 1, sx0 + 2, sy0 - 9, sx0 + 7, sy0 - 3); }
+  // brazo de delante con el escudo
+  brazo(27, -80, pp.d, false);
+  if (esc) escudo(pp.esc[0], pp.esc[1], pp.esc[2]);
+  if (pp.bDel) brazo(-20, -80, pp.b, false);
+  g.restore();
+}
+// Retrato para el registro, la barra y el selector: de pie, con el escudo.
+function megaFicha(){
+  const c = mbFrame('anda', 0, false, 1), o = document.createElement('canvas');
+  o.width = 130; o.height = 140;
+  const g = o.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(c, 26, 32, 148, 146, 0, 0, 130, 128);
+  return o;
+}
+// ---------------------------------------------------------------- puntos del cuerpo
+function mbPunto(e, u, v, pose){
+  const pp = mbPose(pose || mbPoseDe(e)), [x, y] = mbGira(pp, u, v), fd = e.facing < 0 ? -1 : 1;
+  return { x: e.x + fd*x*MB_ESC, y: e.y + 6 - (e.alt || 0) + y*MB_ESC };
+}
+function mbPecho(e){ return mbPunto(e, 1.5, -71); }
+function mbPoseDe(e){
+  const f = e.fase;
+  if (e.held || e.thrown || e.stunT > 0) return 'aterriza';
+  switch (f){
+    case 'golpeAviso': return 'puno0';
+    case 'golpe': return 'puno1';
+    case 'escudoAviso': return 'escudo0';
+    case 'escudazo': return 'escudazo';
+    case 'alza': return 'alza';
+    case 'apunta': return 'apunta';
+    case 'lanza': return 'lanza';
+    case 'cargaAviso': case 'carga': return 'carga';
+    case 'frena': return 'escudo0';
+    case 'despega': case 'aterriza': case 'sale': return 'aterriza';
+    case 'vuela': case 'picado': return 'vuela';
+    case 'incCarga': return 'incCarga';
+    case 'incinera': return 'incinera';
+    case 'enfria': return 'enfria';
+    case 'sobrecarga': return 'sobrecarga';
+  }
+  return 'anda';
+}
+// ---------------------------------------------------------------- daño y escudo
+function megaFiltraDano(e, dmg, fx, fy){
+  if (!(dmg > 0)) return dmg;
+  if (e.fase === 'sale') dmg *= 0.3;                                    // saliendo de la cápsula
+  dmg = Math.min(dmg, e.maxhp*MB_TOPE);                                 // ningún golpe lo tumba de una vez
+  if (MB_ABIERTO[e.fase] || e.held || e.thrown) return dmg*(e.fase === 'enfria' ? 1.3 : 1);
+  if (e.escHp > 0){
+    const src = culpaJug > 0 ? player : { x: fx, y: fy };
+    const fd = e.facing < 0 ? -1 : 1;
+    if ((src.x - e.x)*fd > -10){                                        // de frente: lo para el escudo
+      const abs = dmg*MB_ESC_ABS;
+      e.escHp -= abs; dmg -= abs; e.escFlash = 0.16;
+      const p = mbPunto(e, mbPose(mbPoseDe(e)).esc[0], mbPose(mbPoseDe(e)).esc[1]);
+      addParticles(p.x, p.y, '#ffe6a0', 4, 190); addParticles(p.x, p.y, '#ffffff', 2, 140);
+      if (gameTime - (e._clangT || 0) > 0.14){ e._clangT = gameTime; sfxEn('metal', e.x, e.y); }
+      if (e.escHp <= 0) megaEscudoRoto(e);
+    }
+  }
+  return dmg;
+}
+function megaEscudoRoto(e){
+  e.escHp = 0;
+  const p = mbPunto(e, 44, -70);
+  addParticles(p.x, p.y, '#c9d3dd', 26, 260); addParticles(p.x, p.y, '#ffb81c', 10, 200); addParticles(p.x, p.y, '#ffffff', 8, 220);
+  boomNuevo(p.x, p.y, 8, 80, 0.3, 0.3, true);
+  lanzaChatarra(p.x, p.y, 6, 1.1, ['#8d9aa8', '#c9d3dd', '#ffb81c', '#3f4955']);
+  sfxEn('metal', e.x, e.y); sfx('caidaGolpe'); shake(10, 0.25);
+  toast('¡ESCUDO DEL MEGABOT DESTROZADO!', 1.6);
+}
+// ---------------------------------------------------------------- comportamiento
+function megaCorta(e){
+  const o = e.auto;
+  if (o){ if (o.presaDe === e){ o.presa = false; o.presaDe = null; o.rot = 0; o.y = e.y + 6; } e.auto = null; }
+  e.fase = ''; e.ft = 0; e.alt = 0; e.cd = Math.max(e.cd || 0, 1.2);
+}
+function megaGolpeJugador(e, dmg, an, v){
+  if (vil.intro) return false;
+  golpeDesSuave(dmg*(e.deforme ? 1.3 : 1));
+  centLanzaJugador(an, v);
+  addParticles(player.x, player.y - 14, '#ffd0a0', 14, 200);
+  shake(14, 0.3); sfx('hurt');
+  return true;
+}
+// Arrasa lo que pille en un círculo (caída en picado, cápsula).
+function megaArrasa(x, y, R, dmgCiv){
+  for (const pool of [civilians, enemies]) for (let i = 0; i < pool.length; i++){ const t = pool[i];
+    if (t.dead || t.held || JEFES[t.type] || alturaVisible(t) > 30 || dist(t.x, t.y, x, y) > R) continue;
+    damageEnemy(t, dmgCiv, t.x, t.y);
+  }
+  for (let i = 0; i < cars.length; i++){ const c = cars[i];
+    if (c.dead || c.held || c.thrown || enPresa(c) || dist(c.x, c.y, x, y) > R) continue;
+    c.hp -= 140; if (c.hp <= 0) autoAbatido(c); else autoEmpuja(c, Math.atan2(c.y - y, c.x - x), 700);
+  }
+  for (let i = 0; i < buildings.length; i++){ const b = buildings[i]; if (b.stage < 2 && dist(clamp(x, b.x, b.x + b.w), clamp(y, b.y, b.y + b.h), x, y) < R*0.6) damageBuilding(b, 160); }
+  for (const pool of [trees, lamps, benches, trash]) for (let i = 0; i < pool.length; i++){ const pr = pool[i];
+    if (pr.dead || pr.held || pr.thrown || pr.kind === 'edificio' || enPresa(pr) || dist(pr.x, pr.y, x, y) > R*0.8) continue;
+    propAbatido(pr);
+  }
+}
+function megaAutoCerca(e, R){
+  let mejor = null, md = R*R;
+  for (let i = 0; i < cars.length; i++){ const c = cars[i];
+    if (c.dead || c.held || c.thrown || enPresa(c) || c.patina) continue;
+    if (dentroDeEdificio(c.x, c.y, 4)) continue;
+    const d2 = (c.x - e.x)*(c.x - e.x) + (c.y - e.y)*(c.y - e.y);
+    if (d2 < md){ md = d2; mejor = c; }
+  }
+  return mejor;
+}
+function megaCuantos(fases){ let n = 0; for (const e of enemies) if (e.type === 'megabot' && !e.dead && fases[e.fase]) n++; return n; }
+function megaElige(e, a, ang){
+  const vel = e.roto ? 1.25 : 1, L = [];
+  const auto = a > 150 ? megaAutoCerca(e, MB_AUTO_R) : null;
+  if (auto) L.push(['auto', 1.2]);
+  if (a > 250 && megaCuantos({ despega:1, vuela:1, picado:1 }) < 2) L.push(['vuelo', 1]);
+  if (a > 160 && a < 600) L.push(['carga', 1.2]);
+  if (e.incCd <= 0 && a < 520 && !megaCuantos({ incCarga:1, incinera:1 })) L.push(['inc', 1.5]);
+  if (!L.length){ e.cd = 0.5; return; }
+  let s = 0; for (const q of L) s += q[1];
+  let r = Math.random()*s, el = L[L.length - 1][0];
+  for (const q of L){ r -= q[1]; if (r <= 0){ el = q[0]; break; } }
+  if (el === 'auto'){ e.fase = 'vaAuto'; e.ft = 2.6; e.auto = auto; }
+  else if (el === 'vuelo'){ e.fase = 'despega'; e.ft = 0.5/vel; anilloPolvo(e.x, e.y + 8, 80, 14, '#a89e8e'); sfxEn('cargaM', e.x, e.y, 0.7); }
+  else if (el === 'carga'){ e.fase = 'cargaAviso'; e.ft = 0.75/vel; e.eA = ang; sfxEn('cargaM', e.x, e.y, 0.8); }
+  else { e.fase = 'incCarga'; e.ft = MB_INC_CARGA/vel; e.incA = ang; e.incCd = (e.roto ? 6.5 : MB_INC_CD); sfxEn('cargaInc', e.x, e.y); toast('¡EL MEGABOT ABRE SU HORNO!', 1.4); }
+}
+function updateMegabot(e, dt, a, ang){
+  e.anim = (e.anim || 0) + dt;
+  if (e.escFlash > 0) e.escFlash -= dt;
+  const vel = e.roto ? 1.25 : 1, fd0 = e.facing;
+  e.cd -= dt*vel; e.golpeCd -= dt*vel; e.incCd -= dt;
+  if (!e.roto && e.hp < e.maxhp*0.45 && (e.fase === '' || e.fase === 'enfria' || e.fase === 'frena')){
+    e.roto = true; e.fase = 'sobrecarga'; e.ft = 1.1;
+    toast('¡UN MEGABOT ENTRA EN SOBRECARGA!', 1.6); rugido('megabot', 1); shake(8, 0.4);
+    addParticles(e.x, e.y - 80, '#ffb43a', 20, 200);
+  }
+  let altM = 0;
+  switch (e.fase){
+    case 'sale': {
+      e.ft -= dt;
+      if (e.ft <= 0){ e.fase = ''; e.cd = rand(0.8, 1.8); }
+      break;
+    }
+    case 'sobrecarga': {
+      e.ft -= dt; if (Math.random() < 0.6) addParticles(e.x + rand(-30, 30), e.y - rand(40, 120), Math.random() < 0.5 ? '#e8eef4' : '#ff8a3a', 1, 90);
+      if (e.ft <= 0){ e.fase = ''; e.cd = 0.4; }
+      break;
+    }
+    case 'golpeAviso': {
+      e.ft -= dt; e.pA = giraHacia(e.pA, ang, 2.5*dt); e.facing = Math.cos(e.pA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){
+        e.fase = 'golpe'; e.ft = 0.24;
+        if (enLinea(player.x, player.y, e.x, e.y, e.pA, MB_GOLPE_L + F().r, MB_GOLPE_W + F().r*0.5)) megaGolpeJugador(e, MB_GOLPE_DMG, e.pA, 820);
+        megaGolpeLinea(e, e.pA, MB_GOLPE_L, MB_GOLPE_W, 90);
+        const fx = e.x + Math.cos(e.pA)*MB_GOLPE_L*0.75, fy = e.y - 20 + Math.sin(e.pA)*MB_GOLPE_L*0.75;
+        kaiOndas.push({ x: fx, y: fy, t: 0, max: 0.3, R: 90, col: '#ffd08a' });
+        boomNuevo(fx, fy, 8, 60, 0.25, 0.25, true); sfx('caidaGolpe'); sfxEn('whoosh', e.x, e.y);
+      }
+      break;
+    }
+    case 'golpe': {
+      e.ft -= dt; e.facing = Math.cos(e.pA) >= 0 ? 1 : -1;
+      const paso = 260*dt; e.x += Math.cos(e.pA)*paso; e.y += Math.sin(e.pA)*paso;   // el cohete del brazo lo empuja
+      if (e.ft <= 0){
+        if (e.escHp > 0 && (e.roto || Math.random() < 0.5)){ e.fase = 'escudoAviso'; e.ft = 0.32/vel; e.pA = ang; }
+        else { e.fase = ''; e.golpeCd = MB_GOLPE_CD; e.cd = Math.max(e.cd, 0.6); }
+      }
+      break;
+    }
+    case 'escudoAviso': {
+      e.ft -= dt; e.pA = giraHacia(e.pA, ang, 3*dt); e.facing = Math.cos(e.pA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){
+        e.fase = 'escudazo'; e.ft = 0.2;
+        if (enLinea(player.x, player.y, e.x, e.y, e.pA, 112 + F().r, 56 + F().r*0.5)) megaGolpeJugador(e, 12, e.pA, 1050);
+        megaGolpeLinea(e, e.pA, 112, 56, 70);
+        sfxEn('metal', e.x, e.y); sfx('caidaGolpe');
+      }
+      break;
+    }
+    case 'escudazo': {
+      e.ft -= dt; e.facing = Math.cos(e.pA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){ e.fase = ''; e.golpeCd = MB_GOLPE_CD; e.cd = Math.max(e.cd, 0.8); }
+      break;
+    }
+    case 'vaAuto': {
+      e.ft -= dt;
+      const o = e.auto;
+      if (!o || o.dead || o.held || o.thrown || enPresa(o) || e.ft <= 0){ e.auto = null; e.fase = ''; e.cd = 0.6; break; }
+      const d = dist(e.x, e.y, o.x, o.y), an = Math.atan2(o.y - e.y, o.x - e.x);
+      e.facing = Math.cos(an) >= 0 ? 1 : -1;
+      if (d < 50){
+        e.fase = 'alza'; e.ft = 0.75/vel; o.presa = true; o.presaDe = e; o.vx = 0; o.vy = 0; o.kbx = 0; o.kby = 0;
+        sfx('grab'); sfxEn('metal', o.x, o.y); shake(6, 0.2);
+      } else { const v = 230*vel*dt; e.x += Math.cos(an)*v; e.y += Math.sin(an)*v; megaPaso(e, dt, 230*vel); collideBuildings(e, 30, dt, 0); }
+      break;
+    }
+    case 'alza': case 'apunta': {
+      e.ft -= dt;
+      const o = e.auto;
+      if (!o || o.dead || o.held || o.thrown || !enPresa(o)){ e.auto = null; e.fase = ''; e.cd = 0.6; break; }
+      const k = e.fase === 'alza' ? 1 - Math.max(0, e.ft)/(0.75/vel) : 1;
+      o.x = e.x + (e.fase === 'apunta' ? -(e.facing < 0 ? -1 : 1)*8 : 0); o.y = e.y - 4 - 133*MB_ESC*k; o.rot = 0;
+      if (e.fase === 'apunta'){ e.lA = giraHacia(e.lA, ang, 3*dt); e.facing = Math.cos(e.lA) >= 0 ? 1 : -1; }
+      if (e.ft <= 0){
+        if (e.fase === 'alza'){ e.fase = 'apunta'; e.ft = 0.5/vel; e.lA = ang; }
+        else {
+          const an = e.lA;
+          o.x = e.x + Math.cos(an)*60; o.y = e.y + Math.sin(an)*40;
+          o.presa = false; o.presaDe = null; o.thrown = true; o.held = false;
+          o.vx = Math.cos(an)*MB_AUTO_VEL; o.vy = Math.sin(an)*MB_AUTO_VEL; o.spin = rand(-9, 9);
+          o.throwDmg = Math.min(52, objThrowDmg(o) + 12)*(e.deforme ? 1.3 : 1); o.throwLife = 1.6;
+          o.restan = aguanteLanzado(o); o.golpeados = null; o.tocado = false;
+          o.byEnemy = true; o.porInv = false; o.marcianoT = gameTime + 0.8;
+          e.auto = null; e.fase = 'lanza'; e.ft = 0.4;
+          windRings.push({ x: o.x, y: o.y, ang: an, r: 18, life: 0.35, max: 0.35 });
+          sfx('throw'); sfxEn('fling', e.x, e.y); shake(8, 0.2);
+        }
+      }
+      break;
+    }
+    case 'lanza': {
+      e.ft -= dt; e.facing = Math.cos(e.lA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){ e.fase = ''; e.cd = rand(1.6, 2.4)/vel; }
+      break;
+    }
+    case 'cargaAviso': {
+      e.ft -= dt;
+      if (e.ft > 0.3) e.eA = giraHacia(e.eA, ang, 2.2*dt);
+      e.facing = Math.cos(e.eA) >= 0 ? 1 : -1;
+      if (Math.random() < 0.4) addParticles(e.x - Math.cos(e.eA)*40, e.y - 50, '#ffb43a', 1, 90);
+      if (e.ft <= 0){ e.fase = 'carga'; e.rest = MB_CARGA_L; e.golpeo = 0; e.embId = (e.embId || 0) + 1; e.edifG = []; sfxEn('dash', e.x, e.y); sonicBoom(e.x, e.y - 50, e.eA); }
+      break;
+    }
+    case 'carga': {
+      const paso = MB_CARGA_VEL*vel*dt, ca = Math.cos(e.eA), sa = Math.sin(e.eA);
+      e.facing = ca >= 0 ? 1 : -1;
+      e.x = clamp(e.x + ca*paso, 60, WORLD_W - 60); e.y = clamp(e.y + sa*paso, 60, WORLD_H - 60);
+      e.rest -= paso;
+      if (!e.golpeo && dist(e.x, e.y, player.x, player.y) < MB_CARGA_W + F().r){ e.golpeo = 1; megaGolpeJugador(e, MB_CARGA_DMG, e.eA, 1000); hitstop(0.05); }
+      for (const pool of [civilians, enemies]) for (let i = 0; i < pool.length; i++){ const t = pool[i];
+        if (t === e || t.dead || t.held || JEFES[t.type] || t._mbG === e.embId || dist(t.x, t.y, e.x, e.y) > MB_CARGA_W + 10) continue;
+        t._mbG = e.embId; damageEnemy(t, 120, t.x, t.y);
+      }
+      for (let i = 0; i < cars.length; i++){ const c = cars[i];
+        if (c.dead || c.held || c.thrown || enPresa(c) || c._mbG === e.embId || dist(c.x, c.y, e.x, e.y) > MB_CARGA_W + 14) continue;
+        c._mbG = e.embId; c.hp -= 160; if (c.hp <= 0) autoAbatido(c); else autoEmpuja(c, e.eA + rand(-0.5, 0.5), 900);
+        sfxEn('metal', c.x, c.y); shake(6, 0.12);
+      }
+      for (let i = 0; i < buildings.length; i++){ const b = buildings[i];
+        if (b.stage >= 2 || e.edifG.indexOf(b) >= 0) continue;
+        if (dist(clamp(e.x, b.x, b.x + b.w), clamp(e.y, b.y, b.y + b.h), e.x, e.y) > 34) continue;
+        e.edifG.push(b); damageBuilding(b, 320); e.rest -= 120;
+        addParticles(e.x + ca*30, e.y - 30, '#b8b0a0', 18, 220); anilloPolvo(e.x, e.y, 70, 12, '#8a8278'); shake(12, 0.25); sfxEn('demolish', e.x, e.y);
+      }
+      for (const pool of [trees, lamps, benches, trash]) for (let i = 0; i < pool.length; i++){ const pr = pool[i];
+        if (pr.dead || pr.held || pr.thrown || pr.kind === 'edificio' || enPresa(pr) || dist(pr.x, pr.y, e.x, e.y) > 40) continue;
+        propAbatido(pr);
+      }
+      if (Math.random() < 0.9) addParticles(e.x - ca*30, e.y + 4, '#b8b0a2', 1, 80);
+      if (e.rest <= 0){ e.fase = 'frena'; e.ft = 0.5; sfxEn('metal', e.x, e.y); }
+      break;
+    }
+    case 'frena': {
+      e.ft -= dt; const v = 260*e.ft;
+      e.x = clamp(e.x + Math.cos(e.eA)*v*dt, 60, WORLD_W - 60); e.y = clamp(e.y + Math.sin(e.eA)*v*dt, 60, WORLD_H - 60);
+      if (Math.random() < 0.7) addParticles(e.x + rand(-12, 12), e.y + 6, '#ffd27a', 1, 120);
+      e.facing = Math.cos(e.eA) >= 0 ? 1 : -1;
+      if (e.ft <= 0){ e.fase = ''; e.cd = rand(1.4, 2.2)/vel; }
+      break;
+    }
+    case 'despega': {
+      e.ft -= dt; altM = 0;
+      if (Math.random() < 0.6) addParticles(e.x + rand(-20, 20), e.y + 6, '#c8c0b0', 1, 120);
+      if (e.ft <= 0){ e.fase = 'vuela'; e.ft = 1.5/vel; e.tx = player.x; e.ty = player.y; sfxEn('cohete', e.x, e.y); anilloPolvo(e.x, e.y + 8, 100, 16, '#a89e8e'); shake(8, 0.25); }
+      break;
+    }
+    case 'vuela': {
+      e.ft -= dt; altM = 150;
+      e.tx += (player.x - e.tx)*Math.min(1, dt*3); e.ty += (player.y - e.ty)*Math.min(1, dt*3);
+      const d = dist(e.x, e.y, e.tx, e.ty), an = Math.atan2(e.ty - e.y, e.tx - e.x), v = Math.min(d, 380*vel*dt);
+      if (d > 1){ e.x += Math.cos(an)*v; e.y += Math.sin(an)*v; }
+      e.facing = Math.cos(an) >= 0 || d < 20 ? (d < 20 ? e.facing : 1) : -1;
+      if (e.ft <= 0){ e.fase = 'picado'; e.ft = 0.3; e.px0 = e.x; e.py0 = e.y; sfxEn('whoosh', e.x, e.y); }
+      break;
+    }
+    case 'picado': {
+      e.ft -= dt; const k = 1 - Math.max(0, e.ft)/0.3;
+      e.x = e.px0 + (e.tx - e.px0)*k; e.y = e.py0 + (e.ty - e.py0)*k;
+      e.alt = 150*(1 - k*k); altM = e.alt;
+      if (e.ft <= 0){ e.alt = 0; megaImpacto(e); e.fase = 'aterriza'; e.ft = 0.75/vel; }
+      break;
+    }
+    case 'aterriza': {
+      e.ft -= dt;
+      if (e.ft <= 0){ e.fase = ''; e.cd = rand(1.2, 2)/vel; }
+      break;
+    }
+    case 'incCarga': {
+      e.ft -= dt; e.incA = giraHacia(e.incA, ang, 2.2*dt); e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
+      if (Math.random() < 0.7){ const p = mbPecho(e); addParticles(p.x + rand(-50, 50), p.y + rand(-40, 40), '#ffb43a', 1, 40); }
+      if (e.ft <= 0){ e.fase = 'incinera'; e.ft = MB_INC_T*(e.roto ? 1.25 : 1); e.incTick = 0; sfxEn('incinera', e.x, e.y); sfxEn('bigboom', e.x, e.y, 0.5); shake(10, 0.3); }
+      break;
+    }
+    case 'incinera': {
+      e.ft -= dt; e.incA = giraHacia(e.incA, ang, (e.roto ? 0.95 : 0.7)*dt); e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
+      megaIncinera(e, dt);
+      if (e.ft <= 0){ e.fase = 'enfria'; e.ft = 1.15; sfxEn('silbido', e.x, e.y, 0.6); }
+      break;
+    }
+    case 'enfria': {
+      e.ft -= dt;
+      if (Math.random() < 0.7) addParticles(e.x + rand(-34, 34), e.y - rand(50, 110), '#e8eef4', 1, 70);
+      if (e.ft <= 0){ e.fase = ''; e.cd = rand(1, 1.8)/vel; }
+      break;
+    }
+    default: {
+      e.fase = '';
+      // de cerca: puñetazo propulsado (y escudazo)
+      if (e.golpeCd <= 0 && a < 140){ e.fase = 'golpeAviso'; e.ft = 0.52/vel; e.pA = ang; sfxEn('cargaM', e.x, e.y, 0.5); break; }
+      if (e.cd <= 0){ megaElige(e, a, ang); if (e.fase) break; }
+      // camina hacia ti, pesado
+      if (a > 95){ const v = (e.speed || 92)*vel; e.x += Math.cos(ang)*v*dt; e.y += Math.sin(ang)*v*dt; megaPaso(e, dt, v); }
+      collideBuildings(e, 30, dt, 0);
+    }
+  }
+  // en el aire o en el suelo
+  if (e.fase !== 'picado') e.alt = (e.alt || 0) + (altM - (e.alt || 0))*Math.min(1, dt*(altM > (e.alt || 0) ? 3.5 : 8));
+  // no se amontonan entre ellos
+  for (const o of enemies){ if (o === e || o.dead || o.type !== 'megabot' || o.held || o.thrown) continue;
+    const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
+    if (d > 0.1 && d < 95){ const p = (95 - d)*0.5; e.x += dx/d*p; e.y += dy/d*p; } }
+  e.x = clamp(e.x, 40, WORLD_W - 40); e.y = clamp(e.y, 40, WORLD_H - 40);
+}
+// Las pisadas: polvo y un temblor suave.
+function megaPaso(e, dt, v){
+  const p0 = e.paso || 0; e.paso = p0 + dt*v/34;
+  if (Math.floor(e.paso*2) !== Math.floor(p0*2)){
+    const fd = e.facing < 0 ? -1 : 1, lado = Math.floor(e.paso*2) % 2 ? 1 : -1;
+    anilloPolvo(e.x + fd*lado*12, e.y + 8, 26, 5, '#b0a898');
+    if (dist(e.x, e.y, player.x, player.y) < 420){ shake(2.5, 0.08); sfxEn('caidaGolpe', e.x, e.y, 0.25); }
+  }
+}
+// Lo que pilla el puñetazo o el escudazo (además del jugador).
+function megaGolpeLinea(e, a, L, W, dmg){
+  for (const pool of [civilians, enemies]) for (let i = 0; i < pool.length; i++){ const t = pool[i];
+    if (t === e || t.dead || t.held || JEFES[t.type] || !enLinea(t.x, t.y, e.x, e.y, a, L, W)) continue;
+    damageEnemy(t, dmg, t.x, t.y);
+  }
+  for (let i = 0; i < cars.length; i++){ const c = cars[i];
+    if (!c.dead && !c.held && !c.thrown && !enPresa(c) && enLinea(c.x, c.y, e.x, e.y, a, L, W)){ c.hp -= 110; if (c.hp <= 0) autoAbatido(c); else autoEmpuja(c, a, 750); }
+  }
+  const fx = e.x + Math.cos(a)*L*0.8, fy = e.y + Math.sin(a)*L*0.8;
+  for (let i = 0; i < buildings.length; i++){ const b = buildings[i]; if (b.stage < 2 && dist(clamp(fx, b.x, b.x + b.w), clamp(fy, b.y, b.y + b.h), fx, fy) < 30) damageBuilding(b, 120); }
+}
+// La caída en picado: un cráter.
+function megaImpacto(e){
+  const x = e.x, y = e.y, R = MB_SLAM_R;
+  if (dist(player.x, player.y, x, y) < R + F().r*0.6) megaGolpeJugador(e, MB_SLAM_DMG, Math.atan2(player.y - y, player.x - x), 760);
+  megaArrasa(x, y, R, 110);
+  addParticles(x, y - 20, '#9aa6ad', 30, 260); addParticles(x, y - 10, '#c8b8a0', 18, 200); addParticles(x, y - 10, '#ffb43a', 10, 220);
+  anilloPolvo(x, y + 10, 130, 20, '#8a8278');
+  boomNuevo(x, y, 10, R*1.5, 0.5, 0.5, true);
+  quemadura(x, y, 46);
+  sfxEn('caidaGolpe', x, y); sfxEn('bigboom', x, y, 0.8); shake(18, 0.45);
+}
+// La ráfaga de incineración: el cono que barre (daño cada décima de segundo).
+function megaIncOrigen(e){ return { x: e.x + Math.cos(e.incA)*34, y: e.y - 16 + Math.sin(e.incA)*22 }; }
+function megaIncinera(e, dt){
+  e.incTick = (e.incTick || 0) - dt;
+  if (e.incTick > 0) return;
+  const paso = 0.1; e.incTick = paso;
+  const o = megaIncOrigen(e), a = e.incA, L = MB_INC_L, sp = MB_INC_AP;
+  if (!vil.intro && inCone(player.x, player.y, o.x, o.y, a, L, sp)){ golpeDesSuave(MB_INC_DPS*paso*(e.deforme ? 1.3 : 1)); quemar(); }
+  for (const pool of [civilians, enemies]) for (let i = 0; i < pool.length; i++){ const t = pool[i];
+    if (t === e || t.dead || t.held || t.type === 'megabot' || JEFES[t.type] || !inCone(t.x, t.y, o.x, o.y, a, L, sp)) continue;
+    damageEnemy(t, 40*paso*4, t.x, t.y);
+  }
+  for (let i = 0; i < cars.length; i++){ const c = cars[i];
+    if (c.dead || c.held || c.thrown || enPresa(c) || !inCone(c.x, c.y, o.x, o.y, a, L, sp)) continue;
+    c.hp -= 90*paso*4; if (c.hp <= 0) autoAbatido(c);
+  }
+  for (let d = 70; d <= L; d += 70){
+    const px = o.x + Math.cos(a)*d, py = o.y + Math.sin(a)*d;
+    for (let i = 0; i < buildings.length; i++){ const b = buildings[i];
+      if (b.stage < 2 && px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h){ damageBuilding(b, 55*paso*4); break; } }
+  }
+  if (Math.random() < 0.5){ const d = rand(80, L*0.9), q = a + rand(-sp, sp)*0.8; quemadura(o.x + Math.cos(q)*d, o.y + Math.sin(q)*d, rand(14, 24)); }
+}
+function megaMuere(e){
+  megaCorta(e);
+  explode(e.x, e.y, 180, 60, true);
+  try { humoNegro(e.x, e.y); } catch(_){}
+  addParticles(e.x, e.y - 60, '#c9d3dd', 30, 260); addParticles(e.x, e.y - 60, '#ffb81c', 14, 220);
+  lanzaChatarra(e.x, e.y - 40, 12, 1.3, ['#8d9aa8', '#c9d3dd', '#ffb81c', '#3f4955', '#64717f']);
+  shake(18, 0.6);
+}
+// ¿Es el último de los tres? (solo el último trae el cartel de DERROTADO)
+function megaUltimo(e){
+  if (megaCapsulasActivas()) return false;
+  for (const o of enemies) if (o !== e && o.type === 'megabot' && !o.dead) return false;
+  return true;
+}
+// ---------------------------------------------------------------- las cápsulas
+var megaCaps = [];
+function limpiaMegabot(){ megaCaps.length = 0; }
+function megaCapsulasActivas(){ for (const c of megaCaps) if (c.fase !== 'vacia') return true; return false; }
+function lanzaMegabots(vs, x0, y0){
+  const cx = x0 != null ? x0 : player.x, cy = y0 != null ? y0 : player.y;
+  const a0 = Math.random()*Math.PI*2;
+  for (let i = 0; i < 3; i++){
+    let x = 0, y = 0, ok = false;
+    for (let k = 0; k < 14 && !ok; k++){
+      const an = a0 + i*Math.PI*2/3 + rand(-0.4, 0.4), d = (vs ? rand(140, 230) : rand(250, 380));
+      x = clamp(cx + Math.cos(an)*d, 90, WORLD_W - 90); y = clamp(cy + Math.sin(an)*d*0.8, 90, WORLD_H - 90);
+      ok = !dentroDeEdificio(x, y, 40);
+    }
+    if (!ok){ x = clamp(cx + (i - 1)*120, 90, WORLD_W - 90); y = clamp(cy + 160, 90, WORLD_H - 90); }
+    megaCaps.push({ x, y, t: -i*0.45, fase: 'cae', vs: !!vs, n: i, abre: 0, vida: 0, def: esInfierno() });
+  }
+  toast('¡CÁPSULAS ENTRANDO EN LA ATMÓSFERA! ¡APÁRTATE!', 2.2);
+  sfx('alarma'); sfx('caeCielo');
+}
+function updateMegaExtra(dt){
+  for (let i = megaCaps.length - 1; i >= 0; i--){
+    const c = megaCaps[i];
+    c.t += dt;
+    if (c.fase === 'cae'){
+      if (c.t > 0 && c.t < MB_CAPS_T && Math.random() < 0.5) addParticles(c.x + rand(-6, 6), c.y - (1 - c.t/MB_CAPS_T)*900, '#ffb43a', 1, 60);
+      if (c.t >= MB_CAPS_T){
+        c.fase = 'humea'; c.t = 0;
+        if (!vil.intro && dist(player.x, player.y, c.x, c.y) < MB_CAPS_R + F().r*0.6){
+          golpeDesSuave(MB_CAPS_DMG); centLanzaJugador(Math.atan2(player.y - c.y, player.x - c.x), 700); sfx('hurt');
+        }
+        megaArrasa(c.x, c.y, MB_CAPS_R, 150);
+        addParticles(c.x, c.y - 10, '#c8b8a0', 26, 240); addParticles(c.x, c.y - 20, '#ffb43a', 14, 220);
+        anilloPolvo(c.x, c.y + 10, 120, 18, '#8a8278');
+        boomNuevo(c.x, c.y, 10, 130, 0.45, 0.45, true);
+        quemadura(c.x, c.y, 50);
+        sfxEn('bigboom', c.x, c.y); sfxEn('caidaGolpe', c.x, c.y); shake(16, 0.4);
+      }
+    } else if (c.fase === 'humea'){
+      if (Math.random() < 0.6) addParticles(c.x + rand(-16, 16), c.y - rand(30, 70), '#dde4ea', 1, 60);
+      if (c.t >= 0.85){
+        c.fase = 'abre'; c.t = 0;
+        addParticles(c.x + 20, c.y - 40, '#c9d3dd', 14, 220); sfxEn('metal', c.x, c.y); sfx('boom'); shake(6, 0.2);
+        const n0 = enemies.length;
+        spawnEnemy('megabot', c.x, c.y + 4);
+        const j = enemies.length > n0 ? enemies[enemies.length - 1] : null;
+        if (j){
+          if (c.def) hazDeforme(j, 1.4);
+          j.facing = player.x >= j.x ? 1 : -1;
+          if (c.n === 0) presentaJefe(j, c.vs);
+        }
+      }
+    } else if (c.fase === 'abre'){
+      c.abre = Math.min(1, c.t/0.35);
+      if (c.t >= 9){ c.fase = 'vacia'; c.t = 0; }
+    } else if (c.fase === 'vacia'){
+      if (c.t >= 1.2) megaCaps.splice(i, 1);
+    }
+  }
+}
+// La cápsula, de pie: un obús de acero con la escotilla y el blindaje térmico al rojo.
+var _capsCv = {};
+function megaCapsCv(abierta, calor){
+  const k = (abierta ? 'a' : 'c') + (calor ? 'h' : '');
+  if (_capsCv[k]) return _capsCv[k];
+  const c = document.createElement('canvas'); c.width = 72; c.height = 112;
+  const g = c.getContext('2d'); g.translate(36, 104);
+  const A0 = '#eef3f8', A1 = '#c2ccd6', A2 = '#8d9aa8', A3 = '#5d6a78', A4 = '#38414c', K = '#07090c';
+  const gr = g.createLinearGradient(-24, 0, 24, 0); gr.addColorStop(0, A3); gr.addColorStop(0.3, A0); gr.addColorStop(0.6, A1); gr.addColorStop(1, A4);
+  const cuerpo = (m)=>{ g.beginPath(); g.moveTo(-24 - m, 0 + m); g.lineTo(-24 - m, -62); g.quadraticCurveTo(-24 - m, -98 - m, 0, -100 - m); g.quadraticCurveTo(24 + m, -98 - m, 24 + m, -62); g.lineTo(24 + m, 0 + m); g.closePath(); };
+  cuerpo(2); g.fillStyle = K; g.fill();
+  cuerpo(0); g.fillStyle = gr; g.fill();
+  // el escudo térmico de abajo, ennegrecido (y al rojo recién caída)
+  g.save(); cuerpo(0); g.clip();
+  const gh = g.createLinearGradient(0, -30, 0, 0); gh.addColorStop(0, 'rgba(30,20,16,0)'); gh.addColorStop(1, calor ? '#ff6a1a' : '#2a1e18');
+  g.fillStyle = gh; g.fillRect(-26, -30, 52, 32);
+  for (let i = -24; i < 24; i += 6) jR(g, 'rgba(0,0,0,0.35)', i, -96, 1.2, 96);
+  jR(g, '#ffb81c', -24, -70, 48, 4); for (let i = -24; i < 24; i += 6){ g.fillStyle = K; g.beginPath(); g.moveTo(i, -66); g.lineTo(i + 3, -66); g.lineTo(i + 7, -70); g.lineTo(i + 4, -70); g.closePath(); g.fill(); }
+  g.restore();
+  // las aletas
+  g.fillStyle = K; for (const s of [-1, 1]){ g.beginPath(); g.moveTo(s*24, -30); g.lineTo(s*34, -4); g.lineTo(s*34, 2); g.lineTo(s*24, 0); g.closePath(); g.fill(); }
+  g.fillStyle = A3; for (const s of [-1, 1]){ g.beginPath(); g.moveTo(s*25, -27); g.lineTo(s*32, -5); g.lineTo(s*32, 0); g.lineTo(s*25, -1); g.closePath(); g.fill(); }
+  // la escotilla
+  if (abierta){
+    g.fillStyle = K; g.beginPath(); g.moveTo(-15, -6); g.lineTo(-15, -60); g.quadraticCurveTo(0, -72, 15, -60); g.lineTo(15, -6); g.closePath(); g.fill();
+    const gi = g.createLinearGradient(0, -60, 0, -6); gi.addColorStop(0, '#3a1206'); gi.addColorStop(1, '#ff8a2a');
+    g.fillStyle = gi; g.beginPath(); g.moveTo(-12, -8); g.lineTo(-12, -58); g.quadraticCurveTo(0, -68, 12, -58); g.lineTo(12, -8); g.closePath(); g.fill();
+    for (let i = 0; i < 4; i++) jR(g, '#1a0a04', -12, -52 + i*11, 24, 1.4);
+  } else {
+    g.strokeStyle = K; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-15, -6); g.lineTo(-15, -60); g.quadraticCurveTo(0, -72, 15, -60); g.lineTo(15, -6); g.closePath(); g.stroke();
+    jO(g, K, 0, -40, 7, 7); jO(g, A4, 0, -40, 5.4, 5.4); jO(g, '#ff3a1a', 0, -40, 2.4, 2.4);
+    for (const [x, y] of [[-11, -54], [11, -54], [-11, -12], [11, -12]]){ jO(g, K, x, y, 1.6, 1.6); jO(g, A0, x - 0.4, y - 0.4, 0.8, 0.8); }
+  }
+  jR(g, A0, -18, -88, 3, 50);
+  pixelArte(c, '#08080e');
+  return (_capsCv[k] = c);
+}
+// Suelo: las marcas de las cápsulas que caen, las cápsulas abiertas y los avisos de los MegaBots.
+function drawMegaSuelo(){
+  for (const c of megaCaps){
+    const s = S(c.x, c.y);
+    if (c.fase === 'cae'){
+      const k = clamp(c.t/MB_CAPS_T, 0, 1);
+      if (c.t < -0.05) continue;
+      ctx.save();
+      ctx.globalAlpha = 0.18 + 0.25*k; ctx.fillStyle = '#ff3a1a'; ctx.beginPath(); ctx.ellipse(s.x, s.y, MB_CAPS_R, MB_CAPS_R*0.6, 0, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = k > 0.75 ? '#fff0e0' : '#ff5a3a'; ctx.lineWidth = 2.5; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -gameTime*90;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, MB_CAPS_R, MB_CAPS_R*0.6, 0, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.5 + 0.4*k; ctx.beginPath(); ctx.ellipse(s.x, s.y, MB_CAPS_R*(1 - k*0.85), MB_CAPS_R*0.6*(1 - k*0.85), 0, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+      sombra(s.x, s.y + 4, 24 + 20*k, 8 + 6*k, 0.2 + 0.5*k);
+    } else {
+      sombra(s.x, s.y + 4, 40, 12, 0.55);
+      const al = c.fase === 'vacia' ? Math.max(0, 1 - c.t/1.2) : 1;
+      const cv = megaCapsCv(c.fase === 'abre' || c.fase === 'vacia', c.fase === 'humea'), E = 1.05;
+      ctx.save(); ctx.globalAlpha = al;
+      const suave = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cv, s.x - 36*E, s.y + 4 - 104*E, 72*E, 112*E);
+      ctx.imageSmoothingEnabled = suave; ctx.restore();
+      if (c.fase === 'humea' || (c.fase === 'abre' && c.t < 0.8)){
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = c.fase === 'humea' ? 0.5 : 0.8*(1 - c.t/0.8);
+        ctx.drawImage(centBrillo('#ff6a1a'), s.x - 60, s.y - 50, 120, 80); ctx.restore();
+      }
+    }
+  }
+  for (const e of enemies){
+    if (e.dead || e.type !== 'megabot') continue;
+    const s = S(e.x, e.y);
+    ctx.save();
+    if (e.fase === 'golpeAviso' || e.fase === 'escudoAviso'){
+      const L = e.fase === 'golpeAviso' ? MB_GOLPE_L : 112, W = e.fase === 'golpeAviso' ? MB_GOLPE_W : 56;
+      const tot = e.fase === 'golpeAviso' ? 0.52 : 0.32, p = clamp(1 - e.ft/(tot/(e.roto ? 1.25 : 1)), 0, 1);
+      ctx.translate(s.x, s.y); ctx.rotate(e.pA);
+      ctx.globalAlpha = 0.16 + 0.14*p; ctx.fillStyle = '#ff5a2a'; ctx.fillRect(0, -W, L, W*2);
+      ctx.globalAlpha = 0.35; ctx.fillRect(0, -W, L*p, W*2);
+      ctx.globalAlpha = 0.85; ctx.strokeStyle = p > 0.7 ? '#fff0e0' : '#ff8a5a'; ctx.lineWidth = 2; ctx.strokeRect(0, -W, L, W*2);
+    } else if (e.fase === 'cargaAviso'){
+      const p = clamp(1 - e.ft/(0.75/(e.roto ? 1.25 : 1)), 0, 1), L = MB_CARGA_L, W = MB_CARGA_W;
+      ctx.translate(s.x, s.y); ctx.rotate(e.eA);
+      ctx.globalAlpha = 0.14 + 0.1*p; ctx.fillStyle = '#ff3a1a'; ctx.fillRect(0, -W, L, W*2);
+      ctx.globalAlpha = 0.3 + 0.12*Math.sin(gameTime*28); ctx.fillRect(0, -W*0.5, L*p, W);
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = p > 0.7 ? '#ffe0d0' : '#ff5a3a'; ctx.lineWidth = 2; ctx.setLineDash([14, 8]); ctx.lineDashOffset = -gameTime*140;
+      ctx.strokeRect(0, -W, L, W*2); ctx.setLineDash([]);
+      ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let x = 40 + (gameTime*120) % 50; x < L; x += 50){ ctx.beginPath(); ctx.moveTo(x - 10, -12); ctx.lineTo(x, 0); ctx.lineTo(x - 10, 12); ctx.stroke(); }
+    } else if (e.fase === 'vuela' || e.fase === 'picado'){
+      const t = S(e.tx, e.ty), p = e.fase === 'picado' ? 1 : clamp(1 - e.ft/1.5, 0, 1), R = MB_SLAM_R;
+      ctx.globalAlpha = 0.15 + 0.2*p; ctx.fillStyle = '#ff3a1a'; ctx.beginPath(); ctx.ellipse(t.x, t.y, R, R*0.6, 0, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = p > 0.8 ? '#fff0e0' : '#ff5a3a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, R, R*0.6, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, R*(1 - p*0.8), R*0.6*(1 - p*0.8), 0, 0, Math.PI*2); ctx.stroke();
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(t.x - 14, t.y); ctx.lineTo(t.x + 14, t.y); ctx.moveTo(t.x, t.y - 9); ctx.lineTo(t.x, t.y + 9); ctx.stroke();
+    } else if (e.fase === 'incCarga'){
+      const o = megaIncOrigen(e), so = S(o.x, o.y), p = clamp(1 - e.ft/(MB_INC_CARGA/(e.roto ? 1.25 : 1)), 0, 1);
+      conePath(so.x, so.y, e.incA, MB_INC_L, MB_INC_AP, false);
+      ctx.globalAlpha = 0.12 + 0.16*p; ctx.fillStyle = '#ff4a1a'; ctx.fill();
+      ctx.globalAlpha = 0.85; ctx.strokeStyle = p > 0.75 ? '#fff0d0' : '#ff8a3a'; ctx.lineWidth = 2.5; ctx.setLineDash([12, 9]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.25 + 0.2*Math.sin(gameTime*20)*p; conePath(so.x, so.y, e.incA, MB_INC_L*p, MB_INC_AP*0.95, false); ctx.fillStyle = '#ff2a0a'; ctx.fill();
+    } else if (e.fase === 'apunta' || e.fase === 'alza'){
+      const a = e.fase === 'apunta' ? e.lA : Math.atan2(player.y - e.y, player.x - e.x), L = Math.min(620, dist(e.x, e.y, player.x, player.y) + 60);
+      ctx.translate(s.x, s.y); ctx.rotate(a);
+      ctx.globalAlpha = e.fase === 'apunta' ? 0.85 : 0.4; ctx.strokeStyle = '#ffb43a'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -gameTime*120;
+      ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(L, 0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(L, 0, 16, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+// Cielo: las cápsulas cayendo, envueltas en fuego.
+function drawMegaCielo(){
+  for (const c of megaCaps){
+    if (c.fase !== 'cae' || c.t < 0) continue;
+    const k = clamp(c.t/MB_CAPS_T, 0, 1), s = S(c.x, c.y), alto = (1 - k)*(1 - k)*900, x = s.x + (1 - k)*120, y = s.y - alto;
+    const E = 1.05, cv = megaCapsCv(false, true);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++){ const q = i/6; ctx.globalAlpha = 0.5*(1 - q); ctx.drawImage(centBrillo(i < 2 ? '#fff0c0' : '#ff6a1a'), x + q*70 - 30, y - 40 - q*240 - 30, 60, 60 + q*40); }
+    ctx.globalAlpha = 0.85; ctx.drawImage(centBrillo('#ff8a2a'), x - 50, y - 120, 100, 140);
+    ctx.restore();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(0.12);
+    const suave = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, -36*E, -104*E, 72*E, 112*E);
+    ctx.imageSmoothingEnabled = suave; ctx.restore();
+  }
+}
+// ---------------------------------------------------------------- dibujo en partida
+function mbLlama(x, y, dx, dy, L, w, cols){
+  const nx = -dy, ny = dx, mx = x + dx*L*0.55 + Math.sin(gameTime*44 + x)*1.5, my = y + dy*L*0.55;
+  ctx.globalAlpha = 0.5; ctx.drawImage(centBrillo(cols[0]), x - w*2.6, y - w*2.6, w*5.2, w*5.2);
+  for (const [c, sc, al] of [[cols[0], 1, 0.75], [cols[1], 0.62, 0.9], [cols[2], 0.3, 1]]){
+    ctx.globalAlpha = al; ctx.fillStyle = c; ctx.beginPath();
+    ctx.moveTo(x + nx*w*sc, y + ny*w*sc);
+    ctx.quadraticCurveTo(mx + nx*w*sc*0.9, my + ny*w*sc*0.9, x + dx*L*sc*1.05, y + dy*L*sc*1.05);
+    ctx.quadraticCurveTo(mx - nx*w*sc*0.9, my - ny*w*sc*0.9, x - nx*w*sc, y - ny*w*sc);
+    ctx.closePath(); ctx.fill();
+  }
+}
+function drawMegabot(e){
+  const s = S(e.x, e.y), E = MB_ESC, t = e.anim || 0, alt = e.alt || 0, fd = e.facing < 0 ? -1 : 1;
+  const pose = mbPoseDe(e), pp = mbPose(pose), fur = !!e.roto, esc = e.escHp > 0 ? (e.escHp < (e.escMax || MB_ESC_HP)*0.5 ? 2 : 1) : 0;
+  const dy = s.y + 6 - alt;
+  sombra(s.x, s.y + 10, Math.max(30, 76 - alt*0.25), 18, Math.max(0.2, 0.55 - alt*0.002));
+  const X = (u)=> s.x + fd*u*E, Y = (v)=> dy + v*E;
+  const pt = (u, v)=>{ const [x, y] = mbGira(pp, u, v); return { x: X(x), y: Y(y) }; };
+  const cols = fur ? ['#ff4a1a', '#ffb43a', '#fff4d0'] : ['#ff7a1a', '#ffcf5a', '#fffbe8'];
+  // 1) llamas detrás del cuerpo: los cohetes de la espalda y de los antebrazos
+  const espalda = e.fase === 'despega' || e.fase === 'vuela' || e.fase === 'picado' || e.fase === 'carga' || e.fase === 'sale' && e.ft > 0.9;
+  const brazos = e.fase === 'carga' || e.fase === 'cargaAviso' || e.fase === 'golpe' || e.fase === 'vuela' || e.fase === 'vaAuto';
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (espalda){
+    const fl = (0.85 + Math.random()*0.3)*(e.fase === 'despega' ? 0.7 : e.fase === 'carga' ? 0.8 : 1.25);
+    let dx = 0, dyy = 1;
+    if (e.fase === 'vuela' || e.fase === 'carga'){ const r = (pp.rot || 0)*fd; dx = -Math.sin(r); dyy = Math.cos(r); }
+    for (const [u, top, len] of [[-34, -110, 44], [-23, -120, 50], [-12, -113, 42]]){ const p = pt(u, top + len + 3); mbLlama(p.x, p.y, dx, dyy, 34*fl*E, 5*E, cols); }
+  }
+  if (brazos){
+    const fl = (0.85 + Math.random()*0.3)*(e.fase === 'cargaAviso' ? 0.55 : 1);
+    for (const [arm, w] of [[pp.b, 1], [pp.d, 1]]){
+      const [[ex, ey], [mx, my]] = arm, l = Math.hypot(ex - mx, ey - my) || 1, ux = (ex - mx)/l, uy = (ey - my)/l;
+      const nx = uy, ny = -ux, q = pt(ex - ux*2 + nx*6.2, ey - uy*2 + ny*6.2), q2 = pt(ex - ux*2 + nx*6.2 + ux*10, ey - uy*2 + ny*6.2 + uy*10);
+      let dx = q2.x - q.x, dyy = q2.y - q.y; const n = Math.hypot(dx, dyy) || 1; dx /= n; dyy /= n;
+      mbLlama(q.x, q.y, dx, dyy, 22*fl*E*w, 3.4*E, cols);
+    }
+  }
+  ctx.restore();
+  // 2) el cuerpo
+  let c = mbFrame(pose, pose === 'anda' ? Math.floor((e.paso || 0)*2) % 4 : Math.floor(t*10) % 2, fur, esc);
+  if (pintaDeforme) c = deformCv(c);
+  const [W, H, cx, py] = MB_TAM;
+  let rot = 0, sx = 1, sy = 1, ox = 0;
+  if (e.thrown) rot = e.rot || 0;
+  else if (e.held) rot = 0.5*fd + Math.sin(gameTime*28)*0.06;
+  else if (e.fase === 'golpeAviso' || e.fase === 'escudoAviso' || e.fase === 'cargaAviso' || e.fase === 'incCarga'){ ox = rand(-1, 1); sy = 1 - 0.02; }
+  else if (e.fase === 'golpe' || e.fase === 'escudazo'){ sx = 1.06; sy = 0.97; }
+  else if (e.fase === 'sobrecarga'){ ox = rand(-2, 2); }
+  else if (pose === 'anda'){ sy = 1 + Math.abs(Math.sin((e.paso || 0)*Math.PI*2))*0.015; }
+  ctx.save();
+  const pvx = s.x, pvy = dy - 50*E;
+  ctx.translate(pvx + ox, pvy); ctx.rotate(rot); ctx.scale(sx, sy); ctx.translate(-pvx, -pvy);
+  if (e.fase === 'sale'){                                                // sale de la cápsula: aparece desde la penumbra
+    const k = clamp(1 - e.ft/1.2, 0, 1); ctx.globalAlpha = 0.35 + 0.65*k;
+  }
+  ctx.translate(s.x, dy); ctx.scale(fd*E, E);
+  const suave = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, -cx, -py);
+  if (e.escFlash > 0 && esc){                                            // el escudo encaja el golpe
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e.escFlash/0.16*0.8;
+    const [ex, ey] = mbGira(pp, pp.esc[0], pp.esc[1]);
+    ctx.drawImage(centBrillo('#fff0c0'), ex - 26, ey - 32, 52, 64);
+  }
+  ctx.imageSmoothingEnabled = suave;
+  ctx.restore();
+  // 3) brillos: el visor, el horno del pecho y (en sobrecarga) las grietas
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const v = pt(7, -99), pec = pt(1.5, -71);
+  ctx.globalAlpha = 0.45 + 0.2*Math.sin(t*6); ctx.drawImage(centBrillo(fur ? '#ff4a1a' : '#ff8a2a'), v.x - 9*E, v.y - 6*E, 18*E, 12*E);
+  const horno = e.fase === 'incinera' ? 1 : e.fase === 'incCarga' ? clamp(1 - e.ft/MB_INC_CARGA, 0, 1)*0.8 + 0.2 : e.fase === 'enfria' ? 0.5 : 0.18;
+  const rr = (8 + 18*horno)*E*(0.9 + Math.random()*0.15);
+  ctx.globalAlpha = 0.35 + 0.6*horno; ctx.drawImage(centBrillo(horno > 0.6 ? '#ffd27a' : '#ff6a1a'), pec.x - rr, pec.y - rr, rr*2, rr*2);
+  ctx.restore();
+  if (fur && running && !e.held && !e.thrown && Math.random() < 0.15){ const p = mbPunto(e, rand(-20, 25), rand(-90, -60), pose); addParticles(p.x, p.y, '#ff8a3a', 1, 80); }
+  if (showHpBars) hpBar(s.x, dy - 165, 100, e.hp, e.maxhp, '#c81f1f');
+}
+// Efectos por encima: la gran ráfaga de incineración.
+function drawMegaEfectos(){
+  for (const e of enemies){
+    if (e.dead || e.type !== 'megabot' || e.fase !== 'incinera') continue;
+    const o = megaIncOrigen(e), so = S(o.x, o.y), pec = mbPecho(e), sp = S(pec.x, pec.y), a = e.incA, L = MB_INC_L;
+    // el chorro que sale del horno del pecho y baja hasta el suelo
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [w, col, al] of [[34, '#ff4a0a', 0.35], [20, '#ff9a2a', 0.6], [9, '#fff0c0', 0.85]]){
+      ctx.globalAlpha = al*(0.85 + Math.random()*0.15); ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.quadraticCurveTo(sp.x + Math.cos(a)*40, sp.y + 20, so.x + Math.cos(a)*30, so.y + Math.sin(a)*20); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.9; const r = 30 + Math.random()*8; ctx.drawImage(centBrillo('#ffd27a'), sp.x - r, sp.y - r, r*2, r*2);
+    ctx.restore();
+    // el cono de fuego por el suelo
+    ctx.save();
+    conePath(so.x, so.y, a, L*0.97, MB_INC_AP*0.92, true);
+    ctx.globalAlpha = 0.24; ctx.fillStyle = '#ff5a12'; ctx.fill(); ctx.globalAlpha = 1;
+    pintaFuegoBolas(ctx, so.x, so.y, a, L, MB_INC_AP, gameTime + (e.id || 0)*0.41, 1, false);
+    ctx.restore();
+  }
+}
+// El daño pasa por aquí: el MegaBot se cubre con el escudo y ningún golpe lo tumba de una vez.
+function damageEnemy(e, dmg, fx, fy){
+  if (e && e.type === 'megabot' && !e.dead) dmg = megaFiltraDano(e, dmg, fx, fy);
+  return damageEnemyBase(e, dmg, fx, fy);
+}
+
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
 // El banco: raro al generar la ciudad, algo más probable al reconstruirla.
@@ -15052,7 +16215,7 @@ const ENEMY_TYPES = { police:1, military:1, minigun:1, tank:1, heli:1, gunship:1
                       heroe:1, arquero:1, caballero:1, golem:1, kaiyin:1,
                       centinela:1, centElite:1, droide:1, escaner:1, cabezon:1, arana:1, murcielago:1, caza40k:1, centurion:1, vengativo:1, bicho:1, amalgama:1, desgarrador:1,
                       medico:1, voltio:1, machacador:1, ave:1, gravitron:1, helicaza:1, acorazado:1, aracnido:1, desesperacion:1, muerteVeloz:1,
-                      rivalBoros:1, rivalVil:1, criaJefe:1, criaColosal:1 };
+                      rivalBoros:1, rivalVil:1, criaJefe:1, criaColosal:1, megabot:1 };
 function spawnEnemy(type, atX, atY){
   if (!ENEMY_TYPES[type]) return;      // ignora tipos retirados o mal escritos
   if (_spawnTropa && !JEFES[type] && type !== 'ovni' && tropaViva() >= tropaMax()) return;   // tropa al completo: espera a que caiga alguno
@@ -15150,6 +16313,8 @@ function spawnEnemy(type, atX, atY){
   if (type==='desgarrador') Object.assign(base, {hp:DES_HP, maxhp:DES_HP, speed:110, w:110, h:150, grabbable:false,
                             fase:'', ft:0, cd:2.2, alt:0, rA:0, sA:0, eA:0, giro:0, paso:0});
   // El Centurión: armadura voladora, jefe del planeta marciano.
+  if (type==='megabot') Object.assign(base, {hp:MB_HP, maxhp:MB_HP, speed:92, w:80, h:130, grabbable:false, fase:'sale', ft:1.2, cd:rand(1.2, 2.6), golpeCd:1.2,
+                            incCd:rand(3, 7), alt:0, escHp:MB_ESC_HP, escMax:MB_ESC_HP, paso:0, anim:0, pA:0, eA:0, lA:0, incA:0, tx:0, ty:0});
   if (type==='centurion') Object.assign(base, {hp:CENT_HP, maxhp:CENT_HP, speed:135, w:70, h:96, grabbable:false,
                             fase:'', ft:0, cd:2.4, alt:34, lado:1, mA:0, cA:0, c0:0, c1:0, eA:0});
   // Kaiyin: el dragón de tres cabezas en tamaño colosal.
@@ -16215,12 +17380,12 @@ let bossAlive = false;
 // el de antes sale con la mitad de probabilidad; a partir del tercero, todo
 // vuelve a la normalidad.
 // 'marciana' no es una unidad: es el evento que trae a los trípodes.
-const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal'];   // 'crias': la camada (evento)
+const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal', 'megabots'];   // 'crias': la camada (evento)
 const PESO_PENULTIMO = 0.5;
 // Lo que pesa cada jefe en el sorteo (1 = normal): el Omnidroide sale bastante
 // más, el Kaiyin le sigue; el Artillero, el tanque de fuego y la camada de
 // crías, algo más; el SUPER X2, menos.
-const PESO_JEFE = { omni:1.7, kaiyin:1.45, artillero:1.25, flametank:1.25, crias:1.25, superx:0.55 };
+const PESO_JEFE = { megabots:1.3, omni:1.7, kaiyin:1.45, artillero:1.25, flametank:1.25, crias:1.25, superx:0.55 };
 let ultimoJefe = null, penultimoJefe = null, proximoJefe = null;
 
 // Sorteo con pesos: el penúltimo pesa la mitad que el resto.
@@ -18681,6 +19846,7 @@ const REWARD = {
   acorazado:{ pts:420,  heal:40 },
   aracnido: { pts:3200, heal:90 },
   muerteVeloz:{ pts:3300, heal:90 },
+  megabot:  { pts:1500, heal:60 },
   desesperacion:{ pts:3400, heal:95 }
 };
 
@@ -18709,7 +19875,7 @@ function propAbatido(pr){
 // jefes y vehículos. El mobiliario y los edificios quedan fuera.
 // Lo que sobrevive a que lo lances: pierde esa parte de su vida máxima al
 // estrellarse (si le queda más) y se levanta para seguir luchando.
-const AGUANTA_LANZADO = { acorazado: 0.4, rivalVil: 0.07, rivalBoros: 0.07, heroe: 0.07 };   // el choque les quita esa parte de la vida
+const AGUANTA_LANZADO = { centurion: 0.05, megabot: 0.08, acorazado: 0.4, rivalVil: 0.07, rivalBoros: 0.07, heroe: 0.07 };   // el choque les quita esa parte de la vida
 function esUnidadCombo(o){
   if (!o) return false;
   // 'car' cubre auto, taxi y camión cisterna: los tres son vehículos.
@@ -18754,7 +19920,7 @@ function autoAbatido(c){
 // atravesar un blindado volando salía un chorro rojo sin sentido): echan
 // chispas y esquirlas de metal. Las almas, un destello pálido; los bichos
 // marcianos, papilla verde; la gente, sangre (verde en el planeta alien).
-const IMPACTO_METAL = { tank:1, heli:1, gunship:1, siege:1, flametank:1, plane:1, omni:1, artillero:1, superx:1, mbt:1, mbtFrio:1, ovni:1, tripode:1,
+const IMPACTO_METAL = { megabot:1, tank:1, heli:1, gunship:1, siege:1, flametank:1, plane:1, omni:1, artillero:1, superx:1, mbt:1, mbtFrio:1, ovni:1, tripode:1,
                         droide:1, escaner:1, caza40k:1, centurion:1, gravitron:1, helicaza:1, acorazado:1, aracnido:1, muerteVeloz:1 };
 const IMPACTO_ALMA = { arquero:1, caballero:1, golem:1, vengativo:1, amalgama:1 };
 const IMPACTO_VERDE = { bicho:1, arana:1, criaJefe:1, criaColosal:1 };
@@ -18766,7 +19932,7 @@ function chispasImpacto(e, fx, fy, dmg){
   if (IMPACTO_VERDE[t] || (esAlien() && (e.person || e.kind === 'civ'))){ addParticles(fx, fy, '#5fc24a', n, 90); return; }
   addParticles(fx, fy, '#ff3b3b', n, 90);
 }
-function damageEnemy(e, dmg, fx, fy){
+function damageEnemyBase(e, dmg, fx, fy){
   // El OVNI es cosa tuya: ni el ejército, ni el fuego, ni una explosión ajena
   // lo tocan. Solo lo que haces tú (golpes, lanzamientos, tus explosiones).
   if (e.type === 'ovni' && culpaJug <= 0) return;
@@ -18831,7 +19997,7 @@ function damageEnemy(e, dmg, fx, fy){
   const rw = REWARD[k] || REWARD.civ;
   if (k === 'ovni' && culpaJug > 0){ if (Online.culpaInv) Online.premioInv.ovni = true; else ovniRecompensa(); }
   // Un jefe cayendo estremece la manzana entera.
-  if (JEFES[k]){ sacudeArboles(e.x, e.y, 420, 0.40); jefeDerrotado(e); }
+  if (JEFES[k]){ sacudeArboles(e.x, e.y, 420, 0.40); if (k !== 'megabot' || megaUltimo(e)) jefeDerrotado(e); }
   if (culpaJug > 0) auraBaja(e.x, e.y);
   score += comboPts(e.deforme ? Math.round(rw.pts*1.5) : rw.pts);    // el deforme vale más
   if (Online.culpaInv) Online.premioInv.kills++; else kills++;   // cada uno evoluciona con lo suyo
@@ -18849,6 +20015,7 @@ function damageEnemy(e, dmg, fx, fy){
     if (conv === 'zombi') levantaZombi(e); else if (conv) levantaAliado(e, conv);
   }
   if (k === 'heroe') heroeCae(e);
+  if (k === 'megabot') megaMuere(e);
   if (k === 'amalgama'){ if (e.auto){ e.auto.presa = false; e.auto.presaDe = null; } addParticles(e.x, e.y - 50*(e.k || 1), '#cfe0ff', 40, 260); addParticles(e.x, e.y - 30, '#9ab8e8', 20, 180); shake(12, 0.3); }
   if (k === 'bicho'){ addParticles(e.x, e.y - 22, '#c8d84a', 18, 170); addParticles(e.x, e.y - 22, '#b0682a', 10, 120); }   // revienta en papilla verde
   if (FANT_TIPOS[k]){ addParticles(e.x, e.y - 14, '#bfe8ff', 14, 120); }
@@ -21123,6 +22290,8 @@ BOSS_TRACKS.heroe = Object.assign({}, BOSS_TRACKS.heroe, { gen: 'heroe', respald
 BOSS_TRACKS.rivalVil = { tempo: 148, name:'SANGRE DEL IMPERIO', gen:'rivalVil', scale: BOSS_TRACKS.muerteVeloz.scale, respaldo: BOSS_TRACKS.muerteVeloz };
 // Muerte Veloz, con su tema nuevo del estudio (el de antes queda de respaldo).
 BOSS_TRACKS.muerteVeloz = Object.assign({}, BOSS_TRACKS.muerteVeloz, { gen:'muerteVeloz', respaldo: BOSS_TRACKS.muerteVeloz });
+// Los MegaBots pelean con el riff metálico del tanque de fuego.
+BOSS_TRACKS.megabot = BOSS_TRACKS.megabots = BOSS_TRACKS.flametank;
 // Castigo Divino: sus dos temas (el primero prepara el segundo, que entra al alargarse la partida)
 { const a = Object.assign({}, INFIERNO_TRACK), b = Object.assign({}, INFIERNO_TRACK2);
   Object.assign(INFIERNO_TRACK, { gen:'infierno', respaldo: a, siguiente: ()=> 'infierno2' });
@@ -24299,6 +25468,7 @@ function updateBossMusic(dt){
     if (e.type === 'omni'){ cual = 'omni'; break; }
     if (e.type === 'tripode' && !e.normal){ cual = 'tripode'; break; }
     if (e.type === 'kaiyin'){ cual = 'kaiyin'; break; }
+    if (e.type === 'megabot'){ cual = 'megabot'; break; }
     if (e.type === 'centurion'){ cual = 'centurion'; break; }
     if (e.type === 'desgarrador'){ cual = 'desgarrador'; break; }
     if (e.type === 'heroe'){ cual = 'heroe'; break; }
@@ -24469,6 +25639,9 @@ const BESTIARY = [
   { id:'centurion', name:'EL CENTURIÓN', hp:2200, dmg:'embestida con agarre, puñetazos, bombas, misiles, minigun, corte láser (ondas sónicas contra el viltrumita), rayo congelante, doble láser, ráfaga giratoria, lluvia de árboles y autos y edificios lanzados', sprite:'centurionF', verb:'DERROTADOS',
     hint:'El guardián del Mundo Alienígena. Aún no lo has derrotado.',
     desc:'El guardián del planeta: vuela y alterna embestidas, bombas pegajosas, misiles, láseres y un rayo congelante, todo marcado antes. A media vida se transforma, te agarra al embestir y te lanza edificios. <b>Lánzale cosas:</b> su campo de fuerza frena los golpes cuerpo a cuerpo.' },
+  { id:'megabot', name:'MEGABOT', hp:'3 × 1300', dmg:'puñetazo propulsado, escudazo, autos lanzados, embestida con escudo, caída en picado y gran ráfaga de incineración', sprite:'megabotF', verb:'DESTRUIDOS',
+    hint:'Algo cae del cielo en cápsulas sobre la ciudad. Aún no lo has visto.',
+    desc:'Tres robots musculosos con cohetes en los brazos y la espalda caen en cápsulas. Su escudo de metal frena lo que llega de frente hasta romperse. <b>Atácalos cuando abren el horno</b> o mientras echan vapor después: ahí el escudo no cubre. El viltrumita puede llevárselos con su embestida.' },
   { id:'muerteVeloz', name:'MUERTE VELOZ', hp:2400, dmg:'tajos supersónicos, embestidas, giro de sierras y tornado', sprite:'muerteVelozF', verb:'DERROTADAS',
     hint:'Algo en el Mundo Alienígena se mueve más rápido que el sonido.',
     desc:'Recorre zonas marcadas a velocidad supersónica cortándolo todo, embiste y se vuelve un tornado de sierras. <b>Golpéala cuando derrapa</b> tras cada carga.' },
@@ -26411,6 +27584,7 @@ const P2_CIUDAD = [
   { type:'siege',    name:'ASEDIO',    cost:600, cool:12.0,sprite:'siege'   },
   { type:'plane',    name:'CAZA',      cost:380, cool:8.0, sprite:'plane'   },
   { type:'flametank',name:'T. FUEGO',  cost:900, cool:20.0,sprite:'flametank' },
+  { type:'megabots', name:'MEGABOTS',  cost:1500,cool:36.0,sprite:'megabotF', especial:'megabots' },
   { type:'omni',     name:'OMNIDROIDE',cost:850, cool:18.0,sprite:null },
   { type:'artillero',name:'ARTILLERO', cost:1100,cool:24.0,sprite:'artOk'  },
   { type:'superx',   name:'SUPER X2',  cost:1000,cool:22.0,sprite:'superx' },
@@ -26593,6 +27767,7 @@ function p2Place(){
   if (p2LanzaPortales(u)){}
   else if (u.especial === 'horda') hordaVengativa(6, p2.x, p2.y, 20, 90);
   else if (u.especial === 'refuerzos') lanzaRefuerzos(true, p2.x, p2.y);
+  else if (u.especial === 'megabots') lanzaMegabots(true, p2.x, p2.y);
   else if (u.especial === 'crias'){
     const camada = lanzaCrias(p2.x, p2.y, true);
     if (u === P2_INFIERNO.find(k => k.especial === 'crias')) camada.forEach(e => hazDeforme(e, 1.3));
@@ -32586,6 +33761,14 @@ function dibCentF1(g, pose, f){
     jL(g, atras ? C3 : C2, 1.3, qx - nx, qy - ny, qx + nx, qy + ny);     // el puño de la manga, cian
     if (tipo === 'a') palma(mx, my, ang, atras); else puno(mx, my, atras);
   };
+  // ---- mochila propulsora: dos toberas que asoman tras el hombro ----
+  const tobera = (x, y, h)=>{
+    jR(g, K, x - 3.8, y - 1, 7.6, h + 2); g.fillStyle = blanco(x - 3, y, x + 3, y + h); g.fillRect(x - 2.8, y, 5.6, h);
+    jR(g, W0, x - 2, y + 1, 1.2, h - 3); jL(g, C2, 1, x + 1.6, y + 2, x + 1.6, y + h - 2);
+    jR(g, K, x - 3.2, y + h, 6.4, 3); jR(g, C3, x - 2.4, y + h + 0.6, 4.8, 1.8); jR(g, C1, x - 1.2, y + h + 1, 2.4, 1);
+    g.fillStyle = K; g.beginPath(); g.moveTo(x - 2.8, y); g.lineTo(x - 6.5, y - 5); g.lineTo(x - 2.8, y + 4); g.closePath(); g.fill();
+  };
+  tobera(-20, -77, 15); tobera(-14, -79, 16);
   // ---- brazo de atrás ----
   brazo(-13, -67, P.b, true);
   // ---- piernas: flotan con las rodillas algo dobladas y las puntas hacia abajo ----
@@ -32645,6 +33828,9 @@ function dibCentF1(g, pose, f){
   jR(g, f ? C1 : C0, 2.4, -83.4, 2, 0.9); jR(g, f ? C1 : C0, 6, -83.4, 2, 0.9);
   jR(g, W3, 3.6, -79.4, 3.2, 0.7);
   jR(g, W0, 0.6, -89.4, 3, 1); jR(g, W0, -1.4, -87.4, 1, 2.6);
+  g.fillStyle = K; g.beginPath(); g.moveTo(-3, -88.6); g.lineTo(0.4, -94.4); g.lineTo(6.6, -92.2); g.lineTo(4.4, -89.4); g.closePath(); g.fill();   // la cresta
+  g.fillStyle = W1; g.beginPath(); g.moveTo(-1.8, -89); g.lineTo(0.8, -93.2); g.lineTo(5.2, -91.8); g.lineTo(3.6, -89.8); g.closePath(); g.fill();
+  jL(g, C2, 0.8, 0, -90.4, 4.6, -91.4);
   // ---- hombrera y brazo de delante ----
   hombro(17, -69, 7, false);
   brazo(17, -68, P.d, false);
@@ -32704,6 +33890,11 @@ function dibCentF2(g, pose, f, dano){
     jL(g, atras ? R3 : R2, 1.4, gx - 3, gy, gx + 3, gy);
     if (tipo === 'a') mano(mx, my, ang, atras); else puno(mx, my, 7, atras);
   };
+  // ---- chimeneas de escape a la espalda, al rojo ----
+  for (const [x, y, h] of [[-36, -84, 16], [-29, -88, 18]]){
+    jR(g, K, x - 3.4, y - 1, 6.8, h + 2); jR(g, S3, x - 2.4, y, 4.8, h); jR(g, S1, x - 1.6, y + 1, 1.2, h - 2);
+    jR(g, K, x - 3, y - 3, 6, 3); jR(g, R2, x - 2, y - 2.4, 4, 1.6); jR(g, R0, x - 1, y - 2.2, 2, 0.8);
+  }
   // ---- brazo de atrás ----
   brazo(-21, -60, P.b, true);
   // ---- piernas: cortas, macizas, rodilleras y botas al rojo ----
@@ -33051,7 +34242,7 @@ function centGolpea(e){
   boomNuevo(fx, fy, 8, 70, 0.3, 0.3, true);
   sfx('caidaGolpe');
 }
-function updateCenturion(e, dt, a, ang){
+function updateCenturionBase(e, dt, a, ang){
   e.anim = (e.anim || 0) + dt;
   const f2 = e.hp < e.maxhp*0.5, furia = e.hp < e.maxhp*CENT_FURIA;
   if (f2 && !e.roto && e.fase !== 'transforma'){             // a mitad de vida: armadura de asalto
@@ -33500,7 +34691,7 @@ function updateBombasPeg(dt){
     }
   }
 }
-function limpiaCenturion(){ bombasPeg.length = 0; ondasCent.length = 0; edifCent.length = 0; centEmpuje = null; }
+function limpiaCenturion(){ limpiaMegabot(); bombasPeg.length = 0; ondasCent.length = 0; edifCent.length = 0; centEmpuje = null; }
 // El bocadillo del Centurión: una pantallita del Imperio sobre su cabeza, con
 // la frase escribiéndose letra a letra.
 function partirFrase(txt, ancho){
@@ -33568,7 +34759,7 @@ function centBlanco(c){
   _centBlanco.set(c, w);
   return w;
 }
-function drawCenturion(e){
+function drawCenturionBase(e){
   const s = S(e.x, e.y), t = e.anim || 0, alt = e.alt || 0, E = CENT_ESC;
   const transf = e.fase === 'transforma', kT = transf ? 1 - Math.max(0, e.ft)/CENT_TRANSF_T : 0;
   const fase2 = !!e.roto, P = CENT_PTS[fase2 ? 2 : 1];
@@ -33586,13 +34777,7 @@ function drawCenturion(e){
       ctx.beginPath(); ctx.moveTo(s.x + ox + Math.cos(a0)*30, dy + oy + Math.sin(a0)*30); ctx.lineTo(s.x + ox + Math.cos(a0)*(30 + L), dy + oy + Math.sin(a0)*(30 + L)); ctx.stroke(); }
     ctx.restore();
   }
-  // llamas de los propulsores de las botas: cian en la fase 1, rojas en la 2
-  const fl = (0.8 + Math.random()*0.3)*(e.fase === 'agarre' || e.fase === 'embiste' ? 1.8 : 1), cF = fase2 ? ['#ff8a2a', '#ffe07a'] : ['#38d8ff', '#eaffff'];
-  ctx.globalAlpha = 0.85;
-  for (let j = 0; j < 2; j++){ const x = X(P.pies[j]), y = Y(fase2 ? 1 : 4);
-    ctx.fillStyle = cF[0]; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x, y + 18*fl); ctx.lineTo(x + 5, y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = cF[1]; ctx.beginPath(); ctx.moveTo(x - 2.5, y); ctx.lineTo(x, y + 10*fl); ctx.lineTo(x + 2.5, y); ctx.closePath(); ctx.fill(); }
-  ctx.globalAlpha = 1;
+  centLlamas(e, X, Y, P, fase2);                       // propulsores: llamas orientadas con el vuelo
   const pose = (e.fase === 'minigun' || e.fase === 'hieloCarga' || e.fase === 'hielo' || e.fase === 'dobleAviso' || e.fase === 'dobleRayo' || e.fase === 'giro') ? 'dispara'
              : (e.fase === 'corteCarga' || e.fase === 'corte' || transf || e.fase === 'edifAlza' || e.fase === 'edifLanza') ? 'carga'
              : e.fase === 'golpeApunta' ? 'puno0'
@@ -35938,6 +37123,7 @@ function drawMisilCayendo(m){
       g.strokeStyle = '#6fb8ff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, Math.PI*2); g.stroke();
       g.fillStyle = '#e8f6ff'; g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI*2); g.fill(); }
     ficha('muerteVelozF', c, 1.2); }
+  ficha('megabotF', megaFicha(), 1);
   ficha('medicoF', alienFrame('medico', 'ataca', 0), 2); ficha('voltioF', alienFrame('voltio', 'ataca', 0), 2);
   ficha('machacadorF', alienFrame('machacador', 'alza', 0), 1.5); ficha('aveF', alienFrame('ave', 'anda', 0), 1.2);
   ficha('gravitronF', alienFrame('gravitron', 'anda', 0), 0.9); ficha('aracnidoF', aracFrame('anda', 0, false), 0.8);
@@ -39686,6 +40872,7 @@ function drawMisilCaza(b, s){
 // ella, no solo en los pies. Medidas sacadas del dibujo, algo recogidas para
 // que el aire entre alas, sierras y cola no cuente.
 const CUERPO_JEFE = {
+  megabot:[30, 88, 6],
   kaiyin:[70, 200, 30], desgarrador:[50, 190, 10], centurion:[26, 85, 6], heroe:[12, 52, 4],
   superx:[60, 35, 0], artillero:[60, 60, 60], flametank:[55, 35, 35], tripode:[40, 50, 40], omni:[25, 25, 25],
   aracnido:[85, 115, 20], gravitron:[70, 28, 20], machacador:[18, 62, 4], desesperacion:[40, 140, 6], muerteVeloz:[30, 100, 6],
@@ -39746,6 +40933,7 @@ function meleeDmg(e){
   if (e.type === 'tripode')   return 62;    // ~11 golpes, como el asedio
   if (e.type === 'flametank') return 45;
   if (e.type === 'kaiyin')    return 60;    // ~45 golpes: el gigante aguanta
+  if (e.type === 'megabot')   return 46;    // el escudo y el tope por golpe hacen el resto
   if (e.type === 'centurion') return 58;    // ~38 golpes
   if (e.type === 'desgarrador') return 58;
   if (e.type === 'aracnido')  return 58;
@@ -39951,9 +41139,9 @@ const SCENERY = { tree:1, lamp:1, bench:1, trash:1 };
 function isScenery(o){ return !!SCENERY[o.kind]; }
 
 // Unidades que no se revientan de una pasada: hay que insistir.
-const BLINDADOS = { helicaza:1, acorazado:1, muerteVeloz:1, desesperacion:1, machacador:1, gravitron:1, aracnido:1, desgarrador:1, bicho:1, amalgama:1, arana:1, tank:1, siege:1, gunship:1, heli:1, flametank:1, omni:1, artillero:1, superx:1, mbt:1, mbtFrio:1, tripode:1 };
+const BLINDADOS = { megabot:1, helicaza:1, acorazado:1, muerteVeloz:1, desesperacion:1, machacador:1, gravitron:1, aracnido:1, desgarrador:1, bicho:1, amalgama:1, arana:1, tank:1, siege:1, gunship:1, heli:1, flametank:1, omni:1, artillero:1, superx:1, mbt:1, mbtFrio:1, tripode:1 };
 // Mini jefes: el viltrumita les hace más daño con lo que les arroja.
-const JEFES = { portalM:1, portalI:1, flametank:1, omni:1, artillero:1, superx:1, tripode:1, heroe:1, kaiyin:1, centurion:1, desgarrador:1, aracnido:1, desesperacion:1, muerteVeloz:1,
+const JEFES = { megabot:1, portalM:1, portalI:1, flametank:1, omni:1, artillero:1, superx:1, tripode:1, heroe:1, kaiyin:1, centurion:1, desgarrador:1, aracnido:1, desesperacion:1, muerteVeloz:1,
                 rivalBoros:1, rivalVil:1, criaJefe:1, criaColosal:1 };
 const VIL_BOSS_MULT = 1.40;
 function throwDmgOn(o, tgt){
@@ -42032,7 +43220,7 @@ function vilPresaContacto(){
   return null;
 }
 function vilPresaAgarra(t){
-  if (esLuchador(t)) rivalAgarrado(t);
+  if (esLuchador(t)) rivalAgarrado(t); else if (jefeLlevable(t)) jefeAgarrado(t);
   t.held = true; t.thrown = false; t.stunT = 0; t.stunVx = 0; t.stunVy = 0; t.byEnemy = false;
   if (t.rayoFase){ t.rayoFase = 'espera'; t.rayoT = rand(MBT_ESPERA[0], MBT_ESPERA[1]); }
   if (t.person || t.kind === 'civ') gritaAgarrado(t);
@@ -42049,7 +43237,7 @@ function vilPresaAgarra(t){
 function vilPresaGolpe(o){
   o._presaGolpes = (o._presaGolpes || 0) + 1;
   vil.golpeLado = vil.golpeLado > 0 ? -1 : 1; vil.punchT = 0.12;
-  if (o.hp > 1) porJugador(()=> damageEnemy(o, Math.min(VIL_PRESA_DMG, o.hp - 1), o.x, o.y));
+  if (o.hp > 1) porJugador(()=> damageEnemy(o, Math.min(VIL_PRESA_DMG*(JEFES[o.type] ? 0.6 : 1), o.hp - 1), o.x, o.y));
   const carne = o.kind === 'civ' || (o.person && o.type !== 'droide') || VIL_SANGRA[o.type];
   const col = carne ? ((esAlien() || o.type === 'bicho') ? '#3f9a38' : '#b3202a') : '#ffd27b';
   addParticles(o.x, o.y - 6, col, 6, 110);
@@ -42118,7 +43306,7 @@ function vilPresaUpdate(dt){
     vilAtraviesa(vilPaso, x0, y0, player.x, player.y, 32, true);
     if (Math.random() < 0.8) addParticles(player.x - vil.fx*20, player.y - vil.fy*20, '#dfe8f4', 2, 90);
     if (t){
-      if (JEFES[t.type] && !rivalAgarrable(t)){            // a un jefe no se le agarra: choca
+      if (JEFES[t.type] && !rivalAgarrable(t) && !jefeLlevable(t)){   // a un jefe no se le agarra (salvo Centurión y MegaBot): choca
         porJugador(()=> damageEnemy(t, VIL_JEFE_EMBISTE*2, t.x, t.y));
         anilloImpacto(player.x, player.y, 70, '#ffffff', 0.3);
         sfx('hit'); sfx('boom'); shake(12, 0.25); hitstop(0.06);
@@ -44273,7 +45461,7 @@ function updateThrown(dt){
       for (let __i59 = 0, __a59 = pool; __i59 < __a59.length; __i59++){ const e = __a59[__i59];
         if (e === o || e.dead || e.held) continue;
         if (o.golpeados && o.golpeados.indexOf(e) >= 0) continue;   // ya atravesado
-        if ((e.type === 'tripode' || e.type === 'amalgama' || e.type === 'desesperacion' || e.type === 'criaJefe' || e.type === 'criaColosal' || e.type === 'centurion') && o.marcianoT > gameTime) continue;   // lo acaba de lanzar uno
+        if ((e.type === 'tripode' || e.type === 'amalgama' || e.type === 'desesperacion' || e.type === 'criaJefe' || e.type === 'criaColosal' || e.type === 'centurion' || e.type === 'megabot') && o.marcianoT > gameTime) continue;   // lo acaba de lanzar uno
         // El alcance del choque va con el tamaño del proyectil: un edificio de
         // 272px no puede tener la misma caja que una farola.
         if (distCuerpo(o.x, o.y, e) < radioChoque(o)){ impact = {x:o.x, y:o.y, target:e}; break; }
@@ -44641,6 +45829,7 @@ function updateEnemies(dtG){
     if (e.type === 'criaJefe' || e.type === 'criaColosal'){ updateCriaJefe(e, dt, a, ang); continue; }
     if (e.type === 'rivalVil'){ updateRivalVil(e, dt, a, ang); continue; }
     if (e.type === 'kaiyin'){ updateKaiyin(e, dt, a, ang); vozJefe(e, dt); continue; }
+    if (e.type === 'megabot'){ updateMegabot(e, dt, a, ang); continue; }
     if (e.type === 'centurion'){ updateCenturion(e, dt, a, ang); continue; }
     if (e.type === 'desgarrador'){ updateDesgarrador(e, dt, a, ang); vozJefe(e, dt); continue; }
     if (e.type === 'vengativo'){ updateVengativo(e, dt, a, ang); continue; }
@@ -45153,7 +46342,7 @@ function updateSpawns(dt){
   }
   const cuentaJefes = () => enemies.filter(e => JEFES[e.type] && !e.dead && !e.ignorado).length;
   const habiaJefe = bossAlive;
-  bossAlive = cuentaJefes() > 0 || refuerzosActivos();
+  bossAlive = cuentaJefes() > 0 || refuerzosActivos() || megaCapsulasActivas();
   if (habiaJefe && !bossAlive) bossRest = enCiudad() ? BOSS_REST_CIUDAD : BOSS_REST;   // cayó o se le agotó el plazo
   if (bossRest > 0) bossRest -= dt;
 
@@ -45177,6 +46366,7 @@ function updateSpawns(dt){
         if (cual === 'marciana') lanzaInvasionMarciana();
         else if (cual === 'infernal') lanzaPortalesInf();
         else if (cual === 'crias') lanzaCrias();
+        else if (cual === 'megabots') lanzaMegabots();
         else if (cual === 'refuerzos') lanzaRefuerzos();
         else {
           spawnEnemy(cual);                                   // su llegada la anuncia la presentación
@@ -47515,6 +48705,7 @@ function drawEnemyBase(e){
   if (e.type === 'criaJefe' || e.type === 'criaColosal'){ drawCriaJefe(e); return; }
   if (e.type === 'rivalVil'){ drawRivalVil(e); return; }
   if (e.type === 'kaiyin'){ drawKaiyin(e); return; }
+  if (e.type === 'megabot'){ drawMegabot(e); return; }
   if (e.type === 'centurion'){ drawCenturion(e); return; }
   if (e.type === 'desgarrador'){ drawDesgarrador(e); return; }
   if (e.type === 'vengativo'){ drawVengativo(e); return; }
@@ -48103,7 +49294,7 @@ function draw(){
   drawPlanters(); drawLamps();
   // Las zonas marcadas del Artillero van DESPUÉS de los edificios: si no, los
   // escombros las tapaban justo donde más falta hace verlas.
-  drawRestosSuelo(); drawAlcAbierta(); drawArbolesAplastados(); drawFuegos(); drawArtAvisos(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
+  drawRestosSuelo(); drawAlcAbierta(); drawArbolesAplastados(); drawFuegos(); drawArtAvisos(); drawMegaSuelo(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
 
   // Solo se encolan los objetos visibles: con ~200 props fuera de pantalla,
   // esto evita cientos de entradas y llamadas de dibujo por fotograma.
@@ -48171,11 +49362,11 @@ function draw(){
   drawCallejonesAire();
   drawDraSombraIntro();                      // cae desde el cielo: sobre tejados y todo
   drawBorosEfectos(); drawRivPunos();
-  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed);
+  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed);
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
-  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawAmbInf(); drawAlcanceAgarre(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
+  drawRelampagos(); drawHumos(); drawHumoEdif(); drawSonic(); drawWind(); drawRayosOjos(); drawRestosAire(); drawFX(); drawPolvo(); drawAvesMuertas(); drawAvesVuelo(); drawLucesDia(); drawMegaCielo(); drawAmbInf(); drawAlcanceAgarre(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador(); drawP2Cursor();
   ctx.restore();
   escK = 0;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -48256,6 +49447,7 @@ const JEFE_EST = {
   portalI:    { nom:'PORTALES DEL INFIERNO', tit:'Quedan 3 grietas',      img:'@portalI',    barra:['#ffb03a','#8a1406'], borde:'#ff8a3a', fondo:['#100202','#4a0a04'], deco:'llamas' },
   refuerzos:  { nom:'REFUERZOS',         tit:'La flota marciana responde',  img:'@refuerzos',  barra:['#d890ff','#4a1a8a'], borde:'#c8b8ff', fondo:['#0a0618','#2a1858'], deco:'flota' },
   desesperacion:{ nom:'DESESPERACIÓN',   tit:'Nunca deja de correr',        img:'desesperacionF', barra:['#efe6cc','#5a0806'], borde:'#b0201a', fondo:['#040102','#2a0606'], deco:'garras' },
+  megabot:    { nom:'MEGABOT',           tit:'Acero, músculo y cohetes',    img:'megabotF',    barra:['#ffc83a','#b8500a'], borde:'#ffe08a', fondo:['#0a0c10','#3a2a10'], deco:'remaches' },
   muerteVeloz:{ nom:'MUERTE VELOZ',      tit:'Más rápida que el sonido',    img:'muerteVelozF', barra:['#7fd4de','#1a4a56'], borde:'#bfe8ff', fondo:['#04080c','#10303a'], deco:'velocidad' },
   aracnido:   { nom:'LA TEJEDORA',       tit:'Hilo de acero',               img:'aracnidoF',   barra:['#eef4fa','#5a626e'], borde:'#ff5a4a', fondo:['#06080c','#262c36'], deco:'telarana' },
   criaColosal:{ nom:'LAS CRÍAS',         tit:'Otra camada ha llegado',      img:'@cria',       barra:['#7bffa0','#1f6a3a'], borde:'#c9f7d8', fondo:['#04120a','#174a2a'], deco:'tentaculos' },
@@ -48660,6 +49852,7 @@ function rugido(tipo, k){
     case 'rivalBoros':                                   // el grito de Boros
       grunido(170, 80, 1.1, 0.2*k, 'sawtooth', 23, 0); grunido(340, 150, 0.9, 0.09*k, 'square', 31, 0.06); grunido(58, 34, 1.1, 0.22*k, 'sine', 6, 0);
       break;
+    case 'megabot':
     case 'centurion':                                    // servos, alarma y un rugido mecánico
       notaEn(0, 660, 0.15, 'square', 0.05*k); notaEn(0.2, 880, 0.15, 'square', 0.05*k);
       grunido(150, 70, 1.2, 0.16*k, 'sawtooth', 26, 0.25); ruidoEn(0.25, 0.8, 0.1*k, 1500);
@@ -49500,7 +50693,7 @@ function limpiaRestosPartida(){
 // Si un jefe queda fuera de la pantalla, una flecha en el borde señala
 // hacia dónde está (en píxeles del lienzo, encima de la noche).
 const JEFE_NOMBRE = { flametank:'TANQUE DE FUEGO', omni:'OMNIDROIDE', artillero:'ARTILLERO', superx:'SUPER X', tripode:'TRÍPODE',
-                      heroe:'HÉROE MÁGICO', kaiyin:'KAIYIN', centurion:'CENTURIÓN', desgarrador:'DESGARRADOR', aracnido:'TEJEDORA', desesperacion:'DESESPERACIÓN', muerteVeloz:'MUERTE VELOZ' };
+                      heroe:'HÉROE MÁGICO', kaiyin:'KAIYIN', centurion:'CENTURIÓN', desgarrador:'DESGARRADOR', aracnido:'TEJEDORA', desesperacion:'DESESPERACIÓN', muerteVeloz:'MUERTE VELOZ', megabot:'MEGABOT' };
 function drawFlechasJefe(){
   if (!running || esVisorVs()) return;
   const M = 30, cx = CW/2, cy = CH/2;
