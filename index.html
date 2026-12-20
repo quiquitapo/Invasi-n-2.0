@@ -12141,7 +12141,8 @@ function portalesInfVivos(){
 }
 function portalesActivos(){ return !!(portalesM || portalesI); }
 function lanzaPortalesInf(vs){
-  portalesI = { fase:'portales', t:0, x:0, y:0, jefes:[], vs: !!vs };
+  portalesI = { fase:'portales', t:0, x:0, y:0, jefes:[], vs: !!vs, bolsa: infBolsa() };
+  try { estudioPide(pistaDeJefe(portalesI.bolsa[0])); } catch(e){}
   try { estudioPide(pistaDeJefe('desesperacion')); } catch(e){}
   sitiosPortales().forEach((p, i)=>{
     enemies.push({ x:p.x, y:p.y, px:p.x, py:p.y, type:'portalI', dead:false, facing:1, shootCd:1e9, rot:0,
@@ -12231,8 +12232,7 @@ function updatePortalesInf(dt){
     P.t -= dt;
     if (P.t > 0) return;
     // dos jefes deformados, distintos
-    const bolsa = PORTALI_JEFES.slice();
-    for (let i = bolsa.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); const q = bolsa[i]; bolsa[i] = bolsa[j]; bolsa[j] = q; }
+    const bolsa = P.bolsa || infBolsa();
     P.jefes = [];
     for (let k = 0; k < 2; k++){
       const x = clamp(P.x + (k ? 70 : -70), 80, WORLD_W - 80), y = clamp(P.y + 20, 80, WORLD_H - 80);
@@ -17544,6 +17544,362 @@ function drawMaqPreludio(){
     ctx.globalAlpha = kC*kC; ctx.fillStyle = al ? '#efe4fa' : '#eef3fa'; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
+}
+
+// ================= LA ESCENA DE LA DERROTA =================
+// Al caer en una invasión (no en los duelos), antes de la pantalla de fin de
+// partida sale una escena corta: el personaje (cría, viltrumita o máquina)
+// cae derrotado ante quien acabó con él. Quién fue se deduce al morir:
+//  · un jefe cerca (el más cercano, deformado si venía del castigo);
+//  · los portales del infierno o el castigo -> los demonios;
+//  · los portales marcianos, el Reconocimiento o el planeta rojo -> la invasión marciana;
+//  · si no, el ejército humano.
+// Se puede saltar tocando la pantalla o con una tecla.
+var DERR_T = 5.6, DERR_SALTA = 1.0;
+var derrota = null, derrotaSono = false;   // derrotaSono: la fanfarria ya sonó en la escena            // { t, causa, jefe, def, hero, cv, g, fig, last }
+function derrotaCausa(){
+  // el jefe más cercano (si está a tiro)
+  let mejor = null, dm = 820;
+  for (const e of enemies){
+    if (e.dead || !JEFES[e.type] || !JEFE_EST[e.type] || e.type === 'portalM' || e.type === 'portalI') continue;
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < dm){ dm = d; mejor = e; }
+  }
+  if (mejor) return { causa:'jefe', jefe:mejor.type, def:!!mejor.deforme };
+  if (typeof portalesI !== 'undefined' && portalesI) return { causa:'infierno' };
+  if ((typeof portalesM !== 'undefined' && portalesM) || (typeof refz !== 'undefined' && refz)) return { causa:'alien' };
+  if (esInfierno()) return { causa:'infierno' };
+  if (esAlien()) return { causa:'alien' };
+  // lo que le rodeaba al caer
+  let ali = 0, inf = 0, hum = 0;
+  for (const e of enemies){
+    if (e.dead || Math.hypot(e.x - player.x, e.y - player.y) > 600) continue;
+    if (e.deforme) inf++; else if (AL_TAM[e.type] || e.type === 'centinela' || e.type === 'centElite') ali++; else hum++;
+  }
+  if (inf > hum && inf >= ali) return { causa:'infierno' };
+  if (ali > hum) return { causa:'alien' };
+  return { causa:'ejercito' };
+}
+function derrotaActiva(){ return !!derrota; }
+function empiezaDerrota(){
+  const C = derrotaCausa();
+  const cv = document.createElement('canvas');
+  cv.id = 'derrotaCv';
+  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99990;cursor:pointer;touch-action:none;';
+  document.body.appendChild(cv);
+  derrota = Object.assign({ t:0, hero:normHeroe(hero), cv, g:cv.getContext('2d'), last:performance.now(), sonidos:{} }, C);
+  derrota.fig = derrotaFigura(derrota.hero);
+  try { stopMusic(); } catch(e){}
+  try { sfx('hurt'); sfx('boom'); } catch(e){}
+  const salta = ev =>{ if (derrota && derrota.t > DERR_SALTA){ ev.preventDefault && ev.preventDefault(); derrotaFin(); } };
+  cv.addEventListener('pointerdown', salta);
+  derrota.tecla = ev =>{ if (derrota && derrota.t > DERR_SALTA){ derrotaFin(); } };
+  window.addEventListener('keydown', derrota.tecla);
+  requestAnimationFrame(derrotaTic);
+}
+function derrotaFin(){
+  if (!derrota) return;
+  const D = derrota; derrota = null;
+  window.removeEventListener('keydown', D.tecla);
+  try { D.cv.remove(); } catch(e){}
+  endGame();
+}
+function derrotaTic(now){
+  const D = derrota; if (!D) return;
+  const dt = Math.min(0.05, (now - D.last)/1000); D.last = now; D.t += dt;
+  const pasa = x => D.t - dt < x && D.t >= x;
+  if (pasa(1.05)){ try { sfx(D.hero === 'maquina' ? 'boom' : 'caidaGolpe'); } catch(e){} }
+  if (pasa(1.9)){ try { fanfarria('derrota'); derrotaSono = true; } catch(e){} }
+  try { derrotaPinta(D); } catch(e){ D.err = e; }
+  if (D.t >= DERR_T){ derrotaFin(); return; }
+  requestAnimationFrame(derrotaTic);
+}
+// La figura del personaje, una vez, en un lienzo propio.
+function derrotaFigura(h){
+  const c = document.createElement('canvas'); c.width = c.height = 320;
+  const g = c.getContext('2d');
+  holoFigura(g, h, 160, 190, 0.3);
+  return { c, M: holoMide(h) };
+}
+function derrotaImg(nombre){ const s = sprites[nombre]; return s && s.img && (s.img.width || s.img.naturalWidth) ? s.img : null; }
+// pinta una imagen con los pies en (x, y), de alto h, mirando a la izquierda si flip
+function derrotaPon(g, im, x, y, h, flip, alpha){
+  if (!im) return;
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = h/ih;
+  g.save(); g.globalAlpha = alpha == null ? 1 : alpha; g.translate(x, y); if (flip) g.scale(-1, 1);
+  g.imageSmoothingEnabled = false; g.drawImage(im, -iw*k/2, -ih*k, iw*k, ih*k); g.restore();
+}
+var DERR_PAL = {
+  ejercito: { cielo:['#1a1420', '#5a2a24', '#d8743a'], suelo:'#231a16', luz:'255,170,90', acento:'#ffb347' },
+  alien:    { cielo:['#0c0420', '#3a1468', '#c85ab8'], suelo:'#1c1030', luz:'120,255,190', acento:'#7bffa0' },
+  infierno: { cielo:['#0e0204', '#4a0a08', '#c8301a'], suelo:'#1a0604', luz:'255,80,40', acento:'#ff5a3a' }
+};
+function derrotaFaccion(D){
+  if (D.causa !== 'jefe') return D.causa;
+  if (D.def) return 'infierno';
+  const f = regFac(D.jefe);
+  return f === 'inf' ? 'infierno' : f === 'ali' || esAlien() ? 'alien' : 'ejercito';
+}
+function derrotaTitulo(D){
+  if (D.causa === 'jefe'){
+    const E = JEFE_EST[D.jefe];
+    return { arriba:'DERROTADO POR', grande:(D.def ? 'DEFORMADO · ' : '') + (E ? E.nom : 'UN JEFE') };
+  }
+  if (D.causa === 'alien') return { arriba:'DERROTADO POR', grande:'LA INVASIÓN MARCIANA' };
+  if (D.causa === 'infierno') return { arriba:'ARRASTRADO POR', grande:'LOS DEMONIOS DEL CASTIGO' };
+  return { arriba:'DERROTADO POR', grande:'EL EJÉRCITO HUMANO' };
+}
+function derrotaFrase(h){
+  return h === 'viltrum' ? 'EL VILTRUMITA HA CAÍDO' : h === 'maquina' ? 'LA MÁQUINA ABERRANTE HA SIDO DESTRUIDA' : h === 'alien' ? 'LA CRÍA HA SIDO ABATIDA' : 'HAS CAÍDO';
+}
+function derrotaPinta(D){
+  const cv = D.cv, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(innerWidth*dpr), H = Math.round(innerHeight*dpr);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const g = D.g, t = D.t, S = Math.min(W, H), fac = derrotaFaccion(D), P = DERR_PAL[fac];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  // temblor al caer
+  const tb = t > 1.0 && t < 1.4 ? (1.4 - t)*S*0.03 : 0;
+  g.save(); if (tb) g.translate((Math.random() - 0.5)*tb, (Math.random() - 0.5)*tb);
+  // ---- el cielo y el suelo ----
+  const hor = H*0.66;
+  const cg = g.createLinearGradient(0, 0, 0, hor);
+  cg.addColorStop(0, P.cielo[0]); cg.addColorStop(0.6, P.cielo[1]); cg.addColorStop(1, P.cielo[2]);
+  g.fillStyle = cg; g.fillRect(-20, -20, W + 40, hor + 20);
+  derrotaFondo(g, fac, W, H, hor, t, S);
+  const sg = g.createLinearGradient(0, hor, 0, H);
+  sg.addColorStop(0, P.suelo); sg.addColorStop(1, '#050304');
+  g.fillStyle = sg; g.fillRect(-20, hor, W + 40, H - hor + 20);
+  // la luz que baña al vencedor
+  const lz = g.createRadialGradient(W*0.7, hor, 0, W*0.7, hor, S*0.7);
+  lz.addColorStop(0, `rgba(${P.luz},0.35)`); lz.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = lz; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  // ---- el vencedor, a la derecha ----
+  derrotaVencedor(g, D, fac, W, H, hor, t, S);
+  // ---- el personaje, a la izquierda: se tambalea, cae y queda tendido ----
+  derrotaHeroe(g, D, W*0.3, hor + S*0.05, S, t, P);
+  g.restore();
+  // ---- franjas de cine y los rótulos ----
+  const bar = S*0.09*clamp(t/0.4, 0, 1);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+  const T = derrotaTitulo(D), k = clamp((t - 1.9)/0.4, 0, 1);
+  if (k > 0){
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.globalAlpha = k;
+    g.font = `900 ${Math.round(S*0.032)}px monospace`; g.fillStyle = '#d8d0c8';
+    g.fillText(T.arriba, W/2, H*0.12);
+    const fs = Math.round(Math.min(S*0.085, W*0.9/Math.max(8, T.grande.length)*1.6));
+    g.font = `900 ${fs}px monospace`;
+    g.lineWidth = fs*0.14; g.strokeStyle = '#000'; g.strokeText(T.grande, W/2, H*0.12 + fs*0.95);
+    g.fillStyle = P.acento; g.fillText(T.grande, W/2, H*0.12 + fs*0.95);
+    g.restore();
+  }
+  const k2 = clamp((t - 2.6)/0.4, 0, 1);
+  if (k2 > 0){
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = k2;
+    g.font = `900 ${Math.round(S*0.036)}px monospace`; g.fillStyle = '#ff5a4a';
+    g.fillText(derrotaFrase(D.hero), W/2, H - bar*0.62);
+    if (t > DERR_SALTA + 1){ g.globalAlpha = 0.5 + 0.3*Math.sin(t*4); g.font = `700 ${Math.round(S*0.02)}px monospace`; g.fillStyle = '#ffffff';
+      g.fillText('toca para continuar', W/2, H - bar*0.18); }
+    g.restore();
+  }
+  // destello rojo al principio y fundido a negro al final
+  if (t < 0.5){ g.globalAlpha = 1 - t/0.5; g.fillStyle = '#ff2a1a'; g.fillRect(0, 0, W, H); }
+  if (t > DERR_T - 0.6){ g.globalAlpha = clamp((t - (DERR_T - 0.6))/0.6, 0, 1); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
+  g.globalAlpha = 1;
+}
+// Lo de detrás: la ciudad en llamas, los portales marcianos o los del castigo.
+function derrotaFondo(g, fac, W, H, hor, t, S){
+  // siluetas de edificios
+  g.fillStyle = fac === 'alien' ? '#1a0c30' : fac === 'infierno' ? '#200404' : '#1c1414';
+  let x = 0, i = 0;
+  while (x < W){
+    const w = S*(0.06 + ((i*37) % 7)*0.012), h = S*(0.12 + ((i*53) % 9)*0.03);
+    g.fillRect(x, hor - h, w - 2, h + 2);
+    if (fac === 'ejercito' && i % 3 === 0){                         // fuego en algunas azoteas
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const fg = g.createRadialGradient(x + w/2, hor - h, 0, x + w/2, hor - h, S*0.06);
+      fg.addColorStop(0, `rgba(255,150,60,${0.5 + 0.2*Math.sin(t*9 + i)})`); fg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fg; g.fillRect(x - S*0.06, hor - h - S*0.06, w + S*0.12, S*0.12); g.restore();
+      g.fillStyle = '#1c1414';
+    }
+    x += w; i++;
+  }
+  if (fac === 'alien' || fac === 'infierno'){
+    // portales en el cielo
+    const cols = fac === 'alien' ? ['#7bffa0', '#39f0ff', '#ff3ad8'] : ['#ff3a1a', '#ff8a2a', '#c81010'];
+    for (let p = 0; p < 3; p++){
+      const px = W*(0.5 + p*0.2), py = H*(0.36 + (p % 2)*0.07), r = S*(0.07 + (p % 2)*0.02);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const hg = g.createRadialGradient(px, py, r*0.3, px, py, r*2.4);
+      hg.addColorStop(0, cols[p] + 'cc'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = hg; g.fillRect(px - r*2.5, py - r*2.5, r*5, r*5); g.restore();
+      g.fillStyle = '#05020a'; g.beginPath(); g.ellipse(px, py, r, r*0.45, 0, 0, Math.PI*2); g.fill();
+      g.strokeStyle = cols[p]; g.lineWidth = S*0.006;
+      for (let k = 0; k < 3; k++){ const a = t*(2 + k) + k*2; g.beginPath(); g.ellipse(px, py, r*(1 - k*0.22), r*0.45*(1 - k*0.22), 0, a, a + 4); g.stroke(); }
+    }
+  } else {
+    // humo y reflectores cruzando el cielo
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 2; k++){
+      const a = -Math.PI/2 + Math.sin(t*0.7 + k*2)*0.5, bx = W*(0.6 + k*0.25), L = S*1.2;
+      const lg = g.createLinearGradient(bx, hor, bx + Math.cos(a)*L, hor + Math.sin(a)*L);
+      lg.addColorStop(0, 'rgba(255,240,200,0.25)'); lg.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = lg; g.beginPath(); g.moveTo(bx - 4, hor); g.lineTo(bx + Math.cos(a - 0.06)*L, hor + Math.sin(a - 0.06)*L); g.lineTo(bx + Math.cos(a + 0.06)*L, hor + Math.sin(a + 0.06)*L); g.lineTo(bx + 4, hor); g.fill();
+    }
+    g.restore();
+  }
+  // brasas o chispas que suben
+  g.fillStyle = fac === 'alien' ? '#9dffcf' : '#ffb04a';
+  for (let k = 0; k < 40; k++){
+    const u = (t*0.12 + k*0.137) % 1;
+    g.globalAlpha = (1 - u)*0.7; g.fillRect(((k*0.618) % 1)*W, H*(0.95 - u*0.9), S*0.004, S*0.004);
+  }
+  g.globalAlpha = 1;
+}
+// El vencedor: el jefe, o una formación del bando que te tumbó.
+function derrotaVencedor(g, D, fac, W, H, hor, t, S){
+  const ent = clamp((t - 0.2)/1.2, 0, 1), e = 1 - Math.pow(1 - ent, 3);
+  const dx = (1 - e)*S*0.25;
+  if (D.causa === 'jefe'){
+    const im = retratoJefe(D.jefe, D.def);
+    if (im){
+      const ih = im.naturalHeight || im.height, iw = im.naturalWidth || im.width, alto = Math.min(S*0.5, W*0.45*ih/iw);
+      const bob = Math.sin(t*2)*S*0.006;
+      g.save(); g.globalAlpha = 0.45; g.fillStyle = '#000';
+      g.beginPath(); g.ellipse(W*0.7 + dx, hor + S*0.02, alto*0.45*iw/ih, S*0.03, 0, 0, Math.PI*2); g.fill(); g.restore();
+      derrotaPon(g, im, W*0.7 + dx, hor + S*0.03 + bob, alto, false, e);
+    }
+    return;
+  }
+  // formación: al fondo los pesados, delante la infantería
+  const fila = (lista, y, alto, sep, x0)=>{ lista.forEach((im, i)=> derrotaPon(g, im, x0 + dx + i*sep, y, alto, true, e)); };
+  if (fac === 'ejercito'){
+    const tank = derrotaImg('tank'), heli = derrotaImg('heli');
+    if (heli) derrotaPon(g, heli, W*0.78 + dx + Math.sin(t)*S*0.02, H*0.3 + Math.sin(t*2)*S*0.01, S*0.13, false, e);
+    if (tank){ derrotaPon(g, tank, W*0.62 + dx, hor - S*0.01, S*0.16, false, e); derrotaPon(g, tank, W*0.86 + dx, hor - S*0.02, S*0.15, false, e); }
+    const sol = [tropaFrame('military', 1, 'aim', 4, 0), tropaFrame('police', 2, 'aim', 4, 0), tropaFrame('minigun', 0, 'aim', 4, 0), tropaFrame('military', 6, 'aim', 4, 0), tropaFrame('military', 3, 'aim', 4, 0)];
+    fila(sol, hor + S*0.1, S*0.2, S*0.1, W*0.56);
+  } else if (fac === 'alien'){
+    const grav = alienFrame('gravitron', 'anda', 0);
+    if (grav) derrotaPon(g, grav, W*0.74 + dx, H*0.42 + Math.sin(t*1.6)*S*0.01, S*0.16, true, e);
+    const al = [alienFrame('machacador', 'alza', 0), tropaFrame('centElite', 1, 'aim', 4, 0), alienFrame('voltio', 'ataca', 0), tropaFrame('centinela', 3, 'aim', 4, 0), alienFrame('medico', 'anda', 0)];
+    fila(al, hor + S*0.1, S*0.2, S*0.1, W*0.56);
+  } else {
+    const def = c => { try { return deformCv(c, true); } catch(_){ return c; } };
+    const big = derrotaImg('amalgamaF') || derrotaImg('vengativoF');
+    if (big) derrotaPon(g, big, W*0.8 + dx, hor + S*0.02, S*0.3, true, e);
+    const dm = [def(tropaFrame('military', 1, 'aim', 4, 0)), derrotaImg('vengativoF'), def(tropaFrame('centinela', 2, 'aim', 4, 0)), def(tropaFrame('police', 0, 'aim', 4, 0))].filter(Boolean);
+    fila(dm, hor + S*0.1, S*0.2, S*0.11, W*0.56);
+  }
+}
+// El personaje: se tambalea (0-1 s), cae (1-1.3 s) y queda tendido, con lo suyo:
+// la cría se derrite en un charco, el viltrumita sangra y la máquina echa chispas y humo.
+function derrotaHeroe(g, D, x, y, S, t, P){
+  const F = D.fig, M = F.M, alto = S*0.32, k = alto/Math.max(20, M.altoR || 90);
+  const tamb = clamp(t/1.0, 0, 1), cae = clamp((t - 1.0)/0.3, 0, 1);
+  const blanda = D.hero === 'alien';                                 // la cría no cae de lado: se aplasta y se derrite
+  const rot = blanda ? -Math.sin(t*9)*0.08*tamb*(1 - cae) : cae > 0 ? -cae*cae*1.45 : -Math.sin(t*9)*0.08*tamb - tamb*0.18;
+  const hund = cae*S*0.02;
+  // sombra
+  g.save(); g.globalAlpha = 0.5; g.fillStyle = '#000';
+  g.beginPath(); g.ellipse(x - cae*alto*0.35, y + S*0.005, alto*(0.3 + cae*0.35), S*0.025, 0, 0, Math.PI*2); g.fill(); g.restore();
+  // charco o sangre bajo el cuerpo
+  const ch = clamp((t - 1.2)/1.5, 0, 1);
+  if (ch > 0){
+    const SK = skin(), col = D.hero === 'alien' ? (SK.c ? SK.c[1] : '#2f7a45') : D.hero === 'maquina' ? '#141414' : '#7a0a0a';
+    const px = blanda ? x : x - alto*0.35, pr = blanda ? alto*0.42 : alto*0.6;
+    g.save(); g.globalAlpha = 0.55; g.fillStyle = col;
+    g.beginPath(); g.ellipse(px, y + S*0.01, pr*ch, S*0.028*ch, 0, 0, Math.PI*2); g.fill(); g.restore();
+  }
+  g.save(); g.translate(x, y + hund); g.rotate(rot);
+  // la cría se va desinflando; todos se oscurecen al caer
+  const sq = blanda ? 1 - cae*0.35 - clamp((t - 1.3)/2.2, 0, 1)*0.3 : 1, ex = blanda ? 1 + (1 - sq)*0.5 : 1;
+  g.scale(k*ex, k*sq); g.translate(-M.cx, -M.by);
+  g.drawImage(F.c, 0, 0);
+  g.restore();
+  // oscurecer (encima, con la misma forma: se repite la figura teñida)
+  const osc = clamp((t - 1.1)/1.5, 0, 0.55);
+  if (osc > 0){
+    if (!F.som){ const c = document.createElement('canvas'); c.width = c.height = 320; const gg = c.getContext('2d'); gg.drawImage(F.c, 0, 0); gg.globalCompositeOperation = 'source-in'; gg.fillStyle = '#000'; gg.fillRect(0, 0, 320, 320); F.som = c; }
+    g.save(); g.globalAlpha = osc; g.translate(x, y + hund); g.rotate(rot); g.scale(k*ex, k*sq); g.translate(-M.cx, -M.by); g.drawImage(F.som, 0, 0); g.restore();
+  }
+  // efectos propios
+  const cx = x - Math.sin(-rot)*alto*0.45, cy = y - Math.cos(rot)*alto*0.45;
+  if (D.hero === 'maquina'){
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 10; i++){
+      if (Math.random() < 0.4){ g.fillStyle = Math.random() < 0.5 ? '#ffe07a' : '#8fd7ff'; g.fillRect(cx + (Math.random() - 0.5)*alto*0.5, cy + (Math.random() - 0.5)*alto*0.4, S*0.005, S*0.005); }
+    }
+    if (t > 1.0 && t < 1.5){ const q = (t - 1.0)/0.5, rg = g.createRadialGradient(cx, cy, 0, cx, cy, S*0.18*q + 1); rg.addColorStop(0, `rgba(255,220,140,${1 - q})`); rg.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = rg; g.fillRect(cx - S*0.2, cy - S*0.2, S*0.4, S*0.4); }
+    g.restore();
+    for (let i = 0; i < 7; i++){                                     // humo negro
+      const u = (t*0.35 + i*0.14) % 1;
+      g.globalAlpha = (1 - u)*0.4*clamp(t - 1, 0, 1); g.fillStyle = '#2a2a2e';
+      g.beginPath(); g.arc(cx + Math.sin(i*2 + t)*S*0.02, cy - u*S*0.3, S*(0.02 + u*0.05), 0, Math.PI*2); g.fill();
+    }
+    g.globalAlpha = 1;
+  } else if (D.hero === 'viltrum'){
+    if (t > 1.0 && t < 1.8){                                          // el polvo del golpe contra el suelo
+      const q = (t - 1.0)/0.8;
+      g.globalAlpha = 0.5*(1 - q); g.strokeStyle = '#d8c8b0'; g.lineWidth = S*0.01*(1 - q);
+      g.beginPath(); g.ellipse(x - alto*0.3, y, alto*(0.3 + q*0.8), S*(0.02 + q*0.04), 0, 0, Math.PI*2); g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = '#a00c0c';
+    for (let i = 0; i < 6; i++){ const u = ((t*0.8 + i*0.17) % 1); if (t > 0.5){ g.globalAlpha = 1 - u; g.fillRect(cx + (i - 3)*S*0.01, cy + u*S*0.08, S*0.005, S*0.008); } }
+    g.globalAlpha = 1;
+  } else {
+    g.fillStyle = skin().tip || '#45c46b';
+    for (let i = 0; i < 8; i++){                                      // burbujas que se escapan
+      const u = (t*0.5 + i*0.125) % 1;
+      if (t > 1.2){ g.globalAlpha = (1 - u)*0.8; g.beginPath(); g.arc(x + (i - 4)*S*0.015, y - u*S*0.12, S*0.006*(1 - u*0.5), 0, Math.PI*2); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+// ================= LA BANDA SONORA DE LA CIUDAD: DOS VERSIONES =================
+// Cada partida elige al azar entre la de siempre y INVASIÓN 2.0 (cuatro piezas
+// del estudio, una por hora, con un leitmotiv común). La elección de la
+// siguiente partida se hace por adelantado, para que el menú vaya preparando
+// sus pistas.
+var ciudadVar = 0, ciudadVarSig = Math.random() < 0.5 ? 1 : 0;
+var _ciudad2 = null;
+var CIUDAD2_NOM = { manana:'PRIMER CONTACTO', dia:'ESTADO DE SITIO', atardecer:'TOQUE DE QUEDA', noche:'LUCES APAGADAS' };
+function ciudad2Pistas(){
+  if (_ciudad2) return _ciudad2;
+  _ciudad2 = {};
+  for (const [k, sig] of [['manana', 'dia'], ['dia', 'atardecer'], ['atardecer', 'noche'], ['noche', 'manana']]){
+    const base = CIUDAD_PISTAS[k].respaldo || CIUDAD_PISTAS[k];          // la del secuenciador
+    const p = Object.assign({}, base, { name: CIUDAD2_NOM[k], gen: 'ciudad2_' + k, siguiente: ()=> 'ciudad2_' + sig });
+    // mientras se genera: la pieza de siempre de esa hora si ya está, si no la del secuenciador
+    Object.defineProperty(p, 'respaldo', { enumerable: true, get(){ return estudioListo('ciudad_' + k) ? CIUDAD_PISTAS[k] : base; } });
+    _ciudad2[k] = p;
+  }
+  return _ciudad2;
+}
+// Al empezar una partida: la versión que toca, y se sortea la siguiente.
+function ciudadSortea(){
+  ciudadVar = ciudadVarSig;
+  ciudadVarSig = Math.random() < 0.5 ? 1 : 0;
+  try { estudioPide(ciudadVarSig ? 'ciudad2_dia' : 'ciudad_dia', false, true); } catch(e){}
+}
+// La música de los dos jefes deformados de los portales del infierno: suena
+// el tema del primero (el que se presentó) mientras quede alguno en pie, sin
+// cortes cuando cae uno de los dos.
+var MUS_JEFE_PRESTADO = { rivalBoros:'centurion', criaColosal:'omni', criaJefe:'omni' };
+function musJefeInf(js){
+  if (!js || !js.length || !js.some(j => !j.dead && enemies.includes(j))) return null;
+  for (const j of js){ const k = MUS_JEFE_PRESTADO[j.type] || j.type; if (BOSS_TRACKS[k]) return k; }
+  return null;
+}
+// Los dos jefes del infierno se sortean al abrirse los portales: así su tema ya
+// se va generando mientras peleas contra los portales.
+function infBolsa(){
+  const b = PORTALI_JEFES.slice();
+  for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); const q = b[i]; b[i] = b[j]; b[j] = q; }
+  return b;
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -23308,6 +23664,7 @@ function pintaSkinsCiudad(){
 function colorOriginal(){
   if (isDra()) return [DRA_ORO.cl, DRA_ORO.cm, DRA_ORO.co];
   if (isMaq()) return [MAQ_AZUL.plC, MAQ_AZUL.pl, MAQ_AZUL.plO];
+  if (hero === 'viltrum') return ['#ffffff', '#ddd8cf', '#8e877c'];
   if (isMag()) return [MAG_TUNICA.tC, MAG_TUNICA.t, MAG_TUNICA.tO];
   return skinById('verde').c;
 }
@@ -24502,7 +24859,7 @@ const CIUDAD_PISTAS = {
 // Cada hora suena con su pista del estudio (y prepara la de la hora siguiente).
 for (const [k, sig] of [['manana', 'dia'], ['dia', 'atardecer'], ['atardecer', 'noche'], ['noche', 'manana']])
   CIUDAD_PISTAS[k] = Object.assign({}, CIUDAD_PISTAS[k], { gen:'ciudad_' + k, respaldo: CIUDAD_PISTAS[k], siguiente: ()=> 'ciudad_' + sig });
-function pistaCiudad(){ try { return CIUDAD_PISTAS[phase().id] || CIUDAD_PISTAS.dia; } catch(e){ return CIUDAD_PISTAS.dia; } }
+function pistaCiudad(){ const P = ciudadVar ? ciudad2Pistas() : CIUDAD_PISTAS; try { return P[phase().id] || P.dia; } catch(e){ return P.dia; } }
 // Temas de los menús, piezas de dollchan: uno en el menú principal y otro
 // mientras se está en la tienda o en los controles.
 const MENU_TRACK = { scale: [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88],
@@ -25632,6 +25989,62 @@ function estudioPartituras(I){
     const a = acorde(raiz, tipo);
     return a.map(n => { while (n < centro - 6) n += 12; while (n > centro + 6) n -= 12; return n; }).sort((x, y)=> x - y);
   };
+  // =================================================================
+  // INVASIÓN 2.0: la otra banda sonora de la ciudad (cada partida elige al
+  // azar entre esta y la de siempre). Cuatro piezas, una por hora, que
+  // comparten un leitmotiv en menor: la quinta que salta, el sexto menor que
+  // amenaza y la respuesta que sube a la octava y vuelve a casa. Todas con la
+  // misma forma de 24 compases:
+  //   intro (0-3): el motivo en campanas sobre un colchón que se abre
+  //   verso (4-11): el ritmo y el bajo; el motivo, a medias y grave, desde el 8
+  //   estribillo (12-19): el tema entero arriba, con todo
+  //   puente (20-23): medio tiempo, el motivo en eco y un redoble que sube
+  // y el bucle vuelve al verso (la intro suena una sola vez).
+  // =================================================================
+  const INV2_TEMA = [[0,3],[7,3],[5,2],[3,2],[2,2],[3,2],[5,2], [7,6],[10,2],[8,4],[7,4],
+                     [0,3],[7,3],[5,2],[3,2],[2,2],[3,2],[5,2], [2,4],[-2,4],[0,8],
+                     [12,3],[10,3],[8,2],[7,4],[5,4], [3,2],[5,2],[7,4],[10,4],[8,4],
+                     [7,3],[5,3],[3,2],[2,4],[3,4], [2,4],[-2,4],[0,8]];
+  const INV2_INTRO  = [[0,'m'],[8,'M'],[0,'m'],[7,'M']];
+  const INV2_VERSO  = [[0,'m'],[0,'m'],[8,'M'],[10,'M'],[0,'m'],[0,'m'],[8,'M'],[10,'M']];
+  const INV2_CORO   = [[0,'m'],[3,'M'],[8,'M'],[10,'M'],[8,'M'],[3,'M'],[10,'M'],[0,'m']];
+  const INV2_PUENTE = [[8,'M'],[10,'M'],[5,'m'],[7,'M']];
+  const inv2Acorde = c => c < 4 ? INV2_INTRO[c] : c < 12 ? INV2_VERSO[c - 4] : c < 20 ? INV2_CORO[c - 12] : INV2_PUENTE[c - 20];
+  const inv2Sec = c => c < 4 ? 0 : c < 12 ? 1 : c < 20 ? 2 : 3;          // intro · verso · estribillo · puente
+  // el leitmotiv desde el compás c0 (hasta: cuántas semicorcheas, para tocar solo el principio)
+  const inv2Tema = (C, c0, raiz, fn, hasta)=>{
+    let p = 0;
+    for (const [m, l] of INV2_TEMA){
+      if (hasta && p >= hasta) break;
+      fn(C.t(c0 + (p >> 4), p & 15), C.T(l), raiz + m, l, p);
+      p += l;
+    }
+  };
+  // batería a partir de patrones de 16 pasos (k bombo, s caja, h charles; o: pasos con el charles abierto)
+  const inv2Bat = (C, c, P, K)=>{
+    if (P.k) rit(C, c, P.k, (t, v)=> bombo(C, t, v, K.kick));
+    if (P.s) rit(C, c, P.s, (t, v)=> caja(C, t, v, K.snare));
+    if (P.h) rit(C, c, P.h, (t, v, s)=> charles(C, t, v*0.75, Object.assign({ abierto: !!(P.o && P.o.includes(s)) }, K.hat)));
+  };
+  function invasion2(C, K){
+    for (let c = 0; c < 24; c++){
+      const S = inv2Sec(c), [g, tp] = inv2Acorde(c), fill = (c & 3) === 3;
+      K.bateria(c, S, fill);
+      K.bajo(c, K.B + g, tp, S);
+      K.pad(c, K.R + g, tp, S);
+      if (S > 0 || c >= 2) K.arp(c, K.R + g, tp, S);
+      if (fill) barrido(C, C.t(c), C.T(16), 1, { f0: 300, f1: 8000, gan: c === 23 || c === 11 ? 0.2 : 0.13 });
+      if (c === 11 || c === 23) rit(C, c, '........xxxxxxxx', (t, v, s)=> caja(C, t, 0.35 + (s - 8)*0.08, { dec: 0.12, gan: 0.42, rev: 0.25 }));
+      if (c === 4 || c === 12){ platillo(C, C.t(c), 1, { gan: 0.2 }); impacto(C, C.t(c), 0.6, { gan: 0.35 }); }
+      else if (c % 4 === 0 && c) platillo(C, C.t(c), 0.7, { gan: 0.17 });
+    }
+    inv2Tema(C, 0, K.R, K.campana, 32);                                   // intro: la llamada
+    inv2Tema(C, 2, K.R, K.campana, 32);
+    inv2Tema(C, 8, K.R - 12, K.eco, 32);                                 // verso: el motivo grave
+    inv2Tema(C, 10, K.R - 12, K.eco, 32);
+    inv2Tema(C, 12, K.R, K.tema);                                        // estribillo: el tema entero
+    inv2Tema(C, 20, K.R + 12, K.campana, 32);                            // puente: en eco, arriba
+  }
 
   return {
     // =================================================================
@@ -26656,6 +27069,182 @@ function estudioPartituras(I){
       } },
 
     // =================================================================
+    // INVASIÓN 2.0 · MAÑANA · PRIMER CONTACTO: electro-funk en si menor a 150.
+    // Bajo FM con golpe de slap, palmas y caja, Rhodes FM a contratiempo, un
+    // arpegio de 8 bits con eco y el leitmotiv en un lead cuadrado de
+    // videojuego doblado por una sierra y campanitas FM.
+    // =================================================================
+    ciudad2_manana: { bpm: 150, compases: 24, bucle: 4, semilla: 61, master: { rms: 0.2, bombeo: 0.36, eco: { fb: 0.3 }, reverb: { tam: 0.78 } },
+      compone(C){
+        const kick = { dec: 0.24, f0: 160, f1: 50, dist: 1.5, gan: 0.78 }, hat = { gan: 0.15 };
+        const slap = { tipo: 'fm', razon: 1, indice: 2.2, dec: 0.09, pluck: true, gan: 0.48 };
+        const RF = [0, null, 12, null, 0, 0, null, 12, null, 0, 7, null, 12, null, 10, 7];
+        invasion2(C, { R: 71, B: 35,
+          bateria(c, S, fill){
+            if (S === 0 && c < 2){ rit(C, c, 'x.......x.......', (t, v)=> bombo(C, t, v*0.6, kick)); return; }
+            if (S === 3){ inv2Bat(C, c, { k: 'x.........x.....', s: '........x.......', h: 'x.x.x.x.x.x.x.x.' }, { kick, snare: { dec: 0.2, gan: 0.55, rev: 0.4 }, hat }); return; }
+            inv2Bat(C, c, { k: S === 2 ? 'x..x..x.x.x..x..' : 'x...x..x..x.x...', s: fill ? '....x..o....xoxx' : '....x..o....x..o', h: 'xoxoxoxoxoxoxoxo', o: [14] },
+              { kick, snare: { palma: S < 2, dec: 0.16, gan: 0.5, rev: 0.22 }, hat });
+            if (S > 0) rit(C, c, '..x...x...x...x.', (t)=> caja(C, t, 0.3, { palma: true, dec: 0.1, gan: 0.2, pan: 0.3 }));
+            if (fill && S) rit(C, c, '........x.x.x.x.', (t, v, s)=> timbal(C, t, 52 - (s - 8), 0.6, { dec: 0.3, gan: 0.4 }));
+          },
+          bajo(c, r, tp, S){
+            if (S === 0 && c < 2){ bajo(C, C.t(c), C.T(15), r, 0.7, { tipo: 'fm', razon: 1, indice: 1.2, dec: 0.6, gan: 0.38 }); return; }
+            if (S === 3){ for (const s of [0, 6, 10]) bajo(C, C.t(c, s), C.T(s ? 4 : 6), r, 1, Object.assign({}, slap, { dec: 0.4, indice: 1.4 })); return; }
+            for (let s = 0; s < 16; s++){ const d = RF[s]; if (d == null) continue; bajo(C, C.t(c, s), C.T(1)*0.85, r + d, s % 4 === 0 ? 1 : 0.8, slap); }
+          },
+          pad(c, r, tp, S){
+            if (S === 1 || S === 2) for (const s of [2, 6, 10, 14]) for (const m of voz(r - 12, tp, 64)) fm(C, C.t(c, s), C.T(1.5), m, 0.5, { razon: 1, indice: 1.3, kd: 4, dec: 0.8, gan: 0.11, rev: 0.25 });
+            if (S !== 1) sinte(C, C.t(c), C.T(16), voz(r - 12, tp, 60), S === 2 ? 0.7 : 0.55, { onda: 'saw', voces: 4, des: 14, a: 0.4, r: 0.5, corte: S === 0 ? 600 + c*260 : 1700, gan: 0.2, rev: 0.45, bombea: true });
+          },
+          arp(c, r, tp, S){
+            const a = voz(r, tp, 76), nn = [a[0], a[1], a[2], a[0] + 12], O = [0, 1, 2, 3, 2, 1, 0, 2, 1, 2, 3, 1, 2, 3, 2, 1];
+            for (let s = 0; s < 16; s += (S === 3 ? 2 : 1)) bytebeat(C, C.t(c, s), C.T(0.8), nn[O[s]], s % 4 === 0 ? 0.9 : 0.6,
+              { sh: 1, des: 0.003, dec: 0.09, corte: S === 0 ? 2500 : 5200, gan: 0.08, eco: 0.22, rev: 0.12, pan: s % 2 ? 0.35 : -0.35, bombea: true });
+          },
+          tema(t, d, m, l){
+            sinte(C, t, d*0.94, m, 1, { onda: 'sq', voces: 2, des: 8, a: 0.005, d: 0.2, s: 0.8, r: 0.12, corte: 3200, envF: 1500, decF: 0.2, vib: 0.008, vibT: 0.16, gan: 0.3, rev: 0.22, eco: 0.14 });
+            sinte(C, t, d*0.94, m - 12, 0.6, { onda: 'saw', voces: 2, des: 10, corte: 1800, gan: 0.15, pan: -0.25 });
+            if (l >= 3) fm(C, t, C.T(3), m + 12, 0.4, { razon: 3.5, indice: 2, kd: 5, dec: 0.5, gan: 0.07, rev: 0.35 });
+          },
+          eco(t, d, m){ fm(C, t, d, m, 0.6, { razon: 1, indice: 1.6, kd: 3, dec: 0.6, gan: 0.14, rev: 0.3, eco: 0.25, pan: 0.2 }); },
+          campana(t, d, m){ fm(C, t, C.T(4), m, 0.6, { razon: 3.5, indice: 1.8, kd: 6, dec: 0.9, gan: 0.12, rev: 0.45, eco: 0.3 }); }
+        });
+      } },
+    // =================================================================
+    // INVASIÓN 2.0 · DÍA · ESTADO DE SITIO: drum & bass en mi menor a 174.
+    // Break de dos pasos, bajo reese que gruñe, guitarras de potencia en el
+    // estribillo, timbales de guerra y el leitmotiv en metales con un lead
+    // cuadrado encima.
+    // =================================================================
+    ciudad2_dia: { bpm: 174, compases: 24, bucle: 4, semilla: 62, master: { rms: 0.21, bombeo: 0.3, reverb: { tam: 0.8 } },
+      compone(C){
+        const kick = { dec: 0.2, f0: 180, f1: 50, dist: 2, gan: 0.8 }, snare = { tono: 210, dec: 0.18, gan: 0.62, rev: 0.2 }, hat = { gan: 0.15 };
+        const reese = { tipo: 'reese', corte: 520, env: 900, dec: 0.2, dist: 2.2, gan: 0.44 };
+        const metales = { onda: 'saw', voces: 3, des: 9, a: 0.03, d: 0.35, s: 0.8, r: 0.2, corte: 1500, envF: 1500, decF: 0.22, q: 0.9, gan: 0.3, rev: 0.32 };
+        invasion2(C, { R: 64, B: 28,
+          bateria(c, S, fill){
+            if (S === 0 && c < 2){ rit(C, c, 'x...............', (t)=> timbal(C, t, 40, 0.8, { dec: 0.6, gan: 0.5 })); return; }
+            if (S === 0){ inv2Bat(C, c, { h: 'x.x.x.x.x.x.x.xx' }, { kick, snare, hat }); rit(C, c, 'x.......x.......', (t)=> timbal(C, t, 40, 0.8, { dec: 0.5, gan: 0.45 })); return; }
+            if (S === 3){ inv2Bat(C, c, { k: 'x...............', s: '........x.......', h: 'x...x...x...x...' }, { kick, snare: Object.assign({}, snare, { rev: 0.5 }), hat }); return; }
+            const k = S === 2 ? 'x.x.......x..x..' : (c & 1 ? 'x.........x..x..' : 'x.........x.....');
+            inv2Bat(C, c, { k, s: fill ? '....x..o.x..xoxx' : '....x..o....x..o', h: S === 2 ? 'xxxxxxxxxxxxxxxx' : 'x.x.x.x.x.x.x.xx', o: [6] }, { kick, snare, hat });
+            if (S === 2 && c % 2 === 0) rit(C, c, 'x...x...x...x...', (t)=> ride(C, t, 0.6));
+            if (fill) rit(C, c, '........x.x.x.x.', (t, v, s)=> timbal(C, t, 50 - (s - 8), 0.7, { dec: 0.35, gan: 0.45 }));
+          },
+          bajo(c, r, tp, S){
+            if (S === 0){ if (c >= 2) bajo(C, C.t(c), C.T(16), r, 0.8, Object.assign({}, reese, { corte: 300 + (c - 2)*200 })); return; }
+            if (S === 3){ bajo(C, C.t(c), C.T(16), r, 0.9, Object.assign({}, reese, { corte: 380 })); return; }
+            if (S === 1){ bajo(C, C.t(c), C.T(6), r, 1, reese); bajo(C, C.t(c, 10), C.T(4), r, 0.9, reese); bajo(C, C.t(c, 14), C.T(2), r + 12, 0.85, reese); return; }
+            for (let s = 0; s < 16; s += 2) bajo(C, C.t(c, s), C.T(1.8), r + (s === 6 || s === 14 ? 12 : 0), s % 4 === 0 ? 1 : 0.85, Object.assign({}, reese, { corte: 700, env: 1400 }));
+          },
+          pad(c, r, tp, S){
+            if (S !== 2) sinte(C, C.t(c), C.T(16), voz(r - 12, tp, 58), 0.6, { onda: 'saw', voces: 4, des: 12, a: 0.5, r: 0.6, corte: 1100, gan: 0.2, rev: 0.5, bombea: true });
+            if (S === 2){
+              const gr = r - 24 > 45 ? r - 36 : r - 24;
+              guitarra(C, C.t(c, 0), C.T(6), gr, 1, { gan: 0.15, gano: 7 });
+              guitarra(C, C.t(c, 6), C.T(4), gr, 0.9, { gan: 0.15, gano: 7 });
+              guitarra(C, C.t(c, 10), C.T(6), gr, 0.95, { gan: 0.15, gano: 7 });
+            } else if (S === 1 && c >= 8) for (let s = 0; s < 16; s += 2) guitarra(C, C.t(c, s), C.T(0.9), r - 24 > 45 ? r - 36 : r - 24, 0.7, { apagada: true, gan: 0.11, gano: 6 });
+          },
+          arp(c, r, tp, S){
+            if (S === 3) return;
+            const a = voz(r + 12, tp, 76);
+            for (let s = 0; s < 16; s++) sinte(C, C.t(c, s), C.T(0.7), a[[0, 1, 2, 1][s % 4]] + (s >= 8 ? 12 : 0), 0.55,
+              { onda: 'sq', voces: 1, a: 0.002, d: 0.08, s: 0.3, r: 0.04, corte: S === 0 ? 1200 + c*400 : 2400, gan: 0.13, eco: 0.18, pan: 0.3, bombea: true });
+          },
+          tema(t, d, m, l){
+            sinte(C, t, d*0.94, [m - 12, m], 1, metales);
+            sinte(C, t, d*0.94, m + 12, 0.6, { onda: 'sq', voces: 2, des: 10, a: 0.005, d: 0.15, s: 0.75, r: 0.1, corte: 2800, envF: 1500, decF: 0.15, vib: 0.006, gan: 0.2, rev: 0.2, eco: 0.12, pan: 0.2 });
+            if (l >= 4) timbal(C, t, m - 24, 0.6, { dec: 0.4, gan: 0.3 });
+          },
+          eco(t, d, m){ sinte(C, t, d*0.92, m, 0.7, Object.assign({}, metales, { corte: 900, gan: 0.22, pan: -0.2 })); },
+          campana(t, d, m){ fm(C, t, C.T(4), m + 12, 0.55, { razon: 3.5, indice: 2.2, kd: 5, dec: 0.8, gan: 0.1, rev: 0.45, eco: 0.25 }); }
+        });
+      } },
+    // =================================================================
+    // INVASIÓN 2.0 · ATARDECER · TOQUE DE QUEDA: épico a medio tiempo en do
+    // menor a 160. Un 808 que se desliza, charles en ráfagas, cuerdas,
+    // pizzicato, coro en el estribillo, timbales y el leitmotiv en un
+    // violonchelo de sierra doblado por las cuerdas.
+    // =================================================================
+    ciudad2_atardecer: { bpm: 160, compases: 24, bucle: 4, semilla: 63, master: { rms: 0.2, bombeo: 0.4, reverb: { tam: 0.86, amort: 0.3 } },
+      compone(C){
+        const kick = { dec: 0.34, f0: 150, f1: 44, dist: 1.6, gan: 0.82 }, snare = { tono: 190, dec: 0.24, gan: 0.62, rev: 0.45, ruido: 1.1 }, hat = { gan: 0.13 };
+        const cuerdas = { onda: 'saw', voces: 4, des: 12, a: 0.35, r: 0.6, corte: 1500, gan: 0.24, rev: 0.5, bombea: true };
+        const chelo = { onda: 'saw', voces: 2, des: 7, a: 0.06, d: 0.3, s: 0.85, r: 0.25, corte: 1600, envF: 800, decF: 0.25, vib: 0.007, vibT: 0.18, glide: 0.06, gan: 0.36, rev: 0.4, eco: 0.1 };
+        let ant = null;
+        const ochocientos = (t, d, m, v)=>{ bajo(C, t, d, m, v, { tipo: 'pulso', corte: 180, env: 260, dec: 0.3, dist: 2.4, gan: 0.46, desde: ant == null ? m : ant, glide: 0.07 }); ant = m; };
+        invasion2(C, { R: 60, B: 24,
+          bateria(c, S, fill){
+            if (S === 0){ if (c >= 2) rit(C, c, 'x.......x.......', (t)=> timbal(C, t, 38, 0.8, { dec: 0.7, gan: 0.5 })); return; }
+            const k = S === 2 ? 'x......x..x...x.' : 'x......x..x.....';
+            inv2Bat(C, c, { k, s: S === 3 ? '........x.......' : '........x.......', h: S === 3 ? 'x...x...x...x...' : 'xxxxxxxxxxxxxxxx', o: S === 3 ? [] : [6] }, { kick, snare, hat });
+            // ráfagas de charles (tresillos de fusa) al final de cada dos compases
+            if (S < 3 && c & 1) for (let q = 0; q < 6; q++) charles(C, C.t(c, 12) + C.T(q*2/3), 0.5 + q*0.06, { gan: 0.12, pan: -0.2 });
+            if (fill) rit(C, c, '....x...x.x.x.x.', (t, v, s)=> timbal(C, t, 47 - (s - 4)*0.6, 0.75, { dec: 0.45, gan: 0.45 }));
+          },
+          bajo(c, r, tp, S){
+            if (S === 0 && c < 2) return;
+            if (S === 3 || S === 0){ ochocientos(C.t(c), C.T(15), r, 0.9); return; }
+            ochocientos(C.t(c, 0), C.T(7), r, 1); ochocientos(C.t(c, 7), C.T(3), r, 0.85); ochocientos(C.t(c, 10), C.T(4), S === 2 && c & 1 ? r + 12 : r, 0.9);
+            if (S === 2) ochocientos(C.t(c, 14), C.T(2), r + 7, 0.8);
+          },
+          pad(c, r, tp, S){
+            sinte(C, C.t(c), C.T(16), voz(r - 12, tp, 60), S === 0 ? 0.6 : 0.8, Object.assign({}, cuerdas, { corte: S === 0 ? 700 + c*200 : S === 2 ? 1900 : 1300 }));
+            if (S === 2 || S === 3) coro(C, C.t(c), C.T(16), voz(r - 12, tp, 64), S === 2 ? 0.6 : 0.45, { vocal: S === 2 ? 'a' : 'o', gan: 0.3 });
+          },
+          arp(c, r, tp, S){
+            const a = voz(r, tp, 70), seq = [0, 1, 2, 1, 0, 2, 1, 2];
+            for (let s = 0; s < 16; s += 2) pulsada(C, C.t(c, s), a[seq[(s >> 1) % 8]] + (s === 14 ? 12 : 0), s % 4 === 0 ? 0.8 : 0.55, { brillo: 0.4, dur: 0.5, gan: S === 3 ? 0.14 : 0.2, eco: 0.25, pan: -0.3 });
+          },
+          tema(t, d, m, l){
+            sinte(C, t, d*0.97, m, 1, chelo);
+            sinte(C, t, d*0.95, m + 12, 0.5, Object.assign({}, cuerdas, { a: 0.08, gan: 0.18, pan: 0.25, bombea: false }));
+            if (l >= 6) timbal(C, t, m - 24, 0.7, { dec: 0.6, gan: 0.35 });
+          },
+          eco(t, d, m){ sinte(C, t, d*0.96, m, 0.7, Object.assign({}, chelo, { corte: 1000, gan: 0.26 })); },
+          campana(t, d, m){ fm(C, t, C.T(5), m, 0.55, { razon: 3.5, indice: 1.6, kd: 5, dec: 1.1, gan: 0.12, rev: 0.55, eco: 0.3 }); }
+        });
+      } },
+    // =================================================================
+    // INVASIÓN 2.0 · NOCHE · LUCES APAGADAS: darksynth en fa menor a 138.
+    // Cuatro en el suelo, caja gigante, bajo de pulso a semicorcheas,
+    // supersierras que bombean, arpegio con eco, guitarras en el estribillo
+    // y el leitmotiv en una sierra que se desliza entre las notas.
+    // =================================================================
+    ciudad2_noche: { bpm: 138, compases: 24, bucle: 4, semilla: 64, master: { rms: 0.2, bombeo: 0.55, eco: { fb: 0.42 }, reverb: { tam: 0.86, amort: 0.25 } },
+      compone(C){
+        const kick = { dec: 0.3, f0: 140, f1: 45, dist: 1.6, gan: 0.86 }, snare = { tono: 170, dec: 0.24, gan: 0.58, rev: 0.7, ruido: 1.1 }, hat = { gan: 0.13 };
+        const pulso = { tipo: 'pulso', corte: 420, env: 1600, dec: 0.09, q: 1.6, dist: 1.6, gan: 0.44 };
+        const lead = { onda: 'saw', voces: 2, des: 9, a: 0.03, d: 0.4, s: 0.8, r: 0.35, corte: 2300, envF: 1200, decF: 0.3, vib: 0.009, vibT: 0.2, glide: 0.07, gan: 0.34, rev: 0.4, eco: 0.3 };
+        invasion2(C, { R: 65, B: 29,
+          bateria(c, S, fill){
+            if (S === 0 && c < 2) return;
+            if (S === 0){ inv2Bat(C, c, { k: 'x...x...x...x...', h: '..x...x...x...x.' }, { kick: Object.assign({}, kick, { gan: 0.6 }), snare, hat }); return; }
+            if (S === 3){ inv2Bat(C, c, { k: 'x.......x.......', s: '....x.......x...', h: '..x...x...x...x.', o: [2, 6, 10, 14] }, { kick, snare, hat }); return; }
+            inv2Bat(C, c, { k: 'x...x...x...x...', s: fill ? '....x.......xxxx' : '....x.......x...', h: 'xxxxxxxxxxxxxxxx', o: [2, 6, 10, 14] }, { kick, snare, hat });
+          },
+          bajo(c, r, tp, S){
+            if (S === 0 && c < 2){ bajo(C, C.t(c), C.T(16), r, 0.6, Object.assign({}, pulso, { dec: 0.6, corte: 260 })); return; }
+            const BJ = S === 3 ? [0, null, null, null, 0, null, null, null, 0, null, null, null, 0, null, 12, null] : [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 12, 7, 12];
+            for (let s = 0; s < 16; s++) if (BJ[s] != null) bajo(C, C.t(c, s), C.T(1)*0.85, r + BJ[s], s % 4 === 0 ? 1 : 0.8, Object.assign({}, pulso, { corte: S === 0 ? 260 + (c - 2)*120 : 420 }));
+          },
+          pad(c, r, tp, S){
+            sinte(C, C.t(c), C.T(16), voz(r - 12, tp, 60), 0.8, { onda: 'saw', voces: 5, des: 20, a: 0.6, r: 1.0, corte: S === 0 ? 600 + c*250 : 1100 + S*250, gan: 0.28, rev: 0.55, bombea: true });
+            if (S === 2){ const gr = r - 24 > 45 ? r - 36 : r - 24; guitarra(C, C.t(c, 0), C.T(8), gr, 0.9, { gan: 0.13, gano: 7 }); guitarra(C, C.t(c, 8), C.T(8), gr, 0.85, { gan: 0.13, gano: 7 }); }
+          },
+          arp(c, r, tp, S){
+            const a = voz(r + 12, tp, 72);
+            for (let s = 0; s < 16; s++) sinte(C, C.t(c, s), C.T(0.7), a[[0, 1, 2, 1][s % 4]] + (s % 8 >= 6 ? 12 : 0), 0.62,
+              { onda: 'sq', voces: 1, a: 0.002, d: 0.1, s: 0.2, r: 0.05, corte: S === 0 ? 900 + c*300 : 1800, gan: 0.15, eco: 0.4, pan: 0.35, bombea: true });
+          },
+          tema(t, d, m){ sinte(C, t, d*0.95, m, 1, lead); sinte(C, t, d*0.95, m - 12, 0.55, Object.assign({}, lead, { onda: 'sq', gan: 0.16, pan: -0.25, eco: 0.1 })); },
+          eco(t, d, m){ sinte(C, t, d*0.95, m, 0.65, Object.assign({}, lead, { corte: 1100, gan: 0.24 })); },
+          campana(t, d, m){ fm(C, t, C.T(5), m, 0.5, { razon: 3.5, indice: 1.8, kd: 5, dec: 1.2, gan: 0.12, rev: 0.55, eco: 0.35 }); }
+        });
+      } },
+    // =================================================================
     // LA CIUDAD, una pieza por hora del día. 16 compases en cuatro capas que
     // se van sumando (base · + arpegio · + melodía · todo).
     // =================================================================
@@ -27210,13 +27799,14 @@ function estudioTodas(){
   const s = [];
   for (const k in BOSS_TRACKS) if (BOSS_TRACKS[k] && BOSS_TRACKS[k].gen) s.push(BOSS_TRACKS[k].gen);
   for (const k in CIUDAD_PISTAS) if (CIUDAD_PISTAS[k].gen) s.push(CIUDAD_PISTAS[k].gen);
+  for (const k of ['manana', 'dia', 'atardecer', 'noche']) s.push('ciudad2_' + k);
   for (const t of [INFIERNO_TRACK, INFIERNO_TRACK2]) if (t && t.gen) s.push(t.gen);
   return [...new Set(s)];
 }
 // Desde el menú se van preparando las del mapa elegido (las primeras que
 // sonarán) y, de fondo, las demás quedan guardadas para otras partidas.
 function estudioPrecarga(){
-  const m = mapaElegido === 'infierno' ? ['infierno', 'infierno2'] : mapaElegido === 'alien' ? [] : ['ciudad_dia', 'ciudad_atardecer'];
+  const m = mapaElegido === 'infierno' ? ['infierno', 'infierno2'] : mapaElegido === 'alien' ? [] : ciudadVarSig ? ['ciudad2_dia', 'ciudad2_atardecer'] : ['ciudad_dia', 'ciudad_atardecer'];
   for (const id of m) estudioPide(id);
   for (const id of estudioTodas()) estudioPide(id, false, true);
 }
@@ -27767,7 +28357,7 @@ function updateBossMusic(dt){
   }
   if (!cual && refz) cual = 'refuerzos';
   if (!cual && portalesM) cual = 'tripode';
-  if (portalesI) cual = '_castigo';
+  if (portalesI){ const mj = portalesI.fase === 'jefes' ? musJefeInf(portalesI.jefes) : null; cual = mj || '_castigo'; }
   if (portalesM && portalesM.cerrados >= 2) cual = '_rojo';            // segundo portal alien cerrado: PLANETA ROJO
   const nuevo = cual === '_rojo' ? ALIEN_TRACK : cual === '_castigo' ? (portalesI.cerrados >= 2 ? INFIERNO_TRACK2 : INFIERNO_TRACK) : cual ? BOSS_TRACKS[cual] : null;
   if (nuevo !== bossTrack){ bossTrack = nuevo; retuneMusic(); }
@@ -28014,6 +28604,15 @@ const OST_TEMAS = [
   { id:'noche',     icon:'\u{1F319}', name:'HORA MUERTA',
     desc:'El tema nocturno. Synthwave oscuro en la menor: caja enorme con reverb, bajo que salta de octava, supersierras, arpegios con eco cruzado y una melodía con vibrato, con las farolas encendidas y la ciudad a oscuras.' },
   // Los temas de los otros mapas: se desbloquean jugando una partida en ellos.
+  // La otra banda sonora de la ciudad (cada partida elige una de las dos).
+  { id:'c2_manana', icon:'\u{1F6F8}', name:'PRIMER CONTACTO', pista: ()=> ciudad2Pistas().manana, grupo:'CIUDAD · INVASIÓN 2.0',
+    desc:'La mañana de la otra banda sonora de la ciudad (cada partida elige al azar entre las dos). Electro-funk en si menor a 150: bajo FM con golpe de slap, palmas, Rhodes a contratiempo, arpegio de 8 bits y el leitmotiv de la invasión en un lead cuadrado de videojuego.' },
+  { id:'c2_dia', icon:'\u{1F6A8}', name:'ESTADO DE SITIO', pista: ()=> ciudad2Pistas().dia, grupo:'CIUDAD · INVASIÓN 2.0',
+    desc:'El mediodía de INVASIÓN 2.0. Drum & bass en mi menor a 174: break de dos pasos, bajo reese que gruñe, guitarras de potencia, timbales de guerra y el leitmotiv en metales.' },
+  { id:'c2_atardecer', icon:'\u{1F306}', name:'TOQUE DE QUEDA', pista: ()=> ciudad2Pistas().atardecer, grupo:'CIUDAD · INVASIÓN 2.0',
+    desc:'El atardecer de INVASIÓN 2.0. Épico a medio tiempo en do menor: un 808 que se desliza, ráfagas de charles, cuerdas, pizzicato, coro y el leitmotiv en un violonchelo.' },
+  { id:'c2_noche', icon:'\u{1F311}', name:'LUCES APAGADAS', pista: ()=> ciudad2Pistas().noche, grupo:'CIUDAD · INVASIÓN 2.0',
+    desc:'La noche de INVASIÓN 2.0. Darksynth en fa menor: cuatro en el suelo, caja gigante, bajo de pulso, supersierras que bombean, guitarras y el leitmotiv en una sierra que se desliza.' },
   { id:'mapa_alien',    icon:'\u{1FA90}', name:'PLANETA ROJO', pista: ()=> ALIEN_TRACK,
     bloqueo:'Juega una partida en el MUNDO ALIENÍGENA para desbloquearlo. Toca el icono para ver otro tema.',
     desc:'El tema del Mundo Alienígena: la pieza de bytebeat de siempre, rehecha más oscura y frenética. Sus mismas voces de 8 bits llevan el arpegio a fusas y la melodía, en mi menor a 150, con bombo de chirrido, bajo galopante, un estribillo tenso, una caída con theremin y, como antes, una subida de tono a mitad.' },
@@ -39892,7 +40491,7 @@ function maqNombreArma(i, corto){
   if (maqSob()){ if (i === 0) return corto ? 'ESPADA+' : 'ESPADA SOBRECARGADA'; if (i === 1) return 'MINIGUN'; }
   return (corto ? MAQ_ARMAS_CORTO : MAQ_ARMAS)[i];
 }
-const MAQ_SIE_PASO = 45;                      // lo que arrollan las motosierras de camino a la zona
+const MAQ_SIE_PASO = 78;                      // lo que arrollan las motosierras de camino a la zona
 let maqGolpeados = null;
 const MAQ_ESCUDO = 160;                       // cuánto daño convierte en vida el escudo
 const maq = { arma:0, gatillo:false, pulso:false, rafN:0, rafT:0, rafDmg:MAQ_BALA_DMG, disCd:0, mirA:0,
@@ -40325,8 +40924,10 @@ function updateMaquina(dt){
     const paso = MAQ_SIE_VEL*dt;
     if (d <= paso){
       player.x = maq.sierraX; player.y = maq.sierraY;
-      maq.sierraFase = 'giro'; maq.sierraT = MAQ_SIE_T; maq.sierraTick = 0;
-      shake(8, 0.2);
+      maq.sierraFase = ''; maqArrolla(); desatascar(MAQ_R);           // llega y sigue: sin giro
+      player.vx *= 0.3; player.vy *= 0.3; maq.impulso = 0;
+      addParticles(player.x + player.facing*16, player.y - 10, '#ffe07a', 10, 180);
+      shake(6, 0.15);
     } else {
       player.x += dx/d*paso; player.y += dy/d*paso;
       player.vx = dx/d*MAQ_SIE_VEL; player.vy = dy/d*MAQ_SIE_VEL;
@@ -40920,7 +41521,7 @@ function drawMaquinaAvisos(){
     ctx.save();
     // el pasillo del salto: todo lo que haya en él se lleva un tajo de camino
     const a = maq.sierraA, nx = -Math.sin(a), ny = Math.cos(a), W = MAQ_R + 24;
-    const L = Math.max(0, maq.sierraL - R*0.6);                  // hasta el borde del círculo
+    const L = maq.sierraL;                                       // hasta el final de la embestida
     const fx = s0.x + Math.cos(a)*L, fy = s0.y + Math.sin(a)*L;
     ctx.globalAlpha = 0.16 + Math.sin(gameTime*10)*0.04; ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(s0.x + nx*W, s0.y + ny*W); ctx.lineTo(fx + nx*W, fy + ny*W);
@@ -40942,16 +41543,11 @@ function drawMaquinaAvisos(){
     ctx.globalAlpha = 0.8; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash([8, 7]);
     ctx.lineDashOffset = -gameTime*70;
     ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = 0.14 + Math.sin(gameTime*10)*0.05; ctx.fillStyle = col;
-    ctx.beginPath(); ctx.ellipse(s1.x, s1.y, R, R*0.6, 0, 0, Math.PI*2); ctx.fill();
-    ctx.globalAlpha = 0.75; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(s1.x, s1.y, R, R*0.6, 0, 0, Math.PI*2); ctx.stroke();
-    // dientes de sierra alrededor del círculo
-    for (let i = 0; i < 12; i++){
-      const a = gameTime*4 + i*Math.PI/6;
-      const px = s1.x + Math.cos(a)*R, py = s1.y + Math.sin(a)*R*0.6;
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a + 1.2)*7, py + Math.sin(a + 1.2)*4.2); ctx.stroke();
-    }
+    // la punta de la embestida
+    ctx.globalAlpha = 0.85; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(s1.x + Math.cos(a)*16, s1.y + Math.sin(a)*16);
+    ctx.lineTo(s1.x + nx*W*0.7 - Math.cos(a)*10, s1.y + ny*W*0.7 - Math.sin(a)*10);
+    ctx.lineTo(s1.x - nx*W*0.7 - Math.cos(a)*10, s1.y - ny*W*0.7 - Math.sin(a)*10); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 }
@@ -53497,9 +54093,10 @@ function pasoBucle(t){
       for (let i = 0; i < 3; i++) addParticles(player.x, player.y - 14, i ? '#ffd257' : '#ff6a2b', 16, 220);
       shake(14, 0.4); sfx('comboSube'); toast('¡SEGUNDA VIDA!', 2.5);
     }
-    if (hp<=0 && !esDoble()){
+    if (hp<=0 && !esDoble() && !derrota){
       if (gameMode === 'vs' && !vsWinner) vsWinner = 'p2';
-      endGame();
+      if (gameMode === 'invasion' && !TUT.activo && !Online.activo){ running = false; empiezaDerrota(); }
+      else endGame();
     }
   }
   const _escMenu = menuEscenaVisible() || menuFondoComun();
@@ -55192,6 +55789,7 @@ function drawRivalVil(e){
 
 function startGame(mode){
   ocultarGlobalAsk();
+  ciudadSortea();
   menuEsc.capas = {};                   // las capas del menú (unos 7 MB) se rehacen al volver, idénticas
   resumeAudio();
   musPreview = false; clearTimeout(musPreviewT); musPreviewT = null;
@@ -55315,7 +55913,7 @@ async function endGame(){
   const gimg = document.getElementById('derrotaimg');
   limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; cadLimpia(); polvos.length = 0; evoT = 0;
   const retirada = gameMode === 'leyenda' && hp > 0;            // te retiras del VS Legendario: sin música de derrota
-  if (!retirada) fanfarria(gameMode === 'vs' ? 'victoria' : 'derrota');
+  if (!retirada && !derrotaSono) fanfarria(gameMode === 'vs' ? 'victoria' : 'derrota');
   if (gameMode === 'leyenda'){
     hide('leyVs');
     anotaRecordLeyenda();
@@ -55357,7 +55955,8 @@ async function endGame(){
   const ce = document.getElementById('finalcoins');
   if (ce) ce.textContent = '+' + earned;
   if (earned > 0) sfx('coin');
-  if (!retirada) sfx('over');
+  if (!retirada && !derrotaSono) sfx('over');
+  derrotaSono = false;
   stopMusic();
   if (gameMode === 'leyenda'){
     hide('namebox');                       // el duelo legendario guarda su récord, no un puntaje
