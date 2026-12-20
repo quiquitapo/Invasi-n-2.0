@@ -15211,7 +15211,8 @@ function updateMegabot(e, dt, a, ang){
       break;
     }
     case 'incinera': {
-      e.ft -= dt; e.incA = giraHacia(e.incA, ang, (e.roto ? 0.68 : 0.5)*dt);   // barre despacio e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
+      e.ft -= dt; e.incA = giraHacia(e.incA, ang, (e.roto ? 0.58 : 0.42)*dt);   // barre despacio
+      e.facing = Math.cos(e.incA) >= 0 ? 1 : -1;
       megaIncinera(e, dt);
       if (e.ft <= 0){ e.fase = 'enfria'; e.ft = 1.15; sfxEn('silbido', e.x, e.y, 0.6); }
       break;
@@ -15735,7 +15736,7 @@ function drawMegaEfectos(){
     ctx.save();
     conePath(so.x, so.y, a, L*0.97, MB_INC_AP*0.92, true);
     ctx.globalAlpha = 0.24; ctx.fillStyle = '#ff5a12'; ctx.fill(); ctx.globalAlpha = 1;
-    pintaFuegoBolas(ctx, so.x, so.y, a, L, MB_INC_AP, gameTime*0.72 + (e.id || 0)*0.41, 1, false);   // el fuego avanza algo más lento
+    pintaFuegoBolas(ctx, so.x, so.y, a, L, MB_INC_AP, gameTime*0.6 + (e.id || 0)*0.41, 1, false);   // el fuego avanza algo más lento
     ctx.restore();
   }
 }
@@ -17900,6 +17901,138 @@ function infBolsa(){
   const b = PORTALI_JEFES.slice();
   for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); const q = b[i]; b[i] = b[j]; b[j] = q; }
   return b;
+}
+
+// ================= CABEZÓN VERDE: REDISEÑO =================
+// El marciano clásico de cerebro gigante: el cerebro rosado al descubierto,
+// más ancho que la cara; una cara verde y huesuda de pómulos hundidos, ojos
+// saltones con el borde enrojecido y una sonrisa de oreja a oreja llena de
+// dientes. Traje espacial turquesa con un cuello de metal atornillado, un
+// manómetro en el pecho, una mochila roja de oxígeno y su pistola de rayos.
+// Se dibuja a doble resolución con el mismo tamaño, apoyo y altura del arma.
+Object.assign(AL_HD, { cabezon: 2 });
+var CAB = {
+  s0:'#0f3a36', s1:'#1a6258', s2:'#2b9480', s3:'#62d0b4', s4:'#b4f4e2',      // traje turquesa
+  m0:'#1a1c24', m1:'#363c4a', m2:'#646e80', m3:'#a6b0c2', m4:'#e2e8f2',      // metal
+  p0:'#2c5a1c', p1:'#4e9230', p2:'#7cc24a', p3:'#b2e67a',                    // piel verde
+  b0:'#8a2c4c', b1:'#c85c7c', b2:'#ec90aa', b3:'#ffc8d6',                    // cerebro
+  r0:'#5a0c0c', r1:'#a81e1e', r2:'#e0442c', r3:'#ff9a7a',                    // rojo (mochila y ojos)
+  k:'#0c0a16'
+};
+function cabPoli(g, c, pts){ g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
+function dibCabezon3(g, pose, f){
+  const C = CAB, anda = pose === 'anda', at = pose === 'ataca';
+  const ph = f/4*Math.PI*2, s = anda ? Math.sin(ph) : 0, by = anda ? -Math.abs(Math.cos(ph))*0.8 : 0;
+  // ---- mochila de oxígeno (detrás) ----
+  aO(g, C.k, -7.5, -21.5 + by, 4.4, 7.4);
+  aO(g, aG(g, -11, 0, -4, 0, [C.r0, C.r1, C.r2]), -7.5, -21.5 + by, 3.6, 6.6);
+  aL(g, C.r3, 0.8, [-9.4, -26 + by, -9.4, -18 + by]);
+  aO(g, C.m1, -7.5, -28 + by, 2.4, 1.2); aO(g, C.m3, -7.5, -28.3 + by, 1.4, 0.6);
+  aL(g, C.m2, 0.9, [-6, -27 + by, -3, -28.6 + by]);                         // la manguera al cuello
+  // ---- brazo de atrás: cuelga y se balancea ----
+  const bx = -5.5 - s*2.2, bhy = -13 + Math.abs(s)*0.6;
+  aL(g, C.k, 3.6, [-4, -24.5 + by, -5.6 - s*1.2, -18.5 + by, bx, bhy]);
+  aL(g, C.s1, 2.4, [-4, -24.5 + by, -5.6 - s*1.2, -18.5 + by, bx, bhy]);
+  aO(g, C.k, bx, bhy + 0.6, 1.9, 1.9); aO(g, C.p1, bx, bhy + 0.6, 1.3, 1.3);  // mano verde
+  // ---- piernas y botas ----
+  for (const [l, cc, bo] of [[-1, C.s1, C.m1], [1, C.s2, C.m2]]){
+    const fx = l*2 + s*3.5*l;
+    aL(g, C.k, 4.2, [l*1.6, -13, fx, -2.5]); aL(g, cc, 3, [l*1.6, -13, fx, -2.5]);
+    cabPoli(g, C.k, [fx - 2.6, -3.6, fx + 3.6, -3.6, fx + 4.2, 0.5, fx - 2.8, 0.5]);
+    cabPoli(g, bo, [fx - 2, -3, fx + 3.1, -3, fx + 3.5, -0.1, fx - 2.2, -0.1]);
+    aL(g, C.m3, 0.6, [fx - 1.6, -2.6, fx + 2.6, -2.6]);
+  }
+  // ---- torso del traje ----
+  cabPoli(g, C.k, [-7, -12.4, 7, -12.4, 6.4, -26.8 + by, -6.4, -26.8 + by]);
+  cabPoli(g, aG(g, -6, 0, 6, 0, [C.s1, C.s2, C.s3, C.s2]), [-6.2, -13, 6.2, -13, 5.6, -26.2 + by, -5.6, -26.2 + by]);
+  aL(g, C.s0, 0.8, [0.4, -25 + by, 0.4, -14]);                              // cierre
+  aL(g, C.s4, 0.6, [-4.6, -25 + by, -5, -15]);                              // brillo
+  cabPoli(g, C.m1, [-6.4, -14.6, 6.4, -14.6, 6.4, -12.6, -6.4, -12.6]);     // cinturón
+  aO(g, C.m3, 1.6, -13.6, 1.1, 0.7);
+  // manómetro del pecho
+  aO(g, C.k, 3, -20.5 + by, 2.3, 2.3); aO(g, C.m3, 3, -20.5 + by, 1.8, 1.8); aO(g, C.m4, 3, -20.5 + by, 1.3, 1.3);
+  aL(g, C.r1, 0.6, [3, -20.5 + by, 3.9, -21.4 + by]);
+  // ---- el cuello de metal atornillado ----
+  aO(g, C.k, 0.4, -27.4 + by, 8.2, 2.9);
+  aO(g, C.m1, 0.4, -27.4 + by, 7.5, 2.3);
+  aO(g, C.m2, 0.4, -27.9 + by, 6.6, 1.5);
+  aO(g, C.m0, 0.6, -28.2 + by, 4.4, 1);
+  for (const x of [-5.6, -2.4, 3.2, 6.2]) aO(g, C.m4, x, -27.2 + by, 0.55, 0.45);
+  aO(g, at ? C.p3 : C.s3, -6.4, -26.6 + by, 0.8, 0.8);                      // piloto del cuello
+  // cuello flaco y verde
+  cabPoli(g, C.p0, [-0.4, -28.2 + by, 2.8, -28.2 + by, 2.6, -30.4 + by, -0.2, -30.4 + by]);
+  // ---- EL CEREBRO, enorme y al descubierto ----
+  const hy = by, bcx = 1.4, bcy = -44.2 + hy, brx = 9.8, bry = 7.0;
+  aO(g, C.k, bcx, bcy, brx + 0.9, bry + 0.9);
+  aO(g, aRG(g, bcx, bcy, brx, [C.b3, C.b2, C.b1, C.b0]), bcx, bcy, brx, bry);
+  g.save(); g.beginPath(); g.ellipse(bcx, bcy, brx, bry, 0, 0, Math.PI*2); g.clip();
+  // circunvoluciones: surcos oscuros y crestas claras que serpentean
+  for (const [y0, amp, fr, fase] of [[-49.4, 1.1, 1.3, 0], [-46.9, 1.3, 1.1, 1.7], [-44.4, 1.4, 1.2, 3.1], [-41.9, 1.3, 1.05, 0.6], [-39.4, 1.1, 1.3, 2.4]]){
+    g.strokeStyle = C.b0; g.lineWidth = 0.9; g.beginPath();
+    for (let x = -9; x <= 12; x += 0.5){ const y = y0 + hy + Math.sin(x*fr + fase)*amp + Math.sin(x*2.7 + fase*2)*0.35; x === -9 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+    g.strokeStyle = C.b3; g.lineWidth = 0.5; g.globalAlpha = 0.7; g.beginPath();
+    for (let x = -9; x <= 12; x += 0.5){ const y = y0 + hy - 0.9 + Math.sin(x*fr + fase)*amp + Math.sin(x*2.7 + fase*2)*0.35; x === -9 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke(); g.globalAlpha = 1;
+  }
+  // la cisura entre los dos hemisferios (vista de tres cuartos: algo corrida)
+  g.strokeStyle = C.b0; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0.4, -51.4 + hy); g.quadraticCurveTo(-0.6, -45 + hy, 0.8, -38 + hy); g.stroke();
+  g.restore();
+  aO(g, C.b3, -3.4, -48.6 + hy, 2.6, 1.2);                                  // brillo
+  // venas que bajan a la frente
+  aL(g, C.r1, 0.5, [5.6, -38.6 + hy, 6.6, -41 + hy, 8.2, -41.6 + hy]);
+  aL(g, C.r1, 0.5, [-3.6, -38.4 + hy, -4.6, -40.6 + hy]);
+  // ---- la cara: verde, huesuda, de mandíbula estrecha ----
+  const F = [-4.4, -38.8 + hy, 7.8, -38.8 + hy, 8.4, -35.4 + hy, 7.4, -32 + hy, 5.2, -29.2 + hy, 3.4, -28.4 + hy, 0.2, -28.4 + hy, -1.8, -29.4 + hy, -3.6, -32 + hy, -4.6, -35.2 + hy];
+  cabPoli(g, C.k, F.map((v, i)=> i % 2 ? v + (v < -34 + hy ? -0.6 : 0.6) : v + (v < 1.6 ? -0.7 : 0.7)));
+  cabPoli(g, aG(g, 0, -39 + hy, 0, -28 + hy, [C.p3, C.p2, C.p1, C.p0]), F);
+  // pómulos hundidos y arco de la ceja
+  aO(g, C.p0, -2.4, -32.4 + hy, 1.2, 2); aO(g, C.p0, 7.2, -32.4 + hy, 0.9, 1.8);
+  aL(g, C.p0, 0.9, [-4.2, -38.2 + hy, 8, -38.2 + hy]);
+  aL(g, C.p3, 0.5, [-3.6, -38.4 + hy, 7.4, -38.4 + hy]);
+  // ojos saltones con el borde rojo y una pupila diminuta
+  const ojo = (x, y, r, mira)=>{
+    aO(g, C.k, x, y, r + 0.9, r + 0.9);
+    aO(g, C.r1, x, y, r + 0.45, r + 0.45);
+    aO(g, '#fffaf0', x, y, r, r);
+    g.strokeStyle = C.r2; g.lineWidth = 0.35;                                // venitas
+    for (let k = 0; k < 4; k++){ const a = k*1.6 + 0.4; g.beginPath(); g.moveTo(x + Math.cos(a)*r, y + Math.sin(a)*r); g.lineTo(x + Math.cos(a)*r*0.55, y + Math.sin(a)*r*0.6); g.stroke(); }
+    const pr = at ? 0.5 : 0.75;
+    aO(g, at ? C.r2 : '#2a2a20', x + mira, y + 0.1, pr + 0.4, pr + 0.4);
+    aO(g, C.k, x + mira, y + 0.1, pr, pr);
+    aO(g, '#ffffff', x - r*0.35, y - r*0.4, r*0.25, r*0.25);
+  };
+  ojo(-0.6, -35.4 + hy, 2.5, 0.6);
+  ojo(5.2, -35.2 + hy, 2.8, 0.8);
+  // nariz: dos agujeros
+  aO(g, C.p0, 2.4, -32.6 + hy, 0.45, 0.35); aO(g, C.p0, 3.7, -32.5 + hy, 0.45, 0.35);
+  // la sonrisa de dientes, de oreja a oreja
+  const bA = at ? 1.1 : 0;                                                   // al disparar, abre la boca
+  cabPoli(g, C.k, [-2.4, -31.6 + hy, 7.6, -31.8 + hy, 6.4, -29.8 + hy + bA, 3.4, -29 + hy + bA, 0.4, -29.2 + hy + bA, -1.6, -30.2 + hy]);
+  for (let x = -1.6; x < 7; x += 1.05){
+    const yA = -31.6 + hy + (x > 6 ? 0.2 : 0), yB = -30.1 + hy + bA*0.9;
+    g.fillStyle = '#f4f0dc'; g.fillRect(x, yA, 0.8, 0.95);
+    if (x > -1.2 && x < 6.2) g.fillRect(x + 0.45, yB, 0.75, 0.8);
+  }
+  aL(g, C.p0, 0.5, [-2.8, -31.4 + hy, -3.2, -32.6 + hy]); aL(g, C.p0, 0.5, [8, -31.6 + hy, 8.3, -32.8 + hy]);   // comisuras
+  // oreja con un pendiente metálico
+  aO(g, C.p1, -4.7, -34.4 + hy, 0.9, 1.7); aO(g, C.m3, -4.9, -32.5 + hy, 0.5, 0.5);
+  // ---- brazo de delante con la pistola de rayos ----
+  const a = at ? -0.05 : 0.5, hx = 4, hhy = -23 + by;
+  const ca = Math.cos(a), sa = Math.sin(a), P = (d, o)=> [hx + ca*d - sa*o, hhy + sa*d + ca*o];
+  aL(g, C.k, 3.8, [2.6, -24.2 + by, ...P(6.5, 0)]); aL(g, C.s3, 2.6, [2.6, -24.2 + by, ...P(6.5, 0)]);
+  aO(g, C.k, ...P(7, 0), 1.9, 1.9); aO(g, C.p2, ...P(7, 0), 1.3, 1.3);
+  // cuerpo abombado de la pistola, aletas y anillos
+  cabPoli(g, C.k, [...P(5.2, -2.5), ...P(8.8, -3.2), ...P(12, -1.5), ...P(12, 1.5), ...P(8.8, 3.2), ...P(5.2, 2.5)]);
+  cabPoli(g, C.m3, [...P(5.8, -1.8), ...P(8.8, -2.5), ...P(11.4, -1), ...P(11.4, 1), ...P(8.8, 2.5), ...P(5.8, 1.8)]);
+  aL(g, C.m4, 0.6, [...P(6.8, -1.5), ...P(10.6, -1.4)]);
+  cabPoli(g, C.r1, [...P(7.2, -2.1), ...P(5.8, -4.2), ...P(8.6, -2.5)]);         // aleta
+  aL(g, C.k, 2.4, [...P(11.6, 0), ...P(14.6, 0)]); aL(g, C.r1, 1.4, [...P(11.6, 0), ...P(14.6, 0)]);
+  for (const d of [12.6, 13.8]) aL(g, C.m4, 0.7, [...P(d, -1.2), ...P(d, 1.2)]);
+  const pb = P(15.6, 0);
+  aO(g, C.k, pb[0], pb[1], at ? 2.6 : 1.8, at ? 2.6 : 1.8);
+  aO(g, at ? '#9aff7a' : C.p1, pb[0], pb[1], at ? 2 : 1.2, at ? 2 : 1.2);
+  if (at) aO(g, '#eaffd8', pb[0] + 0.3, pb[1] - 0.2, 0.9, 0.9);
 }
 
 // ================= FIN CIUDAD VIVA (funciones) =================
@@ -28841,7 +28974,7 @@ const AL = 'MUNDO ALIENÍGENA', INF = 'CASTIGO DIVINO', VD = 'VERSIÓN D · CAST
 // Unidades que vuelven deformadas en el castigo: ficha de partida y escala.
 const REG_D = { police:['police', 1], military:['soldier', 1], minigun:['minigun', 1], tank:['tank', 1], heli:['heli', 1], gunship:['gunship', 1],
   flametank:['flametank', 1], artillero:['artOk', 1], superx:['superx', 1], heroe:['heroeF', 1], kaiyin:['kaiyinF', 1], centinela:['centinelaF', 1],
-  droide:['droideF', 1], cabezon:['cabezonF', 1], murcielago:['murcielagoF', 1], caza40k:['caza40kF', 1], centurion:['centurionF', 1] };
+  droide:['droideF', 1], cabezon:['cabezonF', 1], murcielago:['murcielagoF', 1], caza40k:['caza40kF', 1], centurion:['centurionF2', 1] };
 function regVariantes(b){
   const id = b.id;
   if (id === 'building') return [
@@ -28867,7 +29000,7 @@ function regVariantes(b){
   }
   if (id === 'desesperacion') return [[INF + ' · herida: se le cae la piel', ()=> cvURL(desespFrame(1, 'corre', 1), 0.85)],
                                       [INF + ' · sin brazos: a dos patas, a mordiscos', ()=> cvURL(desespFrame(2, 'corre', 1), 0.85)]];
-  if (id === 'arana') return [[VD + ' · patas de araña', ()=> regD(conMapa('infierno', ()=> alienFrame('arana', 'anda', 0)), 1.3)]];
+  if (id === 'arana') return [[VD + ' · demoníaco', ()=> regD(conMapa('ciudad', ()=> alienFrame('arana', 'anda', 0)), 1.3)]];
   if (id === 'desgarrador') return [[VD + ' · despellejado', ()=> conMapa('infierno', ()=>
     regD(desFrame('cortaAviso', 0, 'carne'), 0.9, g=> g.drawImage(desFrame('cortaAviso', 0, 'huesos'), 0, 0)))]];
   if (id === 'tripode') return [[VD + ' · ojos y pezuñas', ()=> regD(tripodeIconCv(), 1.6, regOjosTripode)]];
@@ -33644,7 +33777,7 @@ function drawAliadoMago(z){
 // Centinelas (con la figura animada de la tropa), droides, escáneres,
 // cabezones, arañas, murciélagos, cazas y trípodes como unidades normales,
 // más los meteoritos que hacen de artillería.
-const AL_TAM = { droide:[40,48,20,45], cabezon:[44,52,22,49], escaner:[40,36,20,18], arana:[150,84,75,72], bicho:[118,108,58,100],
+const AL_TAM = { droide:[40,48,20,45], cabezon:[44,56,22,53], escaner:[40,36,20,18], arana:[150,84,75,72], bicho:[118,108,58,100],
                  murcielago:[92,54,48,30], caza40k:[78,44,39,22] };
 const AL_VUELA = { escaner:1, murcielago:1, caza40k:1 };
 const alCache = new Map();
@@ -33656,7 +33789,7 @@ function alienFrame(tipo, pose, f){
   c = document.createElement('canvas'); c.width = W*hd; c.height = H*hd;
   const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
   g.scale(hd, hd); g.translate(cx, py);
-  ({ droide:dibDroide, cabezon:dibCabezon, escaner:dibEscaner, arana:dibArana, murcielago:dibMurcielago, caza40k:dibCaza2, bicho:dibBicho,
+  ({ droide:dibDroide, cabezon:dibCabezon3, escaner:dibEscaner, arana:dibArana, murcielago:dibMurcielago, caza40k:dibCaza2, bicho:dibBicho,
      medico:dibMedico, voltio:dibVoltio, machacador:dibMachacador, ave:dibAve, gravitron:dibGravitron, helicaza:dibHelicaza, acorazado:dibAcorazado })[tipo](g, pose, f);
   pixelArte(c, '#0c0a16');
   c._hd = hd;                                        // las fichas y retratos lo devuelven a su tamaño
@@ -37137,7 +37270,8 @@ function centGolpea(e){
 }
 function updateCenturionBase(e, dt, a, ang){
   e.anim = (e.anim || 0) + dt;
-  const f2 = e.hp < e.maxhp*0.5, furia = e.hp < e.maxhp*CENT_FURIA;
+  if (e.deforme && !e.roto) e.roto = true;                        // el demoníaco sale ya con la armadura de asalto
+  const f2 = e.hp < e.maxhp*0.5 || !!e.roto, furia = e.hp < e.maxhp*CENT_FURIA;
   if (f2 && !e.roto && e.fase !== 'transforma'){             // a mitad de vida: armadura de asalto
     centCorta(e); e.fase = 'transforma'; e.ft = CENT_TRANSF_T; e._transfBum = 0;
     toast('¡EL CENTURIÓN DESPLIEGA SU ARMADURA DE ASALTO!'); centDice(e, 'blindaje'); sfx('cargaM'); shake(6, 0.4);
@@ -52424,7 +52558,7 @@ function retratoJefe(tipo, def){
   else if (E.img === '@boros') src = rivalRetrato('rivalBoros');
   else if (E.img === '@cria') src = criasIconCv(esInfierno());
   else if (E.img === '@vil') src = rivalRetrato('rivalVil');
-  else { const sp = sprites[E.img]; if (sp && sp.img.complete && sp.img.naturalWidth) src = sp.img; }
+  else { const sp = sprites[def && tipo === 'centurion' ? 'centurionF2' : E.img]; if (sp && sp.img.complete && sp.img.naturalWidth) src = sp.img; }
   if (!src) return null;                                  // aún cargando: se reintenta
   if (def){
     const d = deformCv(src, true), c = document.createElement('canvas');
