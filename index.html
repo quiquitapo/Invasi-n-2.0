@@ -4073,7 +4073,7 @@ function tpierna(g, P, hx, hy, kx, ky, fx, fy, lejos, grosor){
   tpx(g, lejos ? '#1e180e' : P.bota, Math.round(fx - 2), Math.round(fy - 2), 6, 3);
   if (!lejos) tpx(g, P.botaL, Math.round(fx - 1), Math.round(fy - 2), 3, 1);
 }
-function tropaCuerpo(g, tipo, v, pose, f, aim){
+function tropaCuerpoViejo(g, tipo, v, pose, f, aim){
   const zb = pose === 'zombi';
   const P = TROPA_PAL[tipo], S = zb ? TROPA_ZOMBI : (tipo === 'centinela' || tipo === 'centElite') ? ['#4a5464', '#323a48', '#1a2028'] : TROPA_PIEL[v & 3], bigote = !!(v & 4), extra = !!(v & 8);
   const mg = tipo === 'minigun', pol = tipo === 'police';
@@ -7455,9 +7455,11 @@ for (const [k, fr] of [['civ', 8], ['civHuye', 5], ['civAgarra', 9], ['civLanza'
 function drawTropa(e, sx, dy, pose){
   // anda si se ha movido hace nada; el paso sigue la distancia recorrida
   if (e._lx === undefined){ e._lx = e.x; e._ly = e.y; e._paso = 0; e._movT = -9; }
-  const d = Math.hypot(e.x - e._lx, e.y - e._ly);
+  const d = Math.hypot(e.x - e._lx, e.y - e._ly), _ox = e._lx, _oy = e._ly;
   e._lx = e.x; e._ly = e.y;
-  if (d > 0.05 && d < 40){ e._paso += d; e._movT = gameTime; }
+  if (d > 0.05 && d < 40){ e._paso += d; e._movT = gameTime;
+    const _ux = (e.x - _ox)/d, _uy = (e.y - _oy)/d;
+    e._mdx = (e._mdx || 0)*0.8 + _ux*0.2; e._mdy = (e._mdy || 0)*0.8 + _uy*0.2; }
   let f = 0, aim = 0;
   const tiro = gameTime - (e._tiro === undefined ? -9 : e._tiro);
   if (pose === 'aim'){
@@ -7469,7 +7471,8 @@ function drawTropa(e, sx, dy, pose){
     const sa = Math.sin(ang);
     aim = sa < -0.45 ? -1 : sa > 0.45 ? 1 : 0;
   } else if (pose !== 'stun') f = Math.floor(gameTime*8) % 2;
-  pintaTropa(tropaFrame(e.type, e.var | 0, pose, f, aim), sx, dy, e.facing, e.rot);
+  const _pv = tiro < 0.35 ? pose : tropaPoseAnda(e, pose, f);
+  pintaTropa(tropaFrame(e.type, e.var | 0, _pv, f, aim), sx, dy, e.facing, e.rot);
   // fogonazo en la boca del arma
   if (pose === 'aim' && tiro < 0.07){
     const b = tropaBoca(e.type, aim);
@@ -16640,6 +16643,709 @@ function kaiFicha(pal){
   return { img, face:1 };
 }
 
+// ================= TROPA 2: POLICÍAS, MILITARES Y CENTINELAS =================
+// Diseño nuevo de las cinco tropas, sobre la misma rejilla de 40x40 (y con el
+// arma en el mismo sitio, así tropaBoca sigue valiendo). Tres vistas:
+// de perfil (apuntar, andar de lado, agarrado, lanzado, tumbado, zombi),
+// de frente (andando hacia abajo) y de espaldas (andando hacia arriba).
+//  · militar: uniforme verde oliva con camuflaje, chaleco de placas color
+//    coyote con bolsas, casco con funda y gafas, rodilleras y botas marrones.
+//  · policía: chaqueta azul marino con franja reflectante, gorra con banda a
+//    cuadros, placa dorada, cinturón con radio y la espalda rotulada.
+//  · centinela: casco-máscara negro de dos lentes cian y respirador, chaleco
+//    gris azulado sobre el uniforme oscuro, guantes, funda al muslo y un
+//    brazalete con el glifo alienígena.
+//  · élite: armadura blanca acolchada a canales, cuello negro alto, casco
+//    blanco de un solo ojo rojo, brazalete rojo y botas negras.
+function tropa2Pal(){ return tropa2Pal._p || (tropa2Pal._p = {
+  military: { uni:['#9aa65e', '#74803f', '#525c2a', '#363e1a'], camo:['#4e5726', '#8b7347', '#323a18'],
+              ch:['#cdb37e', '#a68b57', '#7a633a', '#503f22'], pant:['#86924c', '#646f37', '#454e24'],
+              bota:['#6e5538', '#957a54', '#3e2e1c'], guante:'#3b3a2c', casco:['#a4ac70', '#7c8448', '#565e30', '#383e1e'],
+              arma:['#2a2c2e', '#5a5e64', '#16181a'], mochila:['#7c8448', '#565e30', '#383e1e'] },
+  minigun:  { uni:['#9aa65e', '#74803f', '#525c2a', '#363e1a'], camo:['#4e5726', '#8b7347', '#323a18'],
+              ch:['#6e7a44', '#55602f', '#3e4720', '#2a3014'], pant:['#86924c', '#646f37', '#454e24'],
+              bota:['#6e5538', '#957a54', '#3e2e1c'], guante:'#3b3a2c', casco:['#a4ac70', '#7c8448', '#565e30', '#383e1e'],
+              arma:['#5a5a58', '#9a9a96', '#3a3a38'], mochila:['#8a8468', '#6a6452', '#44402e'] },
+  police:   { uni:['#3f62b8', '#26408a', '#192d66', '#0f1c44'], pant:['#283463', '#1b244a', '#111830'],
+              ch:['#30353f', '#22262e', '#16191e', '#0c0d10'], refl:'#d8ff42', reflO:'#9cbc2c',
+              bota:['#18181a', '#44444a', '#0a0a0c'], guante:'#18181a', gorra:['#22306a', '#172254', '#0d1434'],
+              placa:'#f4cc4a', arma:['#232427', '#55575e', '#121314'] },
+  centinela:{ uni:['#606c7c', '#475262', '#323b48', '#20262e'], pant:['#4f5a69', '#3a4452', '#262d38'],
+              ch:['#93a9c2', '#7088a2', '#526882', '#374760'], bota:['#171a1f', '#3c424c', '#0c0e12'], guante:'#1b1e24',
+              mascara:['#454b55', '#2c3139', '#181b21'], lente:'#5ff4ff', lenteC:'#e4ffff', lenteO:'#1c8aa0',
+              arma:['#1f242b', '#4c5562', '#101318'], nucleo:'#5ff4ff', banda:'#2b3240' },
+  centElite:{ uni:['#fbfcfd', '#e1e5ea', '#b6bcc4', '#7e858e'], pant:['#f0f3f6', '#d2d7dd', '#9ca3ac'],
+              ch:['#ffffff', '#e8ebef', '#c2c8cf', '#878e97'], bota:['#141418', '#3a3a42', '#08080a'], guante:'#1a1a1e',
+              cuello:'#18191c', ojo:'#ff2a2a', ojoC:'#ffd8d0', banda:'#c8161e', bandaL:'#ff5050',
+              arma:['#1b1f27', '#48525f', '#0e1016'], nucleo:'#ff9a3a' }
+}); }
+function tropa2Es(t){ return t === 'military' || t === 'minigun' || t === 'police' || t === 'centinela' || t === 'centElite'; }
+function esCent(t){ return t === 'centinela' || t === 'centElite'; }
+
+// ---- piezas comunes ----
+function t2pierna(g, Q, hx, hy, kx, ky, fx, fy, lejos, gr, tipo){
+  const w = gr || 4.4, P = Q.pant;
+  tlinea(g, lejos ? P[2] : P[1], w, hx, hy, kx, ky);
+  tlinea(g, lejos ? P[2] : P[1], w - 0.5, kx, ky, fx, fy - 2);
+  if (!lejos){
+    tlinea(g, P[0], 1.2, hx - 1, hy + 0.5, kx - 1, ky);
+    if (tipo === 'military' || tipo === 'minigun'){                     // manchas de camuflaje
+      tpx(g, Q.camo[0], Math.round((hx + kx)/2), Math.round((hy + ky)/2), 2, 1);
+      tpx(g, Q.camo[1], Math.round(kx - 1), Math.round(ky + 2), 1, 2);
+    } else if (tipo === 'centElite'){                                   // acolchado a canales
+      tlinea(g, P[2], 0.6, hx + 0.6, hy + 1, kx + 0.6, ky);
+    } else if (tipo === 'police'){
+      tlinea(g, '#3e4c8a', 0.6, hx + 1, hy + 1, kx + 1, ky);              // vivo del pantalón
+    }
+  }
+  // bota alta con suela
+  const B = Q.bota, bx = Math.round(fx - 2), by = Math.round(fy - 3);
+  tpx(g, lejos ? B[2] : B[0], bx, by, 6, 4);
+  tpx(g, lejos ? '#0a0806' : B[2], bx, by + 3, 6, 1);
+  if (!lejos) tpx(g, B[1], bx + 1, by, 3, 1);
+}
+function t2cara(g, S, hx, hy, grita, bigote, gafasSol){
+  g.fillStyle = S[2]; g.beginPath(); g.ellipse(hx, hy + 0.5, 4.8, 5.2, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = S[0]; g.beginPath(); g.ellipse(hx + 0.6, hy, 4.3, 4.7, 0, 0, Math.PI*2); g.fill();
+  tpx(g, S[1], hx - 3, hy + 1, 2, 3); tpx(g, S[1], hx - 2, hy + 4, 5, 1); tpx(g, S[2], hx - 2, hy + 1, 1, 2);
+  tpx(g, S[0], hx + 4, hy - 1, 2, 3); tpx(g, S[1], hx + 5, hy + 1, 1, 1);
+  if (grita){ tpx(g, '#ffffff', hx + 1, hy - 2, 2, 2); tpx(g, '#101010', hx + 2, hy - 1, 1, 1); tpx(g, '#3a0a06', hx + 1, hy + 1, 4, 4); tpx(g, '#c8483a', hx + 2, hy + 3, 2, 1); }
+  else { tpx(g, '#101010', hx + 2, hy - 1, 1, 2); tpx(g, S[2], hx + 1, hy - 2, 3, 1); tpx(g, S[2], hx + 1, hy + 3, 3, 1); }
+  if (bigote && !grita) tpx(g, '#3a2210', hx + 1, hy + 2, 4, 1);
+  if (gafasSol && !grita){ tpx(g, '#101014', hx + 1, hy - 1, 5, 2); tpx(g, '#5a6a8a', hx + 2, hy - 1, 1, 1); }
+}
+// casco militar de perfil, con funda, cinta y las gafas sobre la visera
+function t2cascoMil(g, Q, hx, hy, sinGafas){
+  const C = Q.casco;
+  g.fillStyle = C[3]; g.beginPath(); g.ellipse(hx - 0.5, hy - 1.4, 6.4, 5.2, 0, Math.PI, 0); g.fill();
+  tpx(g, C[3], hx - 7, hy - 2, 13, 2);
+  g.fillStyle = C[1]; g.beginPath(); g.ellipse(hx - 0.5, hy - 2.2, 5.6, 4.4, 0, Math.PI, 0); g.fill();
+  tpx(g, C[0], hx - 3, hy - 6, 4, 1); tpx(g, C[0], hx - 4, hy - 5, 2, 1);
+  for (const [a, b] of [[-2, -4], [2, -5], [-4, -3], [1, -3]]) tpx(g, Q.camo[(a + 4) % 3], hx + a, hy + b, 1, 1);
+  tpx(g, C[2], hx - 6, hy - 2, 12, 1);                                // borde
+  tpx(g, '#2a2a22', hx - 5, hy - 3, 11, 1);                           // cinta elástica
+  if (!sinGafas){ tpx(g, '#1a1a18', hx + 1, hy - 5, 5, 2); tpx(g, '#8ab4c8', hx + 2, hy - 5, 2, 1); tpx(g, '#d8f0ff', hx + 2, hy - 5, 1, 1); }
+  tpx(g, '#3a2e1a', hx - 4, hy - 1, 1, 5);                            // barboquejo
+}
+function t2gorra(g, Q, hx, hy){
+  const G = Q.gorra;
+  g.fillStyle = G[0]; g.beginPath(); g.ellipse(hx - 0.5, hy - 3.4, 5.4, 3.6, 0, Math.PI, 0); g.fill();
+  tpx(g, G[0], hx - 5, hy - 4, 11, 2);
+  for (let i = 0; i < 11; i++) tpx(g, i % 2 ? '#f2f2f2' : '#101010', hx - 5 + i, hy - 4, 1, 1);   // banda a cuadros
+  tpx(g, G[2], hx + 1, hy - 2, 8, 1); tpx(g, '#2c3c86', hx + 2, hy - 2, 5, 1);                     // visera
+  tpx(g, Q.placa, hx + 1, hy - 7, 2, 2); tpx(g, '#fff4b0', hx + 1, hy - 7, 1, 1);                  // escudo
+  tpx(g, '#4a5cb0', hx - 3, hy - 6, 4, 1);
+}
+// casco-máscara del centinela, de perfil
+function t2mascara(g, Q, hx, hy){
+  const M = Q.mascara;
+  g.fillStyle = M[2]; g.beginPath(); g.ellipse(hx, hy - 0.5, 6, 6.4, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = M[1]; g.beginPath(); g.ellipse(hx + 0.5, hy - 1, 5.2, 5.6, 0, 0, Math.PI*2); g.fill();
+  tpx(g, M[0], hx - 3, hy - 6, 5, 1); tpx(g, M[0], hx - 4, hy - 5, 2, 2);
+  // lente de cerca, redonda y encendida, con la de lejos asomando
+  tpx(g, Q.lenteO, hx + 4, hy - 3, 2, 3); tpx(g, Q.lente, hx + 5, hy - 3, 1, 2);
+  g.fillStyle = Q.lenteO; g.beginPath(); g.arc(hx + 2.2, hy - 1.6, 2.3, 0, Math.PI*2); g.fill();
+  g.fillStyle = Q.lente; g.beginPath(); g.arc(hx + 2.2, hy - 1.6, 1.6, 0, Math.PI*2); g.fill();
+  tpx(g, Q.lenteC, hx + 1, hy - 3, 1, 1);
+  // respirador: morro con filtro redondo al lado
+  tpx(g, M[2], hx + 2, hy + 1, 5, 4); tpx(g, M[0], hx + 3, hy + 2, 3, 1);
+  g.fillStyle = M[2]; g.beginPath(); g.arc(hx - 1, hy + 3, 2.2, 0, Math.PI*2); g.fill();
+  g.fillStyle = M[0]; g.beginPath(); g.arc(hx - 1, hy + 3, 1.2, 0, Math.PI*2); g.fill();
+  tpx(g, Q.uni[3], hx - 4, hy + 4, 8, 2);                              // cuello del uniforme
+}
+function t2cascoElite(g, Q, hx, hy){
+  g.fillStyle = '#7e858e'; g.beginPath(); g.ellipse(hx, hy - 0.5, 6, 6.4, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = '#f2f4f6'; g.beginPath(); g.ellipse(hx + 0.6, hy - 1, 5.2, 5.6, 0, 0, Math.PI*2); g.fill();
+  tpx(g, '#c8ced5', hx - 4, hy - 1, 2, 4); tpx(g, '#ffffff', hx - 2, hy - 6, 4, 1);
+  tpx(g, '#9aa1aa', hx - 1, hy - 5, 1, 3);                             // costura
+  g.fillStyle = '#26292f'; g.beginPath(); g.arc(hx + 3, hy - 1.6, 2.8, 0, Math.PI*2); g.fill();
+  g.fillStyle = Q.ojo; g.beginPath(); g.arc(hx + 3, hy - 1.6, 1.9, 0, Math.PI*2); g.fill();
+  tpx(g, Q.ojoC, hx + 2, hy - 3, 1, 1);
+  tpx(g, '#1a1c20', hx + 2, hy + 2, 4, 3); tpx(g, '#5e646c', hx + 3, hy + 3, 2, 1);
+  tpx(g, Q.cuello, hx - 5, hy + 3, 8, 3); tpx(g, '#3a3c42', hx - 4, hy + 3, 6, 1);      // cuello alto
+}
+// arma en la mano (girada con la puntería)
+function t2arma(g, tipo, Q, f){
+  const A = Q.arma;
+  if (tipo === 'minigun'){
+    tpx(g, '#3a3a38', -6, -2, 9, 5); tpx(g, '#2a2a28', -5, -3, 6, 1);
+    tpx(g, A[0], 2, -3, 6, 6); tpx(g, A[1], 2, -3, 6, 1); tpx(g, '#2a2a28', 3, -5, 3, 2);
+    for (let i = 0; i < 3; i++) tpx(g, (i + f) % 2 ? A[1] : '#3c3c3a', 8, -2 + i*1.6, 14, 1.2);
+    tpx(g, '#2a2a28', 21, -2.5, 2, 5.5); tpx(g, '#3c3c3a', 10, -3, 1, 7); tpx(g, '#3c3c3a', 16, -3, 1, 7);
+    tlinea(g, '#d8b43e', 1.4, -4, 3, -9, -2);
+  } else if (tipo === 'police'){
+    // escopeta corta con culata negra, corredera y linterna
+    tpx(g, A[2], -6, -1, 6, 3); tpx(g, A[0], 0, -1.5, 9, 3); tpx(g, A[1], 1, -1.5, 7, 1);
+    tpx(g, A[0], 9, -1.2, 7, 1.6); tpx(g, '#6a4a2a', 7, 0.4, 4, 1.4);   // cañón y corredera
+    tpx(g, '#d8d8d0', 13, 0.6, 2, 1);                                    // linterna
+  } else if (esCent(tipo)){
+    // fusil de pulsos: carcasa angulosa, núcleo encendido y cañón con aletas
+    tpx(g, A[2], -6, -1.5, 6, 3);
+    tpx(g, A[0], 0, -2.5, 15, 4.5); tpx(g, A[1], 1, -2.5, 13, 1);
+    tpx(g, Q.nucleo, 4, -0.5, 6, 1.5); tpx(g, '#ffffff', 5, -0.5, 2, 1);
+    tpx(g, A[0], 15, -1.2, 5, 2.2); tpx(g, A[1], 18, -2, 1, 3.6);
+    tpx(g, A[0], 3, 2, 3, 3); tpx(g, A[2], 9, 2, 4, 1.5);
+  } else {
+    // carabina moderna: culata plegable, mira, cargador recto y bocacha
+    tpx(g, A[0], -7, -1, 2, 3); tpx(g, A[0], -6, -1, 6, 1); tpx(g, A[0], -6, 1, 6, 1);
+    tpx(g, A[0], 0, -1.8, 8, 3.2); tpx(g, A[1], 1, -1.8, 6, 1);
+    tpx(g, A[2], 2, -3.5, 4, 1.6); tpx(g, '#c83a2a', 5, -3.3, 1, 1);    // mira con punto rojo
+    tpx(g, '#4a4e44', 8, -1.4, 6, 2.6); tpx(g, '#5e6456', 8, -1.4, 6, 1); // guardamanos
+    tpx(g, A[0], 14, -0.8, 6, 1.4); tpx(g, A[2], 19, -1.2, 2, 2.2);
+    tpx(g, A[0], 3, 1.4, 2, 4);                                           // cargador
+  }
+}
+
+// ---- perfil ----
+function tropaCuerpo2(g, tipo, v, pose, f, aim){
+  const Q = tropa2Pal()[tipo], zb = pose === 'zombi';
+  const S = zb ? TROPA_ZOMBI : esCent(tipo) ? [Q.guante, Q.guante, '#0a0b0e'] : TROPA_PIEL[v & 3];
+  const bigote = !!(v & 4), extra = !!(v & 8), mg = tipo === 'minigun', pol = tipo === 'police', mil = tipo === 'military' || mg;
+  const agarr = pose === 'grab' || pose === 'thrown' || zb, tumb = pose === 'tumbado', lanz = pose === 'thrown';
+  const hipY = mg ? 28 : 27, hipX = 17, suelo = 37, gr = mg ? 4.9 : 4.4;
+  const anda = !agarr && f < 4, bob = anda && (f % 2) ? -1 : 0;
+  // ---- piernas ----
+  if (agarr && !zb){
+    const k = f % 2 ? 1 : -1, ab = lanz ? 2 : 0;
+    t2pierna(g, Q, hipX - 1, hipY, hipX - 4 - k - ab, hipY + 5, hipX - 6 + k*2 - ab*2, suelo - 1 - ab, true, gr, tipo);
+    t2pierna(g, Q, hipX + 1, hipY, hipX + 4 + k + ab, hipY + 4, hipX + 6 - k*2 + ab*2, suelo - 2 - ab, false, gr, tipo);
+  } else {
+    const fase = anda ? f/4*Math.PI*2 : 0, sa = anda ? Math.sin(fase) : 0, ca = anda ? Math.cos(fase) : 0;
+    const fx = hipX + (anda ? 2 + sa*3.8 : 4), bx = hipX - (anda ? 2 + sa*3.8 : 3);
+    const fl = anda ? Math.max(0, ca)*2.6 : 0, bl = anda ? Math.max(0, -ca)*2.6 : 0;
+    t2pierna(g, Q, hipX - 1, hipY + bob, bx + 0.5, hipY + 5 - bl*0.5, bx - (tumb ? 0 : 1), suelo - bl, true, gr, tipo);
+    t2pierna(g, Q, hipX + 1, hipY + bob, fx + 2, hipY + 4 - fl*0.5, fx + (tumb ? 0 : 1), suelo - fl, false, gr, tipo);
+    if (!tumb && !pol){                                            // rodillera
+      const rx = Math.round(fx + 1.5), ry = hipY + 3 - Math.round(fl*0.5);
+      tpx(g, tipo === 'centElite' ? '#c2c8cf' : esCent(tipo) ? '#1b1e24' : Q.ch[2], rx, ry, 3, 3);
+      tpx(g, tipo === 'centElite' ? '#ffffff' : esCent(tipo) ? '#3c424c' : Q.ch[0], rx, ry, 2, 1);
+    }
+    if (esCent(tipo) && !tumb){ tpx(g, tipo === 'centElite' ? '#1b1e24' : '#16191e', hipX + 1, hipY + 1 + bob, 3, 4); }   // funda al muslo
+  }
+  g.save(); g.translate(0, bob);
+  // ---- equipo a la espalda ----
+  if (mg){
+    const M = Q.mochila;
+    g.fillStyle = M[2]; g.beginPath(); g.ellipse(9, 19, 8.5, 11, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = M[1]; g.beginPath(); g.ellipse(8.5, 18, 7.5, 10, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = M[0]; g.beginPath(); g.ellipse(6.5, 14, 3.8, 4.5, -0.4, 0, Math.PI*2); g.fill();
+    tpx(g, M[2], 2, 20, 14, 1); tpx(g, M[2], 3, 24, 12, 1); tpx(g, M[2], 8, 9, 1, 19);
+    for (const [x, y] of [[4, 16], [12, 16], [5, 26], [12, 26]]) tpx(g, '#b0a888', x, y, 1, 1);
+    tpx(g, '#d8b43e', 6, 7, 2, 2); tpx(g, '#d8b43e', 11, 8, 2, 2);
+  } else if (tipo === 'centinela'){
+    tpx(g, '#20262e', 7, 17, 6, 10); tpx(g, '#3e4a5a', 8, 18, 4, 3); tpx(g, Q.nucleo, 9, 22, 2, 3); tpx(g, '#ffffff', 9, 22, 1, 1);
+  } else if (tipo === 'centElite'){
+    tpx(g, '#8a9099', 7, 17, 6, 10); tpx(g, '#d2d7dd', 8, 18, 4, 3); tpx(g, Q.nucleo, 9, 22, 2, 3);
+  } else if (mil){
+    const M = Q.mochila;
+    tpx(g, M[1], 8, 17, 6, 10); tpx(g, M[2], 8, 26, 6, 1); tpx(g, M[0], 9, 18, 3, 2); tpx(g, M[2], 9, 21, 4, 1);
+    tpx(g, '#6a5a3a', 7, 15, 8, 3); tpx(g, '#4a3e26', 7, 17, 8, 1); tpx(g, '#8e7c52', 8, 15, 4, 1);     // saco de dormir
+  } else {
+    tpx(g, '#1e1e20', 9, 18, 4, 7); tpx(g, '#3a3a3e', 10, 19, 2, 2); tpx(g, '#1e1e20', 10, 12, 1, 6); tpx(g, '#c83a2a', 10, 12, 1, 1);
+  }
+  // ---- brazo lejano ----
+  const brazo = Q.uni;
+  if (zb){
+    tlinea(g, brazo[2], 3.4, 15, 19, 27, 18 + (f % 2));
+    g.fillStyle = S[1]; g.beginPath(); g.arc(28, 18 + (f % 2), 1.9, 0, Math.PI*2); g.fill();
+  } else if (agarr){
+    const up = (f % 2)*2;
+    tlinea(g, brazo[2], 3.4, 15, 19, 11 - (lanz ? 2 : 0), 12 - up + (lanz ? 4 : 0));
+    g.fillStyle = S[1]; g.beginPath(); g.arc(10.5 - (lanz ? 2 : 0), 11 - up + (lanz ? 4 : 0), 1.9, 0, Math.PI*2); g.fill();
+  } else if (tumb){
+    tlinea(g, brazo[2], 3.2, 15, 19, 14, 26);
+  }
+  // ---- torso: uniforme y, encima, el chaleco ----
+  const tw = mg ? 12 : 10, tx = mg ? 11 : 12, U = Q.uni, C = Q.ch;
+  g.fillStyle = U[1];
+  g.beginPath(); g.moveTo(tx, 16.5); g.lineTo(tx + tw, 16.5); g.lineTo(tx + tw + 1, hipY); g.lineTo(tx - 1, hipY); g.closePath(); g.fill();
+  tpx(g, U[2], tx - 1, 18, 2, hipY - 18);
+  // chaleco: un poco más corto, con el borde en sombra
+  g.fillStyle = C[1];
+  g.beginPath(); g.moveTo(tx + 1, 17.5); g.lineTo(tx + tw, 17.5); g.lineTo(tx + tw + 0.5, hipY - 2.5); g.lineTo(tx, hipY - 2.5); g.closePath(); g.fill();
+  tpx(g, C[2], tx, 18, 2, hipY - 21); tpx(g, C[0], tx + 3, 18, tw - 4, 1); tpx(g, C[0], tx + tw - 2, 19, 1, 4);
+  tpx(g, C[3], tx + 1, hipY - 3, tw - 1, 1);
+  if (mil){
+    for (let k = 0; k < 3; k++){ tpx(g, C[2], tx + 2 + k*3, 21, 2, 3); tpx(g, C[0], tx + 2 + k*3, 21, 2, 1); }   // bolsas de cargadores
+    tpx(g, '#2a2a22', tx + 1, 18, 1, 6);                                 // radio al hombro
+    tpx(g, U[0], tx + tw - 1, 17, 2, 2);                                 // hombro
+  } else if (pol){
+    tpx(g, Q.refl, tx + 1, 21, tw, 1); tpx(g, Q.reflO, tx + 1, 22, tw, 1);   // franja reflectante
+    tpx(g, Q.placa, tx + 6, 18, 2, 2); tpx(g, '#fff4b0', tx + 6, 18, 1, 1);  // placa
+    tpx(g, '#0c0c0e', tx + 1, 18, 2, 2); tpx(g, '#c83a2a', tx + 2, 18, 1, 1); // radio de hombro
+    tpx(g, U[0], tx + tw - 2, 17, 2, 4);                                 // manga de la camisa
+  } else if (tipo === 'centinela'){
+    tpx(g, C[3], tx + 4, 18, 1, hipY - 21); tpx(g, '#1b1e24', tx + 6, 20, 3, 2); tpx(g, '#e8a020', tx + 6, 20, 1, 1);   // cierre y luz
+    tpx(g, Q.uni[0], tx + 2, 23, 3, 1);
+  } else {
+    for (let k = 0; k < 3; k++) tpx(g, C[2], tx + 2, 19 + k*2, tw - 3, 1);   // canales del acolchado
+    tpx(g, '#e8a020', tx + 6, 18, 3, 1); tpx(g, '#1a1a1e', tx + 6, 19, 3, 1);  // insignia
+  }
+  // cinturón
+  tpx(g, pol ? '#101012' : esCent(tipo) ? '#16191e' : '#3e3420', tx - 1, hipY - 2, tw + 2, 2);
+  tpx(g, pol ? '#d0d0d0' : esCent(tipo) ? Q.nucleo || '#7fe8ff' : '#b89a4a', tx + tw - 3, hipY - 2, 2, 2);
+  if (pol){ tpx(g, '#1a1a1a', tx - 1, hipY - 1, 3, 4); tpx(g, '#2a2a2e', tx + 3, hipY - 2, 2, 3); }
+  else if (mil){ tpx(g, C[2], tx + 1, hipY - 3, 3, 3); tpx(g, C[1], tx + 1, hipY - 3, 3, 1); }
+  // ---- cabeza ----
+  const hx = 18, hy = mg ? 12 : 11;
+  if (tipo === 'centinela') t2mascara(g, Q, hx, hy);
+  else if (tipo === 'centElite') t2cascoElite(g, Q, hx, hy);
+  else {
+    t2cara(g, S, hx, hy, agarr && !zb, bigote, extra && pol);
+    if (pol) t2gorra(g, Q, hx, hy); else t2cascoMil(g, Q, hx, hy, extra);
+  }
+  // ---- brazo cercano y arma ----
+  const manga = (x0, y0, x1, y1, w)=>{ tlinea(g, U[1], w || 3.8, x0, y0, x1, y1); tlinea(g, U[0], 1.1, x0, y0 - 1, x1 - 1, y1 - 1); };
+  const banda = ()=>{
+    if (tipo === 'centElite'){ g.fillStyle = Q.banda; g.beginPath(); g.arc(19.6, 19.4, 2.3, 0, Math.PI*2); g.fill(); tpx(g, Q.bandaL, 19, 17.6, 1, 1); }
+    else if (tipo === 'centinela'){ g.fillStyle = Q.banda; g.beginPath(); g.arc(19.6, 19.4, 2.2, 0, Math.PI*2); g.fill(); tpx(g, Q.lente, 19, 18.6, 2, 1); tpx(g, Q.lente, 19.5, 19.6, 1, 1); }
+    else if (mil){ tpx(g, '#6a7a8a', 19, 18, 2, 2); }                   // parche de la bandera
+  };
+  if (zb){
+    manga(18, 19, 29, 19 + ((f + 1) % 2), 3.6);
+    g.fillStyle = S[0]; g.beginPath(); g.arc(30, 19 + ((f + 1) % 2), 1.9, 0, Math.PI*2); g.fill();
+    tpx(g, '#5a1010', 13, 22, 2, 2); tpx(g, '#5a1010', 19, 25, 2, 1);
+    g.restore(); return;
+  }
+  if (agarr){
+    const up = ((f + 1) % 2)*2, lx = lanz ? 3 : 0;
+    manga(18, 19, 23 + lx, 12 - up + (lanz ? 4 : 0), 3.6);
+    const mx = 23.5 + lx, my = 11 - up + (lanz ? 4 : 0);
+    g.fillStyle = S[0]; g.beginPath(); g.arc(mx, my, 1.9, 0, Math.PI*2); g.fill();
+    tpx(g, S[1], mx - 1, my - 3, 1, 2); tpx(g, S[1], mx + 1, my - 2, 1, 2);
+    banda(); g.restore(); return;
+  }
+  if (tumb){
+    manga(17, 19, 19, 26, 3.4);
+    g.fillStyle = S[0]; g.beginPath(); g.arc(19.5, 27, 1.6, 0, Math.PI*2); g.fill();
+    g.restore(); return;
+  }
+  const ang = aim*0.42, gx = 18, gy = mg ? 24 : 21;
+  const armaMano = mg && (v & 16);
+  if (armaMano){
+    const fx = gx - 1 + Math.cos(ang + 0.08)*-3, fy = gy + 4 + Math.sin(ang + 0.08)*-3;
+    tlinea(g, '#5a2018', 4.2, 16, 19, fx, fy);
+    g.save(); g.translate(gx - 1, gy + 4); g.rotate(ang + 0.08);
+    tpx(g, '#5a2018', -4, -2, 6, 4); tpx(g, Q.arma[0], 2, -2, 5, 4);
+    for (let i = 0; i < 3; i++) tpx(g, (i + f) % 2 ? Q.arma[1] : '#3c3c3a', 7, -1.6 + i*1.3, 11, 1);
+    tpx(g, '#2a2a28', 17, -2, 2, 4.5);
+    g.restore();
+  }
+  g.save(); g.translate(gx, gy); g.rotate(ang); t2arma(g, tipo, Q, f); g.restore();
+  const rot = (x, y)=> [gx + x*Math.cos(ang) - y*Math.sin(ang), gy + x*Math.sin(ang) + y*Math.cos(ang)];
+  if (armaMano){
+    const rB = rot(-2, 0);
+    tlinea(g, '#8a3a30', 4.8, 19, 19, rB[0], rB[1]); tlinea(g, '#c8685a', 1, 19, 18, rB[0] - 1, rB[1] - 1);
+    g.fillStyle = '#5a2018'; g.beginPath(); g.arc(rB[0], rB[1], 2.8, 0, Math.PI*2); g.fill();
+    g.restore(); return;
+  }
+  const mA = rot(mg ? 1 : 0, 1), mB = rot(mg ? 6 : 9, 1);
+  tlinea(g, U[2], 3.4, 16, 19, mA[0], mA[1]);
+  const guante = esCent(tipo) || mil ? (Q.guante) : S[1];
+  g.fillStyle = guante; g.beginPath(); g.arc(mA[0], mA[1], 1.7, 0, Math.PI*2); g.fill();
+  manga(19, 19, mB[0] - 1, mB[1]);
+  banda();
+  g.fillStyle = esCent(tipo) || mil ? Q.guante : S[0]; g.beginPath(); g.arc(mB[0], mB[1], 1.9, 0, Math.PI*2); g.fill();
+  if (!esCent(tipo) && !mil) tpx(g, S[1], Math.round(mB[0]) - 1, Math.round(mB[1]) + 1, 2, 1);
+  g.restore();
+}
+
+// ---- de frente y de espaldas (andando hacia abajo / hacia arriba) ----
+function tropaVista(g, tipo, v, frente, f){
+  const Q = tropa2Pal()[tipo], U = Q.uni, C = Q.ch, P = Q.pant;
+  const S = esCent(tipo) ? [Q.guante, Q.guante, '#0a0b0e'] : TROPA_PIEL[v & 3];
+  const mg = tipo === 'minigun', pol = tipo === 'police', mil = tipo === 'military' || mg;
+  const fase = f/4*Math.PI*2, sa = Math.sin(fase), bob = f % 2 ? -1 : 0;
+  const cx = 18, hipY = 27, suelo = 37;
+  // ---- piernas: una se acerca (baja y engorda) y la otra se aleja ----
+  const pierna = (lado, k)=>{
+    const x = cx + lado*2.6, sube = Math.max(0, k)*2.2, cerca = frente ? k : -k;
+    const fy = suelo - sube + (cerca > 0 ? 0.6 : 0), w = 4.6 + cerca*0.5;
+    tlinea(g, cerca < 0 ? P[2] : P[1], w, x, hipY + bob, x + lado*0.3, fy - 2);
+    if (cerca >= 0) tlinea(g, P[0], 1, x - lado*1.2, hipY + 1 + bob, x - lado*1.2, fy - 4);
+    if (mil && cerca >= 0) tpx(g, Q.camo[0], Math.round(x - 1), Math.round(hipY + 4), 2, 1);
+    if (tipo === 'centElite') tlinea(g, P[2], 0.6, x, hipY + 1 + bob, x, fy - 4);
+    // rodillera
+    if (!pol){ const ry = Math.round((hipY + fy)/2 - 1); tpx(g, tipo === 'centElite' ? '#c2c8cf' : esCent(tipo) ? '#1b1e24' : C[2], Math.round(x - 1.5), ry, 3, 2); }
+    const B = Q.bota, bx = Math.round(x - 2.5), by = Math.round(fy - 3);
+    tpx(g, cerca < 0 ? B[2] : B[0], bx, by, 5, 4); tpx(g, '#0a0806', bx, by + 3, 5, 1);
+    if (frente && cerca >= 0) tpx(g, B[1], bx + 1, by + 1, 3, 1);
+  };
+  // la de atrás primero
+  if (sa*(frente ? 1 : -1) > 0){ pierna(-1, -sa); pierna(1, sa); } else { pierna(1, sa); pierna(-1, -sa); }
+  g.save(); g.translate(0, bob);
+  const tw = mg ? 14 : 12, tx = cx - tw/2;
+  // ---- de espaldas: el equipo va encima del torso; de frente asoma por los lados ----
+  const equipo = ()=>{
+    if (mg){
+      const M = Q.mochila;
+      g.fillStyle = M[2]; g.beginPath(); g.ellipse(cx, 20, 9, 9.5, 0, 0, Math.PI*2); g.fill();
+      g.fillStyle = M[1]; g.beginPath(); g.ellipse(cx, 19.5, 8, 8.5, 0, 0, Math.PI*2); g.fill();
+      g.fillStyle = M[0]; g.beginPath(); g.ellipse(cx - 3, 16, 3, 3, 0, 0, Math.PI*2); g.fill();
+      tpx(g, M[2], cx - 8, 20, 16, 1); tpx(g, M[2], cx, 11, 1, 17);
+      for (const [x, y] of [[-6, 15], [5, 15], [-6, 24], [5, 24]]) tpx(g, '#b0a888', cx + x, y, 1, 1);
+    } else if (mil){
+      const M = Q.mochila;
+      tpx(g, M[1], cx - 5, 17, 10, 10); tpx(g, M[2], cx - 5, 26, 10, 1); tpx(g, M[0], cx - 4, 18, 8, 1);
+      tpx(g, M[2], cx - 3, 21, 6, 3); tpx(g, M[1], cx - 3, 21, 6, 1);                 // bolsillo
+      tpx(g, '#6a5a3a', cx - 6, 15, 12, 3); tpx(g, '#4a3e26', cx - 6, 17, 12, 1); tpx(g, '#8e7c52', cx - 5, 15, 8, 1);
+      tpx(g, '#3e3420', cx - 3, 15, 1, 3); tpx(g, '#3e3420', cx + 2, 15, 1, 3);       // correas
+    } else if (pol){
+      tpx(g, C[1], tx + 1, 18, tw - 2, 7);
+      tpx(g, '#f2f2f2', tx + 2, 19, tw - 4, 2);                                       // POLICÍA
+      for (let i = 0; i < tw - 5; i += 2) tpx(g, '#22262e', tx + 3 + i, 19.5, 1, 1);
+      tpx(g, Q.refl, tx, 22, tw, 1); tpx(g, Q.reflO, tx, 23, tw, 1);
+      tpx(g, '#1e1e20', cx + 3, 17, 3, 5); tpx(g, '#1e1e20', cx + 4, 12, 1, 5); tpx(g, '#c83a2a', cx + 4, 12, 1, 1);   // radio y antena
+    } else {
+      const el = tipo === 'centElite';
+      tpx(g, el ? '#8a9099' : '#20262e', cx - 4, 17, 8, 9); tpx(g, el ? '#d2d7dd' : '#3e4a5a', cx - 3, 18, 6, 3);
+      tpx(g, Q.nucleo, cx - 1, 22, 2, 3); tpx(g, '#ffffff', cx - 1, 22, 1, 1);
+      tpx(g, el ? '#5e646c' : '#16191e', cx - 4, 25, 8, 1);
+    }
+  };
+  // ---- brazos (de espaldas se balancean) ----
+  const brazo = (lado, cerca)=>{
+    const sx = cx + lado*(tw/2 + 0.5), sy = 18;
+    const hx = frente ? cx + lado*3 : sx + lado*0.5 + (lado < 0 ? sa : -sa)*1.2, hy = frente ? 24 - (lado > 0 ? 3 : 0) : 25;
+    tlinea(g, cerca ? U[1] : U[2], 3.6, sx, sy, hx, hy);
+    if (cerca) tlinea(g, U[0], 1, sx - lado*0.8, sy, hx - lado*0.8, hy - 1);
+    if (lado > 0 && tipo === 'centElite'){ tpx(g, Q.banda, Math.round(sx - 1), 19, 3, 2); tpx(g, Q.bandaL, Math.round(sx - 1), 19, 1, 1); }
+    if (lado > 0 && tipo === 'centinela'){ tpx(g, Q.banda, Math.round(sx - 1), 19, 3, 2); tpx(g, Q.lente, Math.round(sx), 19, 1, 1); }
+    const gl = esCent(tipo) || mil ? Q.guante : S[0];
+    g.fillStyle = gl; g.beginPath(); g.arc(hx, hy, 1.8, 0, Math.PI*2); g.fill();
+  };
+  if (!frente){ brazo(-1, true); brazo(1, true); }
+  // ---- torso ----
+  g.fillStyle = U[1];
+  g.beginPath(); g.moveTo(tx, 16.5); g.lineTo(tx + tw, 16.5); g.lineTo(tx + tw + 0.5, hipY); g.lineTo(tx - 0.5, hipY); g.closePath(); g.fill();
+  tpx(g, U[2], tx - 0.5, 18, 1.5, hipY - 18); tpx(g, U[2], tx + tw - 1, 18, 1.5, hipY - 18);
+  if (frente){
+    // chaleco por delante
+    g.fillStyle = C[1];
+    g.beginPath(); g.moveTo(tx + 1, 17.5); g.lineTo(tx + tw - 1, 17.5); g.lineTo(tx + tw - 1, hipY - 2.5); g.lineTo(tx + 1, hipY - 2.5); g.closePath(); g.fill();
+    tpx(g, C[0], tx + 2, 18, tw - 4, 1); tpx(g, C[2], tx + 1, hipY - 3, tw - 2, 1); tpx(g, C[2], cx - 0.5, 18, 1, hipY - 21);
+    if (mil){ for (let k = 0; k < 4; k++){ tpx(g, C[2], tx + 2 + k*(tw - 4)/4, 21, 2, 3); tpx(g, C[0], tx + 2 + k*(tw - 4)/4, 21, 2, 1); } tpx(g, '#6a7a8a', tx + 2, 18, 2, 2); }
+    else if (pol){ tpx(g, Q.refl, tx + 1, 22, tw - 2, 1); tpx(g, Q.reflO, tx + 1, 23, tw - 2, 1); tpx(g, Q.placa, tx + 3, 19, 2, 2); tpx(g, '#fff4b0', tx + 3, 19, 1, 1); tpx(g, '#0c0c0e', tx + tw - 4, 18, 2, 2); tpx(g, U[0], cx - 1, 17, 2, 2); tpx(g, '#101014', cx - 0.5, 18, 1, 3); }
+    else if (tipo === 'centinela'){ tpx(g, '#1b1e24', cx - 2, 20, 4, 2); tpx(g, '#e8a020', cx - 2, 20, 1, 1); tpx(g, C[3], tx + 2, 23, tw - 4, 1); }
+    else { for (let k = 0; k < 3; k++) tpx(g, C[2], tx + 2, 19 + k*2, tw - 4, 1); tpx(g, '#e8a020', tx + 3, 18, 3, 1); }
+  } else equipo();
+  // cinturón
+  tpx(g, pol ? '#101012' : esCent(tipo) ? '#16191e' : '#3e3420', tx - 0.5, hipY - 2, tw + 1, 2);
+  if (frente) tpx(g, pol ? '#d0d0d0' : esCent(tipo) ? (Q.nucleo || '#7fe8ff') : '#b89a4a', cx - 1, hipY - 2, 2, 2);
+  if (pol){ tpx(g, '#1a1a1a', tx - 0.5, hipY - 1, 3, 3); tpx(g, '#1a1a1a', tx + tw - 2.5, hipY - 1, 3, 3); }
+  // ---- cabeza ----
+  const hy = mg ? 12 : 11;
+  if (tipo === 'centinela'){
+    const M = Q.mascara;
+    g.fillStyle = M[2]; g.beginPath(); g.ellipse(cx, hy - 0.5, 6, 6.4, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = M[1]; g.beginPath(); g.ellipse(cx, hy - 1, 5.2, 5.6, 0, 0, Math.PI*2); g.fill();
+    tpx(g, M[0], cx - 3, hy - 6, 4, 1);
+    if (frente){
+      for (const lx of [-2.4, 2.4]){
+        g.fillStyle = Q.lenteO; g.beginPath(); g.arc(cx + lx, hy - 1.6, 2.2, 0, Math.PI*2); g.fill();
+        g.fillStyle = Q.lente; g.beginPath(); g.arc(cx + lx, hy - 1.6, 1.5, 0, Math.PI*2); g.fill();
+        tpx(g, Q.lenteC, Math.round(cx + lx - 1), hy - 3, 1, 1);
+      }
+      tpx(g, M[2], cx - 2, hy + 1, 4, 4); tpx(g, M[0], cx - 1, hy + 2, 2, 2);                       // respirador
+      g.fillStyle = M[2]; g.beginPath(); g.arc(cx + 3.6, hy + 3, 1.8, 0, Math.PI*2); g.fill();   // filtro
+      tpx(g, M[0], cx + 3, hy + 2, 1, 1);
+    } else {
+      tpx(g, M[2], cx - 5, hy - 1, 10, 1); tpx(g, '#16191e', cx - 1, hy - 5, 2, 9);               // correas
+      g.fillStyle = M[2]; g.beginPath(); g.arc(cx - 3.6, hy + 3, 1.8, 0, Math.PI*2); g.fill();
+    }
+    tpx(g, U[3], cx - 4, hy + 4, 8, 2);
+  } else if (tipo === 'centElite'){
+    g.fillStyle = '#7e858e'; g.beginPath(); g.ellipse(cx, hy - 0.5, 6, 6.4, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#f2f4f6'; g.beginPath(); g.ellipse(cx, hy - 1, 5.2, 5.6, 0, 0, Math.PI*2); g.fill();
+    tpx(g, '#ffffff', cx - 2, hy - 6, 4, 1); tpx(g, '#c8ced5', cx + 3, hy - 2, 2, 4);
+    if (frente){
+      g.fillStyle = '#26292f'; g.beginPath(); g.arc(cx, hy - 1.6, 2.8, 0, Math.PI*2); g.fill();
+      g.fillStyle = Q.ojo; g.beginPath(); g.arc(cx, hy - 1.6, 1.9, 0, Math.PI*2); g.fill();
+      tpx(g, Q.ojoC, cx - 1, hy - 3, 1, 1);
+      tpx(g, '#1a1c20', cx - 2, hy + 2, 4, 3); tpx(g, '#5e646c', cx - 1, hy + 3, 2, 1);
+    } else tpx(g, '#9aa1aa', cx - 0.5, hy - 6, 1, 7);
+    tpx(g, Q.cuello, cx - 5, hy + 3, 10, 3); tpx(g, '#3a3c42', cx - 4, hy + 3, 8, 1);
+  } else {
+    // cara (de frente) o nuca (de espaldas)
+    g.fillStyle = S[2]; g.beginPath(); g.ellipse(cx, hy + 0.5, 4.6, 5.2, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = S[0]; g.beginPath(); g.ellipse(cx, hy, 4.1, 4.7, 0, 0, Math.PI*2); g.fill();
+    if (frente){
+      tpx(g, '#101010', cx - 2, hy - 1, 1, 2); tpx(g, '#101010', cx + 1, hy - 1, 1, 2);
+      tpx(g, S[2], cx - 3, hy - 2, 2, 1); tpx(g, S[2], cx + 1, hy - 2, 2, 1);
+      tpx(g, S[1], cx - 0.5, hy, 1, 2); tpx(g, S[2], cx - 1, hy + 3, 2, 1);
+      if (v & 4) tpx(g, '#3a2210', cx - 2, hy + 2, 4, 1);
+      if ((v & 8) && pol){ tpx(g, '#101014', cx - 3, hy - 1, 6, 2); tpx(g, '#5a6a8a', cx - 2, hy - 1, 1, 1); }
+    } else {
+      tpx(g, S[1], cx - 3, hy + 1, 6, 3);
+      tpx(g, pol ? '#2a1a10' : S[2], cx - 3, hy - 1, 6, 2);           // pelo corto bajo la gorra
+    }
+    tpx(g, S[2], cx - 5, hy, 1, 2); tpx(g, S[2], cx + 4, hy, 1, 2);    // orejas
+    if (pol){
+      const G = Q.gorra;
+      g.fillStyle = G[0]; g.beginPath(); g.ellipse(cx, hy - 3.4, 5.4, 3.8, 0, Math.PI, 0); g.fill();
+      for (let i = 0; i < 11; i++) tpx(g, i % 2 ? '#f2f2f2' : '#101010', cx - 5.5 + i, hy - 4, 1, 1);
+      if (frente){ tpx(g, G[2], cx - 4, hy - 3, 8, 1); tpx(g, Q.placa, cx - 1, hy - 7, 2, 2); tpx(g, '#fff4b0', cx - 1, hy - 7, 1, 1); }
+      tpx(g, '#4a5cb0', cx - 3, hy - 6, 3, 1);
+    } else {
+      const K = Q.casco;
+      g.fillStyle = K[3]; g.beginPath(); g.ellipse(cx, hy - 1.4, 6.4, 5.4, 0, Math.PI, 0); g.fill();
+      tpx(g, K[3], cx - 6.5, hy - 2, 13, 2);
+      g.fillStyle = K[1]; g.beginPath(); g.ellipse(cx, hy - 2.2, 5.6, 4.6, 0, Math.PI, 0); g.fill();
+      tpx(g, K[0], cx - 3, hy - 6, 4, 1);
+      for (const [a, b] of [[-3, -4], [2, -5], [3, -3], [-1, -3]]) tpx(g, Q.camo[(a + 6) % 3], cx + a, hy + b, 1, 1);
+      tpx(g, K[2], cx - 6, hy - 2, 12, 1); tpx(g, '#2a2a22', cx - 5.5, hy - 3, 11, 1);
+      if (frente && !(v & 8)){ tpx(g, '#1a1a18', cx - 4, hy - 5, 8, 2); tpx(g, '#8ab4c8', cx - 3, hy - 5, 2, 1); tpx(g, '#8ab4c8', cx + 1, hy - 5, 2, 1); tpx(g, '#d8f0ff', cx - 3, hy - 5, 1, 1); }
+      if (frente){ tpx(g, '#3a2e1a', cx - 5, hy - 1, 1, 5); tpx(g, '#3a2e1a', cx + 4, hy - 1, 1, 5); }
+    }
+  }
+  // ---- de frente: brazos y el arma cruzada sobre el pecho ----
+  if (frente){
+    brazo(-1, false);
+    const A = Q.arma;
+    g.save(); g.translate(cx, 22.5); g.rotate(mg ? 0.12 : -0.5);
+    if (mg){
+      tpx(g, A[0], -5, -3, 10, 6); tpx(g, A[1], -5, -3, 10, 1);
+      for (let i = 0; i < 3; i++) tpx(g, (i + f) % 2 ? A[1] : '#3c3c3a', -2 + i*1.6, 3, 1.2, 8);
+      tlinea(g, '#d8b43e', 1.4, -5, 0, -9, -4);
+    } else {
+      tpx(g, A[0], -9, -1.5, 18, 3); tpx(g, A[1], -8, -1.5, 15, 1);
+      if (esCent(tipo)) tpx(g, Q.nucleo, -3, -0.5, 6, 1.2);
+      if (tipo === 'military') tpx(g, A[2], -2, -3, 4, 1.5);
+      tpx(g, A[0], -2, 1.5, 2, 3);
+      tpx(g, A[0], 9, -1, 4, 1.6);
+    }
+    g.restore();
+    brazo(1, true);
+  } else {
+    // de espaldas asoman el cañón y la culata a los lados
+    const A = Q.arma;
+    tpx(g, A[0], cx + tw/2 + 1, 13, 1.6, 5); tpx(g, A[1], cx + tw/2 + 1, 13, 1, 2);
+    tpx(g, A[0], cx - tw/2 - 2, 23, 2, 3);
+  }
+  g.restore();
+}
+
+// ---- lo que usa el juego ----
+function tropaCuerpo(g, tipo, v, pose, f, aim){
+  if (!tropa2Es(tipo)) return tropaCuerpoViejo(g, tipo, v, pose, f, aim);
+  if (pose === 'frente' || pose === 'espalda') return tropaVista(g, tipo, v, pose === 'frente', f);
+  return tropaCuerpo2(g, tipo, v, pose, f, aim);
+}
+// Con qué vista anda: de lado, o de frente/de espaldas si va sobre todo en vertical.
+function tropaPoseAnda(e, pose, f){
+  if (pose !== 'aim' || f >= 4 || !tropa2Es(e.type) || e.rot) return pose;
+  const dx = e._mdx || 0, dy = e._mdy || 0;
+  if (Math.abs(dy) > Math.abs(dx)*1.25) return dy > 0 ? 'frente' : 'espalda';
+  return pose;
+}
+
+// ================= RECONOCIMIENTO ALIEN: PORTALES DE COLORES EN EL CIELO =================
+// El evento de la flota (antes «Refuerzos») ahora abre portales de colores
+// flotando en el cielo. Cada unidad baja de uno en su haz de luz, y mientras
+// la flota siga en pie los portales bañan la zona de focos que barren el suelo,
+// luces que laten con la música y confeti: casi una fiesta. Al caer el último
+// alien, los portales se cierran.
+var RECON_COLS = ['#ff3ad8', '#39f0ff', '#9dff3a', '#ffae2a', '#a65bff', '#ff4a6a', '#3a8cff'];
+var RECON_ALTO = 150;         // a qué altura flotan sobre su punto del suelo
+var RECON_N = 4;
+var reconP = null;              // { ps:[{x, y, col, col2, k, cierra, ph, sw}], t, cierra }
+function reconRgba(hex, a){ const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+function reconSitio(cx, cy, dmin, dmax){
+  const M = 70;
+  for (let i = 0; i < 18; i++){
+    const a = rand(0, Math.PI*2), d = rand(dmin, dmax);
+    const x = cx + Math.cos(a)*d, y = cy + Math.sin(a)*d;
+    if (x < M || x > WORLD_W - M || y < M + 40 || y > WORLD_H - M) continue;
+    if (dentroDeEdificio(x, y, 26)) continue;
+    if (reconP && reconP.ps.some(p => !p.cierra && Math.hypot(p.x - x, p.y - y) < 150)) continue;
+    return { x, y };
+  }
+  return edgeSpawnPos(dmin, dmax, false);
+}
+function reconNuevo(cx, cy, dmin, dmax, i){
+  const p = reconSitio(cx, cy, dmin, dmax), c = Math.floor(rand(0, RECON_COLS.length));
+  return { x:p.x, y:p.y, col:RECON_COLS[(c + i*2) % RECON_COLS.length], col2:RECON_COLS[(c + i*2 + 3) % RECON_COLS.length],
+           k:0, cierra:0, ph:rand(0, 6.3), sw:rand(0.7, 1.3), hue:rand(0, 360) };
+}
+// Se abren alrededor del jugador (o, en el VS, del punto de la invasión).
+function reconAbre(R){
+  const cx = R.vs ? R.x : player.x, cy = R.vs ? R.y : player.y;
+  reconP = { ps:[], t:0, cierra:false };
+  for (let i = 0; i < RECON_N; i++) reconP.ps.push(reconNuevo(cx, cy, R.vs ? 110 : 280, R.vs ? 230 : 440, i));
+  sfx('ulla');
+}
+// El portal del que baja la siguiente unidad: el más cercano al jugador; si
+// se ha alejado de todos, el más lejano se cierra y se abre otro cerca.
+function reconPortal(R){
+  if (!reconP || reconP.cierra) reconAbre(R);
+  const cx = R.vs ? R.x : player.x, cy = R.vs ? R.y : player.y;
+  const vivos = reconP.ps.filter(p => !p.cierra);
+  let mejor = null, dm = 1e9, peor = null, dp = -1;
+  for (const p of vivos){
+    const d = Math.hypot(p.x - cx, p.y - cy);
+    if (d < dm && d > 120){ dm = d; mejor = p; }
+    if (d > dp){ dp = d; peor = p; }
+  }
+  if (!mejor || dm > 680){
+    if (peor) peor.cierra = 0.001;
+    mejor = reconNuevo(cx, cy, R.vs ? 110 : 300, R.vs ? 230 : 460, reconP.ps.length);
+    reconP.ps.push(mejor);
+  } else if (Math.random() < 0.45 && vivos.length > 1){
+    // reparte: a veces sale de otro portal cercano
+    const otros = vivos.filter(p => p !== mejor && Math.hypot(p.x - cx, p.y - cy) < 680);
+    if (otros.length) mejor = otros[Math.floor(rand(0, otros.length))];
+  }
+  mejor.pulso = 1;
+  return mejor;
+}
+function reconCierra(){
+  if (!reconP) return;
+  reconP.cierra = true;
+  for (const p of reconP.ps) if (!p.cierra) p.cierra = 0.001;
+  sfx('whoosh');
+}
+function updateRecon(dt){
+  if (!reconP) return;
+  reconP.t += dt;
+  for (let i = reconP.ps.length - 1; i >= 0; i--){
+    const p = reconP.ps[i];
+    p.ph += dt;
+    if (p.pulso > 0) p.pulso = Math.max(0, p.pulso - dt*1.6);
+    if (p.cierra){
+      p.cierra += dt;
+      if (p.cierra > 0.55 && !p.boom){                 // se cierra de golpe: destello y chispas
+        p.boom = 1; shake(5, 0.2);
+        addParticles(p.x, p.y - RECON_ALTO, p.col, 22, 260); addParticles(p.x, p.y - RECON_ALTO, '#ffffff', 10, 180);
+      }
+      if (p.cierra > 1.1) reconP.ps.splice(i, 1);
+    } else p.k = Math.min(1, p.k + dt*1.4);
+  }
+  if (reconP.cierra && !reconP.ps.length) reconP = null;
+}
+function reconAbierto(p){
+  const e = p.k*p.k*(3 - 2*p.k);
+  if (!p.cierra) return e;
+  return p.cierra < 0.55 ? e*(1 + Math.sin(p.cierra/0.55*Math.PI)*0.25) : e*Math.max(0, 1 - (p.cierra - 0.55)/0.25);
+}
+// ---- en el suelo: charcos de luz y los focos que barren ----
+function drawReconSuelo(){
+  if (!reconP) return;
+  const beat = nivelMusica(), t = gameTime;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const p of reconP.ps){
+    const a = reconAbierto(p); if (a <= 0.01) continue;
+    const s = S(p.x, p.y);
+    if (s.x < -400 || s.x > VW + 400 || s.y < -300 || s.y > VH + 400) continue;
+    // charco de luz bajo el portal
+    const R = (120 + beat*26)*a;
+    const gr = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+    gr.addColorStop(0, reconRgba(p.col, 0.42 + beat*0.2)); gr.addColorStop(0.55, reconRgba(p.col, 0.16)); gr.addColorStop(1, reconRgba(p.col, 0));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R*0.62, 0, 0, Math.PI*2); ctx.fill();
+    // tres focos que barren el suelo alrededor, cada uno de su color
+    for (let j = 0; j < 3; j++){
+      const an = p.ph*0.9*p.sw*(j % 2 ? -1 : 1) + j*2.1, d = 90 + 70*Math.sin(p.ph*0.7 + j*1.7);
+      const fx = s.x + Math.cos(an)*d*1.5, fy = s.y + Math.sin(an)*d*0.75;
+      const col = j === 1 ? p.col2 : j === 2 ? RECON_COLS[(RECON_COLS.indexOf(p.col) + 5) % RECON_COLS.length] : p.col;
+      const r2 = (34 + beat*10)*a;
+      const g2 = ctx.createRadialGradient(fx, fy, 0, fx, fy, r2);
+      g2.addColorStop(0, reconRgba(col, 0.5)); g2.addColorStop(1, reconRgba(col, 0));
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(fx, fy, r2*1.3, r2*0.75, 0, 0, Math.PI*2); ctx.fill();
+    }
+    // puntitos de bola de discoteca girando por todo el lugar
+    for (let j = 0; j < 22; j++){
+      const an = j*2.399 + p.ph*(0.35 + (j % 3)*0.12)*(j % 2 ? 1 : -1), d = 60 + ((j*53) % 230);
+      const fx = s.x + Math.cos(an)*d*1.3, fy = s.y + Math.sin(an)*d*0.72;
+      const col = RECON_COLS[(j + Math.floor(t*2 + p.hue)) % RECON_COLS.length];
+      ctx.globalAlpha = (0.35 + beat*0.5)*a*(0.6 + 0.4*Math.sin(t*7 + j));
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(fx, fy, 5 + beat*2, 3 + beat, 0, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // anillo que late con el bombo
+    ctx.globalAlpha = (0.25 + beat*0.5)*a; ctx.strokeStyle = p.col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y, 46 + beat*14, (46 + beat*14)*0.6, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+// ---- en el cielo: los portales, los haces de los focos y el confeti ----
+function drawReconCielo(){
+  if (!reconP) return;
+  const beat = nivelMusica(), t = gameTime;
+  // la zona entera se tiñe de colores que van cambiando al ritmo
+  let fuerza = 0, cx = 0, cy = 0, sc = 0;
+  for (const p of reconP.ps){ const a = reconAbierto(p); const s = S(p.x, p.y); const d = Math.hypot(s.x - VW/2, s.y - VH/2); const w = a*clamp(1 - d/900, 0, 1); fuerza = Math.max(fuerza, w); cx += s.x*w; cy += s.y*w; sc += w; }
+  if (fuerza > 0.02){
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const col = RECON_COLS[Math.floor(t*2.2) % RECON_COLS.length];
+    ctx.globalAlpha = fuerza*(0.06 + beat*0.09); ctx.fillStyle = col; ctx.fillRect(0, 0, VW, VH);
+    ctx.restore();
+  }
+  for (const p of reconP.ps){
+    const a = reconAbierto(p); if (a <= 0.01) continue;
+    const s = S(p.x, p.y), px = s.x, py = s.y - RECON_ALTO;
+    if (px < -300 || px > VW + 300 || py < -300 || py > VH + 300) continue;
+    const rx = 52*a*(1 + (p.pulso || 0)*0.25), ry = 24*a*(1 + (p.pulso || 0)*0.25);
+    ctx.save();
+    // haces de los focos: conos de luz del portal al suelo
+    ctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 3; j++){
+      const an = p.ph*0.9*p.sw*(j % 2 ? -1 : 1) + j*2.1, d = 90 + 70*Math.sin(p.ph*0.7 + j*1.7);
+      const fx = s.x + Math.cos(an)*d*1.5, fy = s.y + Math.sin(an)*d*0.75;
+      const col = j === 1 ? p.col2 : j === 2 ? RECON_COLS[(RECON_COLS.indexOf(p.col) + 5) % RECON_COLS.length] : p.col;
+      const g = ctx.createLinearGradient(px, py, fx, fy);
+      g.addColorStop(0, reconRgba(col, (0.3 + beat*0.2)*a)); g.addColorStop(1, reconRgba(col, 0.03));
+      ctx.fillStyle = g; ctx.beginPath();
+      ctx.moveTo(px - 6, py + 4); ctx.lineTo(px + 6, py + 4); ctx.lineTo(fx + 30, fy); ctx.lineTo(fx - 30, fy); ctx.closePath(); ctx.fill();
+    }
+    // columna de luz bajo el portal
+    const gc = ctx.createLinearGradient(0, py, 0, s.y);
+    gc.addColorStop(0, reconRgba(p.col, 0.32*a)); gc.addColorStop(1, reconRgba(p.col, 0.02));
+    ctx.fillStyle = gc; ctx.beginPath(); ctx.moveTo(px - rx*0.7, py); ctx.lineTo(px + rx*0.7, py); ctx.lineTo(px + rx*1.1, s.y); ctx.lineTo(px - rx*1.1, s.y); ctx.closePath(); ctx.fill();
+    // halo
+    const R = rx*2.3 + beat*16;
+    const gh = ctx.createRadialGradient(px, py, rx*0.4, px, py, R);
+    gh.addColorStop(0, reconRgba(p.col, 0.75)); gh.addColorStop(0.5, reconRgba(p.col2, 0.18)); gh.addColorStop(1, reconRgba(p.col2, 0));
+    ctx.fillStyle = gh; ctx.beginPath(); ctx.ellipse(px, py, R, R*0.6, 0, 0, Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    // el remolino: núcleo oscuro con estrellas y anillos de colores girando
+    ctx.fillStyle = '#0a0418'; ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI*2); ctx.clip();
+    for (let i = 0; i < 14; i++){
+      const aa = i*2.39 + p.ph*(0.6 + (i % 3)*0.3), rr = ((i*0.29 + p.ph*0.25) % 1);
+      ctx.fillStyle = i % 3 ? '#ffffff' : p.col2; ctx.globalAlpha = 0.4 + 0.6*rr;
+      ctx.fillRect(px + Math.cos(aa)*rx*rr - 1, py + Math.sin(aa)*ry*rr - 1, 2, 2);
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    ctx.lineCap = 'round';
+    for (let r = 0; r < 4; r++){
+      const k = 1 - r*0.2, rot = p.ph*(r % 2 ? -2.4 : 3) + r;
+      ctx.strokeStyle = r % 2 ? p.col2 : p.col; ctx.lineWidth = (r ? 3 : 5)*a;
+      ctx.beginPath(); ctx.ellipse(px, py, rx*k, ry*k, 0, rot, rot + 4.2); ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6*a; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, p.ph*3, p.ph*3 + 1.6); ctx.stroke();
+    ctx.globalAlpha = 1;
+    // confeti que cae del portal
+    if (!p.cierra){
+      for (let i = 0; i < 12; i++){
+        const u = ((t*0.55 + i*0.083 + p.hue) % 1), dx = Math.sin(i*1.7 + p.hue)*rx*1.2 + Math.sin(t*3 + i)*8;
+        const cy2 = py + 6 + u*(RECON_ALTO - 6);
+        ctx.globalAlpha = (1 - u)*a; ctx.fillStyle = RECON_COLS[(i + Math.floor(p.hue)) % RECON_COLS.length];
+        ctx.fillRect(px + dx, cy2, 2.5, 1.5 + Math.abs(Math.sin(t*9 + i))*2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // al cerrarse: el destello blanco
+    if (p.cierra > 0.45 && p.cierra < 0.85){
+      const k = 1 - Math.abs(p.cierra - 0.6)/0.25;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(k, 0, 1);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(px, py, 70, 12, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillRect(px - 2, py - 60, 4, 120);
+    }
+    ctx.restore();
+  }
+}
+
 // ================= FIN CIUDAD VIVA (funciones) =================
             // manzanas sin edificio: césped, caminos y fuente
 // El banco: raro al generar la ciudad, algo más probable al reconstruirla.
@@ -17022,7 +17728,7 @@ function resetGame(){
   venenoT = 0; venenoDosis = 0; venenoUlt = 0; paralizadoT = 0;
   quemaT = 0; hieloT = 0; lentoT = 0;
   miniOleada = null;
-  refz = null; refzRed = null; tela = null; electroT = 0; gravT = 0;
+  refz = null; refzRed = null; reconP = null; tela = null; electroT = 0; gravT = 0;
   clima = 'sol'; nubeK = 0; lluviaK = 0; climaMostrado = null; horaDesfase = 0;
   auraTxts.length = 0;
   buffT = 0; buffTipo = null; ovniCd = rand(50, 90); rayosOn = false; sueltaChoque();
@@ -18624,7 +19330,7 @@ let bossAlive = false;
 // el de antes sale con la mitad de probabilidad; a partir del tercero, todo
 // vuelve a la normalidad.
 // 'marciana' no es una unidad: es el evento que trae a los trípodes.
-const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal'];   // 'crias': la camada (evento)
+const TIPOS_JEFE = ['flametank', 'omni', 'artillero', 'superx', 'marciana', 'heroe', 'kaiyin', 'crias', 'infernal', 'refuerzos'];   // 'crias': la camada (evento)
 const PESO_PENULTIMO = 0.5;
 // Lo que pesa cada jefe en el sorteo (1 = normal): el Omnidroide sale bastante
 // más, el Kaiyin le sigue; el Artillero, el tanque de fuego y la camada de
@@ -27125,7 +27831,7 @@ const OST_TEMAS = [
     desc:'El tema del viltrumita rival del VS Legendario, con el traje del Regente: marcha imperial en re menor con cuerdas en semicorcheas, taikos, guitarras, coro y un tema de metales heroico pero amenazante. A medio camino, la presa: un puente a medio tiempo que sube hasta re mayor.' },
   // Eventos: la música de los Refuerzos alienígenas (stagas), que no tiene ficha propia.
   { id:'refuerzos', icon:'\u{1F6F8}', name:'MENTE VELOZ', pista: ()=> BOSS_TRACKS.refuerzos, grupo:'EVENTOS',
-    desc:'La música de los Refuerzos alienígenas: cuando la flota del planeta rojo baja a por ti. Mind swift, de stagas (funcbeat): rápida, nerviosa y sin respiro.' }
+    desc:'La música del Reconocimiento alien: cuando los portales de colores se abren en el cielo y la flota baja a por ti. Mind swift, de stagas (funcbeat): rápida, nerviosa y sin respiro.' }
 ];
 let ostSel = 0;
 
@@ -29011,7 +29717,7 @@ const P2_ALIEN = [
   { type:'gravitron', name:'N. GRAVITAT.',cost:750, cool:18.0,sprite:'gravitronF' },
   { type:'helicaza',  name:'H. CAZADOR', cost:330, cool:7.0, sprite:'helicazaF' },
   { type:'acorazado', name:'ACORAZADO',  cost:420, cool:9.0, sprite:'acorazadoF' },
-  { type:'refuerzos', name:'REFUERZOS',  cost:1400,cool:40.0,sprite:'gravitronF', especial:'refuerzos' },
+  { type:'refuerzos', name:'RECONOCIMIENTO',  cost:1400,cool:40.0,sprite:'gravitronF', especial:'refuerzos' },
   { type:'aracnido',  name:'TEJEDORA',   cost:1400,cool:30.0,sprite:'aracnidoF' },
   { type:'muerteVeloz',name:'MUERTE VELOZ',cost:1400,cool:30.0,sprite:'muerteVelozF' },
   { type:'miniOleada', name:'MINI OLEADA FINAL', cost:1300, cool:45.0, sprite:'aranaF', oleada:true }
@@ -32884,12 +33590,13 @@ function lanzaRefuerzos(enVs, x, y){
   let max = 0; for (const g of guion) max += g[2]*REFZ_HP[g[1]];
   refz = { t:0, i:0, guion, max, hp:max, plazo:0, ign:false, vs:!!enVs, x: x || 0, y: y || 0 };
   refzBar._barLag = undefined;
+  reconAbre(refz);
   sfx('alarma'); shake(20, 0.7);
   presentaJefe({ type:'refuerzos' }, !!enVs);
 }
 function refuerzoLlega(tipo, n){
   const vuela = !!AL_VUELA[tipo];
-  const p = refz.vs ? { x:refz.x, y:refz.y } : edgeSpawnPos(440, 600, vuela);
+  const _pt = reconPortal(refz), p = { x:_pt.x, y:_pt.y };
   for (let i = 0; i < n; i++){
     let x = clamp(p.x + (i - (n - 1)/2)*44, 40, WORLD_W - 40), y = clamp(p.y + (i % 2)*30, 40, WORLD_H - 40);
     if (!vuela && dentroDeEdificio(x, y, 16)){ x = p.x; y = p.y; }
@@ -32899,8 +33606,9 @@ function refuerzoLlega(tipo, n){
       const e = enemies[enemies.length - 1];
       e.refz = 1;
       e.llega = 0.6;                                   // baja en un haz de luz
+      e.refzCol = _pt.col;
       if (refz.ley){ e.hp = e.maxhp = Math.round(e.maxhp*refz.ley); e.oleada = true; }
-      addParticles(x, y - (e.alt || 0), '#9fd8ff', 14, 160);
+      addParticles(x, y - (e.alt || 0), _pt.col, 14, 160);
     }
   }
   if (tipo === 'gravitron'){ toast('¡LA NAVE GRAVITATORIA!', 2); sfx('ulla'); shake(14, 0.5); }
@@ -32924,7 +33632,8 @@ function updateRefuerzos(dt){
   }
   if (refz.i >= G.length && quedan === 0){
     jefeDerrotado({ type:'refuerzos' });
-    toast('¡REFUERZOS REPELIDOS!', 2.2);
+    toast('¡RECONOCIMIENTO REPELIDO! LOS PORTALES SE CIERRAN', 2.4);
+    reconCierra();
     refz = null;
   }
 }
@@ -33832,9 +34541,10 @@ function drawRefuerzosEfectos(){
     if (e.dead || e.held || e.thrown) continue;
     if (e.llega > 0){                                     // el haz en el que bajan
       const s = S(e.x, e.y), k = e.llega/0.6;
-      ctx.save(); ctx.globalAlpha = 0.5*k; ctx.fillStyle = '#bfe8ff';
-      ctx.fillRect(s.x - 14*k - 4, s.y - 420, (14*k + 4)*2, 420);
-      ctx.globalAlpha = 0.8*k; ctx.fillStyle = '#ffffff'; ctx.fillRect(s.x - 3, s.y - 420, 6, 420);
+      const _hz = e.refzCol ? RECON_ALTO : 420;
+      ctx.save(); ctx.globalAlpha = 0.5*k; ctx.fillStyle = e.refzCol || '#bfe8ff';
+      ctx.fillRect(s.x - 14*k - 4, s.y - _hz, (14*k + 4)*2, _hz);
+      ctx.globalAlpha = 0.8*k; ctx.fillStyle = '#ffffff'; ctx.fillRect(s.x - 3, s.y - _hz, 6, _hz);
       ctx.restore();
     }
     if (e.type === 'medico'){
@@ -47673,7 +48383,7 @@ function updateSpawns(dt){
   updateRegen(dt);
   updateHumoEdif(dt);
   updateJefes2(dt);
-  updateAlien(dt); updateBombasPeg(dt); updateCentExtra(dt); updateRefuerzos(dt); updateInfierno(dt); updateCharcosLava(dt, true); updateCharcosAgua(dt);
+  updateAlien(dt); updateBombasPeg(dt); updateCentExtra(dt); updateRefuerzos(dt); updateRecon(dt); updateInfierno(dt); updateCharcosLava(dt, true); updateCharcosAgua(dt);
   updateBossMusic(dt);
   if (gameMode === 'leyenda'){ updateLeyenda(dt); return; }     // solo los duelos
   if (gameMode === 'vs'){
@@ -50678,7 +51388,7 @@ function draw(){
   drawPlanters(); drawLamps();
   // Las zonas marcadas del Artillero van DESPUÉS de los edificios: si no, los
   // escombros las tapaban justo donde más falta hace verlas.
-  drawRestosSuelo(); drawAlcAbierta(); drawArbolesAplastados(); drawFuegos(); drawArtAvisos(); drawMegaSuelo(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
+  drawRestosSuelo(); drawAlcAbierta(); drawArbolesAplastados(); drawFuegos(); drawArtAvisos(); drawMegaSuelo(); drawTriAvisos(); drawDragonAvisos(); drawVilAvisos(); drawMaquinaAvisos(); drawMagoAvisos(); drawMbtRayos(); drawJefes2Avisos(); drawAlienSuelo(); drawCenturionAvisos(); if (edifCent.length) drawCentEdifMarcas(); drawAmalgamaAvisos(); drawDesgarradorAvisos(); drawRefuerzosSuelo(); drawReconSuelo(); drawAracnidoSuelo(); drawDesesperacionAvisos(); drawMuerteVelozSuelo(); drawCenizasSuelo(); drawNubesNegras();
 
   // Solo se encolan los objetos visibles: con ~200 props fuera de pantalla,
   // esto evita cientos de entradas y llamadas de dibujo por fotograma.
@@ -50746,7 +51456,7 @@ function draw(){
   drawCallejonesAire();
   drawDraSombraIntro();                      // cae desde el cielo: sobre tejados y todo
   drawBorosEfectos(); drawRivPunos();
-  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed); drawMaqFx();
+  drawBullets(); drawTriRayos(); drawDragonRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos(); drawReconCielo(); drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMuerteVelozEfectos(); drawElectroJugador(); drawMeteorosCayendo(); drawProyJ(proyJ); drawProyJ(proyRed); drawMaqFx();
   if (dobleAnf() && Online.av && Online.av.pj) drawProyJ(Online.av.pj);
   drawMaquinaEfectos(); drawMagoEfectos();
   drawNubesEntrada();
@@ -50829,7 +51539,7 @@ const JEFE_EST = {
   desgarrador:{ nom:'EL DESGARRADOR',    tit:'Sierra de acero',             img:'desgarradorF',barra:['#ff4a4a','#7a0a12'], borde:'#c4ccd6', fondo:['#0e0606','#3a161a'], deco:'sierra' },
   portalM:    { nom:'PORTALES MARCIANOS', tit:'Quedan 3 portales',         img:'@portal',     barra:['#e0b0ff','#5a1a9a'], borde:'#d8c0ff', fondo:['#0c0418','#2e1052'], deco:'flota' },
   portalI:    { nom:'PORTALES DEL INFIERNO', tit:'Quedan 3 grietas',      img:'@portalI',    barra:['#ffb03a','#8a1406'], borde:'#ff8a3a', fondo:['#100202','#4a0a04'], deco:'llamas' },
-  refuerzos:  { nom:'REFUERZOS',         tit:'La flota marciana responde',  img:'@refuerzos',  barra:['#d890ff','#4a1a8a'], borde:'#c8b8ff', fondo:['#0a0618','#2a1858'], deco:'flota' },
+  refuerzos:  { nom:'RECONOCIMIENTO ALIEN', tit:'Los portales de la flota se abren',   img:'@refuerzos',  barra:['#d890ff','#4a1a8a'], borde:'#c8b8ff', fondo:['#0a0618','#2a1858'], deco:'flota' },
   desesperacion:{ nom:'DESESPERACIÓN',   tit:'Nunca deja de correr',        img:'desesperacionF', barra:['#efe6cc','#5a0806'], borde:'#b0201a', fondo:['#040102','#2a0606'], deco:'garras' },
   megabot:    { nom:'MEGABOT',           tit:'Acero, músculo y cohetes',    img:'megabotF',    barra:['#ffc83a','#b8500a'], borde:'#ffe08a', fondo:['#0a0c10','#3a2a10'], deco:'remaches' },
   muerteVeloz:{ nom:'MUERTE VELOZ',      tit:'Más rápida que el sonido',    img:'muerteVelozF', barra:['#7fd4de','#1a4a56'], borde:'#bfe8ff', fondo:['#04080c','#10303a'], deco:'velocidad' },
@@ -51092,7 +51802,7 @@ function drawPresentacion(){
   const nom = E.nom, nl = Math.ceil(clamp((t - 0.15)/0.5, 0, 1)*nom.length);
   ctx.globalAlpha = a; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.font = 'bold ' + Math.round(fs*0.32) + 'px monospace'; ctx.fillStyle = P.def ? '#ff6a5a' : '#ffffff';
-  ctx.fillText(P.def ? '¡VUELVE DEFORMADO PARA VENGARSE!' : P.tipo === 'refuerzos' ? '¡LLEGAN REFUERZOS!' : '¡SE ACERCA UN JEFE!', tx, cy - fs*0.95);
+  ctx.fillText(P.def ? '¡VUELVE DEFORMADO PARA VENGARSE!' : P.tipo === 'refuerzos' ? '¡SE ABREN LOS PORTALES!' : '¡SE ACERCA UN JEFE!', tx, cy - fs*0.95);
   ctx.font = '900 ' + Math.round(fs) + 'px monospace';
   ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillText(nom.slice(0, nl), tx + 3, cy + 3);
   ctx.fillStyle = C.barra[0]; ctx.fillText(nom.slice(0, nl), tx, cy);
@@ -52071,7 +52781,7 @@ function limpiaRestosPartida(){
   const im = document.getElementById('introMapa'); if (im) im.classList.add('hidden');
   limpiaPresentacion(); numsDano.length = 0; bocadillos.length = 0; charcosAgua.length = 0; marcasLaser.length = 0; cadLimpia(); polvos.length = 0;
   const tp = document.getElementById('tutPanel');
-  refz = null; refzRed = null; tela = null; electroT = 0; gravT = 0; if (tp && !TUT.activo) tp.classList.add('hidden');
+  refz = null; refzRed = null; reconP = null; tela = null; electroT = 0; gravT = 0; if (tp && !TUT.activo) tp.classList.add('hidden');
 }
 
 // Si un jefe queda fuera de la pantalla, una flecha en el borde señala
