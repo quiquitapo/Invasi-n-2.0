@@ -12671,10 +12671,9 @@ function omniBeamChispas(e, dt){
 function _orH(i, k){ const v = Math.sin(i*91.3 + k*47.7)*43758.5453; return v - Math.floor(v); }
 function omniLinea(x0, y0, x1, y1){ ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
 function drawOmniBeam(e){
-  if (!e.beamPh) return;
-  const oj = omniOjo(e), s2 = S(oj.x, oj.y);
-  const a = e.beamA, L = omniFinRayo(e, oj), ca = Math.cos(a), sa = Math.sin(a), na = -sa, nb = ca;
-  const ex = s2.x + ca*L, ey = s2.y + sa*L;
+  if (!e.beamPh || m3.ent) return;                          // en el mapa 3D va en su propia capa (m3Rayos)
+  const oj = omniOjo(e), s2 = SB(oj, e), fin = finRayo(oj.x, oj.y, e.beamA, omniFinRayo(e, oj)), ex = fin.x, ey = fin.y;
+  const a = Math.atan2(ey - s2.y, ex - s2.x), L = Math.hypot(ex - s2.x, ey - s2.y) || 1, ca = Math.cos(a), sa = Math.sin(a), na = -sa, nb = ca;
   const B = omniBrillo(), T = gameTime;
   if (e.beamPh === 'aim'){
     const p = clamp(1 - e.beamT/OMNI_BEAM_AIM, 0, 1);
@@ -15738,10 +15737,11 @@ function drawMegabot(e){
 }
 // Efectos por encima: la gran ráfaga de incineración.
 function drawMegaEfectos(){
-  drawMegaMisiles();
+  if (!_m3S) drawMegaMisiles();
   for (const e of enemies){
     if (e.dead || e.type !== 'megabot' || e.fase !== 'incinera') continue;
-    const o = megaIncOrigen(e), so = S(o.x, o.y), pec = mbPecho(e), sp = S(pec.x, pec.y), a = e.incA, L = MB_INC_L;
+    const o = megaIncOrigen(e), so = S(o.x, o.y), pec = mbPecho(e), sp = SB(pec, e), a = e.incA, L = MB_INC_L;
+    if (!_m3Capa){
     // el chorro que sale del horno del pecho y baja hasta el suelo
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     for (const [w, col, al] of [[34, '#ff4a0a', 0.35], [20, '#ff9a2a', 0.6], [9, '#fff0c0', 0.85]]){
@@ -15750,6 +15750,8 @@ function drawMegaEfectos(){
     }
     ctx.globalAlpha = 0.9; const r = 30 + Math.random()*8; ctx.drawImage(centBrillo('#ffd27a'), sp.x - r, sp.y - r, r*2, r*2);
     ctx.restore();
+    }
+    if (_m3S) continue;                                     // mapa 3D: el fuego va en la capa del suelo; el chorro, en la de los rayos
     // el cono de fuego por el suelo
     ctx.save();
     conePath(so.x, so.y, a, L*0.97, MB_INC_AP*0.92, true);
@@ -18514,7 +18516,7 @@ function m3SueloCapa(){
     if (b._pst || b._grietas) dibujaDanosMuro(b, s2);
   }
   if (esInfierno()) drawCharcosLava(true); else { drawCharcosAgua(true); if (charcosLava.length) drawCharcosLava(true); }
-  drawMarcasLaser(); drawCadaveres(); drawPlanters();
+  drawCadaveres(); drawPlanters();
   drawEfectosSuelo();
 }
 
@@ -18659,9 +18661,10 @@ function m3Noche(){
 // En la vista de siempre cada figura se dibuja con S(); aquí se le da además el
 // tamaño que le toca por la distancia. Si un edificio la tapa, solo se ve su
 // silueta tenue a través de él (así ningún enemigo queda escondido).
-function m3Figura(x, y, dibuja, libre, deco){
+function m3Figura(x, y, dibuja, libre, deco, G){
+  G = G || 1;                                                     // tamaño, para los jefes grandes
   const K = ZOOM*DPR, C = m3.cam, q = m3P(x, y + M3_PIE, 0), X = q.x, Y = q.y - M3_PIE*q.s, s = q.s;
-  if (X < -170*s || X > VW + 170*s || Y < -150*s || Y > VH + 210*s) return;
+  if (X < -170*G*s || X > VW + 170*G*s || Y < -150*G*s || Y > VH + 210*G*s) return;
   const pon = ()=> ctx.setTransform(K*s, 0, 0, K*s, K*(X - s*X), K*(Y - s*Y));
   const va = ()=>{ m3.ent = { x:X, y:Y, s }; pon(); try { dibuja(); } finally { m3.ent = null; } };
   let T = null;
@@ -18675,8 +18678,8 @@ function m3Figura(x, y, dibuja, libre, deco){
   ctx.setTransform(K, 0, 0, K, 0, 0); ctx.save(); for (const v of T){ traza(v, true); ctx.clip('evenodd'); } va(); ctx.restore();
   if (deco) return;                                               // un árbol o una farola tapados, tapados se quedan
   // la parte tapada, en un lienzo aparte para que sea una sola transparencia
-  const cv = m3.cvF || (m3.cvF = document.createElement('canvas')), L = Math.ceil(300*K*s); if (cv.width < L || cv.height < L) cv.width = cv.height = L;
-  const g = cv.getContext('2d'), c0 = ctx, ox = Math.round((X - 150*s)*K), oy = Math.round((Y - 180*s)*K);
+  const cv = m3.cvF || (m3.cvF = document.createElement('canvas')), L = Math.ceil(300*G*K*s); if (cv.width < L || cv.height < L) cv.width = cv.height = L;
+  const g = cv.getContext('2d'), c0 = ctx, ox = Math.round((X - 150*G*s)*K), oy = Math.round((Y - (G > 1 ? 210 : 180)*G*s)*K);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over';
   ctx = g; m3.ent = { x:X, y:Y, s }; g.save(); g.setTransform(K*s, 0, 0, K*s, K*(X - s*X) - ox, K*(Y - s*Y) - oy);
   try { dibuja(); } finally { ctx = c0; m3.ent = null; g.restore(); }
@@ -18716,7 +18719,7 @@ function m3Figuras(){
       case 5: m3Figura(o.x, o.y, ()=> drawLampProp(o), true); break;
       case 11: m3Figura(o.x, o.y, ()=> pintaFarola(o, S(o.x, o.y).x, S(o.x, o.y).y), false, true); break;
       case 12: { const v0 = vaporesCallejon; vaporesCallejon = []; try { m3Figura(o.x, o.y, ()=> m3Cuerdas(o.L, drawCallejonesAire), false, o); } finally { vaporesCallejon = v0; } break; }
-      case 6: m3Figura(o.x, o.y, ()=> drawEnemyBaja(o), o.held || d.y > o.y + 800); break;
+      case 6: m3Figura(o.x, o.y, ()=> drawEnemyBaja(o), o.held || d.y > o.y + 800, null, JEFES[o.type] ? 2.4 : o.w > 120 ? 1.6 : 1); break;
       case 9: m3Figura(o.x, o.y, ()=> drawZombi(o)); break;
       case 10: m3Figura(o.x, o.y, ()=>{ const s = S(o.x, o.y), cx = camX, cy = camY; camX = o.x - s.x; camY = o.y - s.y; try { drawAveSuelo(o); } finally { camX = cx; camY = cy; } }, false, true); break;
       default: m3Figura(player.x, player.y, drawPlayer, true);
@@ -18752,6 +18755,61 @@ function m3Bombillas(){                                         // el resplandor
   ctx.restore();
 }
 
+// ---------------- los rayos ----------------
+// Se pintan encima de todo, en la pantalla: nacen en el punto exacto del cuerpo
+// (ojos, boca, cañón), que está de pie, y acaban en su punto del suelo.
+function altoRayo(){ return m3Activo() && m3.cam ? 1/m3.cam.sf : 1; }          // cuánto suelo tapa, hacia arriba, lo que mide una altura
+function SB(p, e){                                              // un punto del cuerpo de e, en la pantalla
+  if (!_m3S || !m3.cam) return S(p.x, p.y);
+  const c = S(e.x, e.y), k = m3P(e.x, e.y + M3_PIE, 0).s/(m3.ent ? m3.ent.s : 1);
+  return { x: c.x + (p.x - e.x)*k, y: c.y + (p.y - e.y)*k };
+}
+function finRayo(x, y, a, L){                                   // la punta del rayo, sin pasar por detrás del ojo de la cámara
+  if (_m3S && m3.cam){ const C = m3.cam, v = Math.sin(a)*C.cf; if (v > 0.001) L = Math.min(L, Math.max(1, (C.D*0.7 - (y + M3_PIE - C.ty)*C.cf)/v)); }
+  return S(x + Math.cos(a)*L, y + Math.sin(a)*L);
+}
+function finPunto(o, x, y){ return _m3S ? finRayo(o.x, o.y, Math.atan2(y - o.y, x - o.x), Math.hypot(x - o.x, y - o.y)) : S(x, y); }
+function m3Tumba(o, f){                                         // algo que va por el suelo, pintado junto a una figura de pie
+  if (!m3.ent) return f();
+  const s = S(o.x, o.y), k = m3.cam.sf; ctx.save(); ctx.transform(1, 0, 0, k, 0, s.y*(1 - k)); try { f(); } finally { ctx.restore(); }
+}
+function m3Rayos(){
+  ctx.save();
+  drawTriRayos(); drawJefes2Rayos(); drawAlienEfectos(); drawCenturionEfectos(); drawMegaEfectos(); drawDesgarradorRayo(); drawRefuerzosEfectos();
+  drawAracnidoEfectos(); drawDesesperacionEfectos(); drawMbtRayos();
+  for (const e of enemies) if (!e.dead && e.type === 'omni') drawOmniBeam(e);
+  drawRayosOjos();
+  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function m3PuntoMuro(){                                         // el punto de la fachada o de la azotea que hay justo bajo el cursor
+  if (!m3Activo() || !m3.cam || !m3.vis || aimJoy.active || !ojosVil.eds || !ojosVil.eds.length) return null;
+  const C = m3.cam, px = mouse.x/ZOOM, py = mouse.y/ZOOM, X = px - VW/2, Q = py - VH/2; let R = null;
+  for (const v of m3.vis){
+    const b = v.b; if (v.Hv < 24 || v.tapa > 0.5 || !ojosVil.eds.includes(b) || (R && R.b.y + R.b.h > b.y + b.h)) continue;
+    // la fachada, de pie en y = b.y + b.h
+    const dy = b.y + b.h - C.ty, z = (dy*C.sf*C.D - Q*(C.D - dy*C.cf))/(C.cf*C.D - Q*C.sf), x = C.tx + X*(C.D - dy*C.cf - z*C.sf)/C.D;
+    if (z >= 0 && z <= v.Hv && x >= b.x && x <= b.x + b.w){ R = { b, x, y:b.y + b.h, z }; continue; }
+    // la azotea, tumbada en z = Hv
+    const d2 = (Q*(C.D - v.Hv*C.sf) + v.Hv*C.cf*C.D)/(C.sf*C.D + Q*C.cf), x2 = C.tx + X*(C.D - d2*C.cf - v.Hv*C.sf)/C.D, y2 = C.ty + d2;
+    if (x2 >= b.x && x2 <= b.x + b.w && y2 >= b.y && y2 < b.y + b.h) R = { b, x:x2, y:y2, z:v.Hv, techo:true };
+  }
+  if (R){ const w = m3Raton(mouse.x, mouse.y); R.px = px; R.py = py; R.sx = w.x; R.sy = w.y; }
+  return R;
+}
+function m3Marcas(){                                            // las quemaduras de los rayos, en la fachada donde dan
+  if (!marcasLaser.length) return;
+  const sp = marcaSp(), C = m3.cam; ctx.save(); ctx.setTransform(ZOOM*DPR, 0, 0, ZOOM*DPR, 0, 0);
+  for (let i = marcasLaser.length - 1; i >= 0; i--){
+    const m = marcasLaser[i], b = m.b, e = gameTime - m.t0; if (e > MARCA_VIDA || (b && b.stage >= 2)){ marcasLaser.splice(i, 1); continue; }
+    if (!b || b._m3Corte > 0.3 || m.y < b.y + 1) continue;
+    const techo = m.z !== undefined && m.y < b.y + b.h - 1.5, sur = techo || m.y > b.y + b.h - 1.5; if (!sur && (m.x < b.x + b.w/2 ? C.tx > b.x : C.tx < b.x + b.w)) continue;      // esa pared no se ve
+    const q = m3P(m.x, m.y, m.z === undefined ? 9 : m.z), r0 = MARCA_R*q.s*1.3, r = techo ? r0*C.sf : r0, rx = sur ? r0 : r0*0.55, k = 1 - e/1.8;
+    ctx.globalAlpha = Math.min(1, e/0.5 + 0.3)*Math.min(1, (MARCA_VIDA - e)/1.5)*0.85; ctx.drawImage(sp.hollin, q.x - rx, q.y - r, rx*2, r*2);
+    if (k > 0){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k*k; ctx.drawImage(sp.brasa, q.x - rx*0.8, q.y - r*0.8, rx*1.6, r*1.6); ctx.globalCompositeOperation = 'source-over'; }
+  }
+  ctx.restore();
+}
+
 // ---------------- el fotograma ----------------
 function m3Prepara(){                                           // se va haciendo durante el preludio, para no dar tirones después
   if (!m3Quiere() || m3.falla) return;
@@ -18781,13 +18839,13 @@ function drawMapa3D(){
   m3Render(dt);
   // 3: figuras
   _m3S = true;
-  try { m3Figuras(); ctx.setTransform(K, 0, 0, K, 0, 0); m3EdifEncima(); } finally { _m3S = false; m3.ent = null; }
+  try { m3Marcas(); m3Figuras(); ctx.setTransform(K, 0, 0, K, 0, 0); m3EdifEncima(); } finally { _m3S = false; m3.ent = null; }
   // 4: efectos y noche
   const E = m3Lamina('capaC'); m3Pinta(E, ()=>{ drawEstelas(); drawEfectosAire(); }); m3Sube(m3.tCapaC, E.cv);
   const noche = m3Noche(); m3RenderEncima(noche);
   _m3S = true;
   try {
-    ctx.setTransform(K, 0, 0, K, 0, 0); if (noche){ m3Bombillas(); m3Cuerdas(m3.cuerdasV, drawLucesCallejon); }
+    ctx.setTransform(K, 0, 0, K, 0, 0); m3Rayos(); if (noche){ m3Bombillas(); m3Cuerdas(m3.cuerdasV, drawLucesCallejon); }
     drawDraSombraIntro(); drawNubesEntrada(); drawReconCielo(); drawMegaCielo(); drawAmbInf(); drawNumeros(); drawMarcaTutorial(); drawMarcaTutorialBorde(); drawFlechasPortales(); drawAura(); drawPortalCelestial(); if (vil.caida) drawCaidaJugador();
   } finally { _m3S = false; }
   ctx.restore();
@@ -20671,11 +20729,12 @@ function drawTriAvisos(){
 }
 // El rayo en sí, por encima de todo lo demás.
 function drawTriRayos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i92 = 0, __a92 = enemies; __i92 < __a92.length; __i92++){ const e = __a92[__i92];
     if (e.dead || e.type !== 'tripode' || !e.rayFase) continue;
     const c0 = triCupula(e);
     const a = Math.atan2(e.rayY - e.y, e.rayX - e.x);
-    const o = S(c0.x + Math.cos(a)*38, c0.y + Math.sin(a)*16);
+    const o = SB({ x: c0.x + Math.cos(a)*38, y: c0.y + Math.sin(a)*16 }, e);
     const t = S(e.rayX, e.rayY);
     ctx.lineCap = 'round';
     if (e.rayFase === 'apunta'){
@@ -21689,7 +21748,8 @@ function vilOjos(){
 }
 function vilCabeza(){
   const o = vilOjos();
-  return { x: (o[0].x + o[1].x)/2, y: (o[0].y + o[1].y)/2 };
+  // en el mapa 3D la cabeza queda más arriba en la pantalla: el haz se calcula desde ahí y pasa justo por el cursor
+  return { x: (o[0].x + o[1].x)/2, y: player.y + ((o[0].y + o[1].y)/2 - player.y)*altoRayo() };
 }
 function vilCabezaVieja(){
   if (vil.flying){
@@ -21703,6 +21763,14 @@ function vilCabezaVieja(){
 function vilRayoAng(o){
   if (_apCompa || (_apRed && esVisorVs()) || aimJoy.active) return aimAngle();
   return Math.atan2(mundoRatonY(mouse.x, mouse.y) - o.y, mundoRatonX(mouse.x, mouse.y) - o.x);
+}
+function hazCruza(b, ox, oy, ca, sa, largo){                     // ¿el haz pasa por el edificio?
+  let t0 = 0, t1 = largo; const M = 5;
+  for (const [o, d, a, z] of [[ox, ca, b.x - M, b.x + b.w + M], [oy, sa, b.y - M, b.y + b.h + M]]){
+    if (Math.abs(d) < 1e-6){ if (o < a || o > z) return false; continue; }
+    const p = (a - o)/d, q = (z - o)/d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+  }
+  return t0 < t1;
 }
 function updateRayosOjos(dt){
   // En táctil no hay clic derecho que mantener: mientras dure el regalo, los
@@ -21724,7 +21792,7 @@ function updateRayosOjos(dt){
       if (t.dead || t.held || (ch && t === choque.e)) continue;
       if (!rayoToca(t, ox, oy, a, largo, RAYO_ANCHO)) continue;
       porJugador(()=> damageEnemy(t, RAYO_DPS*dt, t.x, t.y - alturaVisible(t)));
-      toca(t.x, t.y - alturaVisible(t));
+      toca(t.x, t.y - alturaVisible(t)*altoRayo());
     }
   }
   for (let __i104 = 0, __a104 = cars; __i104 < __a104.length; __i104++){ const c = __a104[__i104];
@@ -21733,12 +21801,11 @@ function updateRayosOjos(dt){
     c.hp -= RAYO_DPS*dt; toca(c.x, c.y); calientaAuto(c, dt*1.6);
     if (c.hp <= 0) porJugador(()=> autoAbatido(c));
   }
-  let edifB = null, dB = 1e9;                           // el edificio en el que entra antes el haz
+  ojosVil.eds = []; let edifB = null, dB = 1e9;                           // el edificio en el que entra antes el haz
   for (let __i105 = 0, __a105 = buildings; __i105 < __a105.length; __i105++){ const b = __a105[__i105];
     if (b.stage >= 2) continue;
-    const cx = clamp(ox + ca*largo*0.5, b.x, b.x+b.w);
-    const cy = clamp(oy + sa*largo*0.5, b.y, b.y+b.h);
-    if (enLinea(cx, cy, ox, oy, a, largo, RAYO_ANCHO)){
+    if (hazCruza(b, ox, oy, ca, sa, largo)){
+      ojosVil.eds.push(b);
       porJugador(()=> damageBuilding(b, RAYO_DPS*0.7*dt));
       // por dónde entra el haz en el edificio (o donde nace, si está dentro)
       const tx = ca > 0 ? (b.x - ox)/ca : ca < 0 ? (b.x + b.w - ox)/ca : 0, ty = sa > 0 ? (b.y - oy)/sa : sa < 0 ? (b.y + b.h - oy)/sa : 0;
@@ -21747,9 +21814,11 @@ function updateRayosOjos(dt){
       if (de > 6 && de < dB){ dB = de; edifB = b; }
     }
   }
-  if (edifB && !ch && dB <= dmin + 0.5) marcaLaser(ox + ca*dB, oy + sa*dB, edifB);   // lo primero que toca es el muro
+  const pm = edifB && !ch && dB <= dmin + 0.5 ? m3PuntoMuro() : null; ojosVil.muro = !!pm;
+  if (pm) marcaLaser(pm.x, pm.y, pm.b, pm.z);
+  else if (edifB && !ch && dB <= dmin + 0.5) marcaLaser(ox + ca*dB, oy + sa*dB, edifB);   // lo primero que toca es el muro
   ojosVil.d = ch ? Math.min(dmin, largo) : dmin;
-  laserChoca(ojosVil, ox, oy, ca, sa, ojosVil.d, ch ? choque.col : '#ff8a4a');
+  laserChoca(ojosVil, ox, oy, ca, sa, pm ? Math.hypot(pm.sx - ox, pm.sy - oy) : ojosVil.d, ch ? choque.col : '#ff8a4a');
   if (Math.random() < 0.6){
     const d = rand(30, largo*0.7);
     addParticles(ox + Math.cos(a)*d, oy + Math.sin(a)*d, '#ff4a3a', 1, 90);
@@ -21757,23 +21826,26 @@ function updateRayosOjos(dt){
 }
 
 function drawRayosOjos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   if (!rayosOn || !isVil() || !buffActivo('rayos')) return;
   // Mandando al ejército, el viltrumita es el otro jugador: sus rayos se ven
   // o no según Ajustes. Los tuyos siempre, que hacen falta para apuntar.
   if (esVisorVs() && !verRayosOtro) return;
   const ch = !_apCompa && choque.on;
   const o = vilCabeza(), a = ch ? choque.a : vilRayoAng(o), ca = Math.cos(a), sa = Math.sin(a);
-  const s2 = S(o.x, o.y), largo = ch ? choque.dv : RAYO_LARGO;
+  const s2 = S(o.x, o.y), largo = ch ? choque.dv : RAYO_LARGO, _f = finRayo(o.x, o.y, a, largo), _e0 = _m3S ? S(o.x, o.y) : null, _pm = _e0 && !ch && !_apCompa && ojosVil.muro ? m3PuntoMuro() : null, _T = _pm ? { x:_pm.px, y:_pm.py } : _f;
   bucleLaser(_apCompa ? 'vilCompa' : 'vil', o.x, o.y, false);   // zumbido mientras están encendidos
   ctx.lineCap = 'round';
   ctx.globalAlpha = ch ? 0.22 : 0.13; ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = ch ? 22 : 16;
-  ctx.beginPath(); ctx.moveTo(s2.x, s2.y); ctx.lineTo(s2.x + ca*largo, s2.y + sa*largo); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s2.x, s2.y); ctx.lineTo(_T.x, _T.y); ctx.stroke();
+  if (_pm){ ctx.globalAlpha = 0.28; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(_T.x, _T.y); ctx.lineTo(_f.x, _f.y); ctx.stroke(); }      // lo que atraviesa el muro, tenue
   // un haz desde cada ojo, que se abre un poco a lo lejos (en un choque, los
   // dos se juntan en el punto del choque)
   const ojos = vilOjos(), pc = ch ? S(choque.px, choque.py) : null;
   for (let i = 0; i < 2; i++){
-    const e = S(ojos[i].x, ojos[i].y), lado = i ? -1 : 1, ab = 6*lado;
-    const fx = ch ? pc.x : e.x + ca*RAYO_LARGO - sa*ab, fy = ch ? pc.y : e.y + sa*RAYO_LARGO + ca*ab;
+    const e = SB(ojos[i], player), lado = i ? -1 : 1, ab = 6*lado;
+    const _s = _e0 && (e.x - _e0.x)*-sa + (e.y - _e0.y)*ca < 0 ? -2.5 : 2.5;                  // en 3D, los dos haces sin cruzarse
+    const fx = ch ? pc.x : _e0 ? _T.x - sa*_s : e.x + ca*RAYO_LARGO - sa*ab, fy = ch ? pc.y : _e0 ? _T.y + ca*_s : e.y + sa*RAYO_LARGO + ca*ab;
     ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ff2b1e'; ctx.lineWidth = 3.6;
     ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(fx, fy); ctx.stroke();
     ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ffd9c8'; ctx.lineWidth = 1.3;
@@ -21787,7 +21859,7 @@ function drawRayosOjos(){
   if (ch){ drawChoqueRayos(); ctx.globalAlpha = 1; return; }
   // fogonazo donde el haz da con algo
   if (!_apCompa && ojosVil.d < RAYO_LARGO){
-    const hx = s2.x + Math.cos(a)*ojosVil.d, hy = s2.y + Math.sin(a)*ojosVil.d, r = 9 + Math.random()*4;
+    const _h = _pm ? _T : finRayo(o.x, o.y, a, ojosVil.d), hx = _h.x, hy = _h.y, r = 9 + Math.random()*4;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.5; ctx.fillStyle = '#ff6a3a'; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI*2); ctx.fill();
     ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff2d8'; ctx.beginPath(); ctx.arc(hx, hy, r*0.4, 0, Math.PI*2); ctx.fill();
@@ -21811,12 +21883,12 @@ function marcaSp(){
     brasa:  makeRadial(24, [[0, 'rgba(255,246,214,1)'], [0.3, 'rgba(255,150,50,0.9)'], [0.65, 'rgba(255,60,10,0.35)'], [1, 'rgba(255,40,0,0)']])
   });
 }
-function marcaLaser(x, y, b){
+function marcaLaser(x, y, b, z){
   const u = marcasLaser[marcasLaser.length - 1];
-  if (u && u.b === b && Math.abs(u.x - x) < 7 && Math.abs(u.y - y) < 7){ u.t0 = gameTime; return; }   // en el mismo sitio: la recalienta
+  if (u && u.b === b && Math.abs(u.x - x) < 7 && Math.abs(u.y - y) < 7 && Math.abs((u.z || 0) - (z || 0)) < 7){ u.t0 = gameTime; return; }   // en el mismo sitio: la recalienta
   if (marcasLaser.length >= MARCA_MAX) marcasLaser.shift();
-  marcasLaser.push({ x, y, b, t0: gameTime });
-  if (Math.random() < 0.5) addParticles(x, y, '#ffb24a', 2, 110);
+  marcasLaser.push({ x, y, b, z, t0: gameTime });
+  if (Math.random() < 0.5) z === undefined && addParticles(x, y, '#ffb24a', 2, 110);
 }
 // el calor de un auto se apaga solo en 2,5 s (sin tocar el bucle de los autos)
 function calorAuto(c){ return c.calor ? c.calor*Math.max(0, 1 - (gameTime - c._calT)/2.5) : 0; }
@@ -22898,7 +22970,7 @@ function mbtDispara(e){
 // su sombra, y antes el haz le hacía daño al pasar por la sombra del suelo.
 // Se cuenta además un margen con el tamaño de su dibujo.
 function blancoRayo(t){
-  return { x: t.x, y: t.y - alturaVisible(t), r: Math.min(t.w || 26, t.h || 30)*0.3 };
+  return { x: t.x, y: t.y - alturaVisible(t)*altoRayo(), r: Math.min(t.w || 26, t.h || 30)*0.3 };
 }
 function rayoToca(t, ox, oy, ang, largo, ancho){
   const c = cajaCuerpo(t);
@@ -22973,15 +23045,14 @@ function updateRayos(dt){
 
 // Línea de aviso mientras carga, y el rayo al disparar.
 function drawMbtRayos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i108 = 0, __a108 = enemies; __i108 < __a108.length; __i108++){ const e = __a108[__i108];
     if (e.dead || (e.type !== 'mbt' && e.type !== 'mbtFrio')) continue;
     // Agarrado o por los aires no apunta a nada: su línea de tiro no pinta.
     if (e.held || e.thrown) continue;
     if (e.rayoFase !== 'carga') continue;
     const p = clamp(1 - e.rayoT / MBT_CARGA, 0, 1);
-    const bo = mbtBoca(e), s2 = S(bo.x, bo.y);
-    const fx = s2.x + Math.cos(e.rayoAng)*MBT_ALCANCE;
-    const fy = s2.y + Math.sin(e.rayoAng)*MBT_ALCANCE;
+    const bo = mbtBoca(e), s2 = SB(bo, e), _f = finRayo(bo.x, bo.y, e.rayoAng, MBT_ALCANCE), fx = _f.x, fy = _f.y;
     ctx.globalAlpha = 0.35 + p*0.45;
     ctx.strokeStyle = e.frio ? '#9fe8ff' : '#ffd257';
     ctx.lineWidth = 1 + p*3;
@@ -22992,9 +23063,8 @@ function drawMbtRayos(){
   }
   for (let __i109 = 0, __a109 = rayos; __i109 < __a109.length; __i109++){ const r = __a109[__i109];
     const a = clamp(r.t / r.max, 0, 1);
-    const s2 = S(r.x, r.y), L = r.L || MBT_ALCANCE;   // trabado en un choque, acaba en él
-    const fx = s2.x + Math.cos(r.ang)*L;
-    const fy = s2.y + Math.sin(r.ang)*L;
+    const s2 = S(r.x, r.y), L = r.L || MBT_ALCANCE, _f = finRayo(r.x, r.y, r.ang, L);   // trabado en un choque, acaba en él
+    const fx = _f.x, fy = _f.y;
     ctx.globalAlpha = a*0.85;
     ctx.strokeStyle = r.frio ? '#cdf3ff' : '#ffe9b8';
     ctx.lineWidth = MBT_ANCHO*a;
@@ -34442,10 +34512,11 @@ function drawKaiyinViejo(e){
 }
 // Rayos del Kaiyin, por encima de todo.
 function drawJefes2Rayos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i143 = 0, __a143 = enemies; __i143 < __a143.length; __i143++){ const e = __a143[__i143];
     if (e.dead || e.type !== 'kaiyin' || e.fase !== 'rayos') continue;
     for (let i = 0; i < 3; i++){
-      const m = kaiBoca(e, i), o = S(m.x, m.y);
+      const m = kaiBoca(e, i), o = SB(m, e);
       if (!e.rayOn){                                        // cargando: bocas encendidas
         ctx.globalAlpha = 0.5 + Math.random()*0.3; ctx.fillStyle = '#fff3a0';
         ctx.beginPath(); ctx.arc(o.x, o.y, 8 + (1 - e.ft/3.2)*14, 0, Math.PI*2); ctx.fill();
@@ -34453,7 +34524,7 @@ function drawJefes2Rayos(){
         continue;
       }
       if (e['r' + i + 'x'] === undefined) continue;
-      const d = S(e['r' + i + 'x'], e['r' + i + 'y']);
+      const d = finPunto(m, e['r' + i + 'x'], e['r' + i + 'y']);
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.3; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 18;
       ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
@@ -35149,17 +35220,18 @@ function drawUnidadAlien(e){
 }
 // Rayos de los cabezones, ácido y meteoritos (por encima de las unidades).
 function drawAlienEfectos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i147 = 0, __a147 = enemies; __i147 < __a147.length; __i147++){ const e = __a147[__i147];
     if (e.dead || e.type !== 'cabezon' || !e.fase) continue;
-    const m = bocaCabezon(e), o = S(m.x, m.y);
+    const m = bocaCabezon(e), o = SB(m, e);
     if (e.fase === 'carga'){
-      const d = S(m.x + Math.cos(e.rA)*520, m.y + Math.sin(e.rA)*520), fijo = e.ft <= 0.4;
+      const d = finRayo(m.x, m.y, e.rA, 520), fijo = e.ft <= 0.4;
       ctx.save(); ctx.globalAlpha = fijo ? 0.85 : 0.45; ctx.strokeStyle = fijo ? '#e0ffd0' : '#7aff5a'; ctx.lineWidth = fijo ? 2 : 1.5;
       ctx.setLineDash([8, 6]); ctx.lineDashOffset = -gameTime*60;
       ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke(); ctx.restore();
       ctx.globalAlpha = 0.6 + Math.random()*0.3; ctx.fillStyle = '#9aff7a'; ctx.beginPath(); ctx.arc(o.x, o.y, 3 + (1 - e.ft/1.1)*4, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
     } else if (e.rx !== undefined){
-      const d = S(e.rx, e.ry), k = e.ft/0.3;
+      const d = finPunto(m, e.rx, e.ry), k = e.ft/0.3;
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.35*k; ctx.strokeStyle = '#7aff5a'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       ctx.globalAlpha = 0.9*k; ctx.strokeStyle = '#b8ff9a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
@@ -36256,6 +36328,7 @@ function drawRefuerzosSuelo(){
   }
 }
 function drawRefuerzosEfectos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i157 = 0, __a157 = enemies; __i157 < __a157.length; __i157++){ const e = __a157[__i157];
     if (e.dead || e.held || e.thrown) continue;
     if (e.llega > 0){                                     // el haz en el que bajan
@@ -36268,7 +36341,7 @@ function drawRefuerzosEfectos(){
     }
     if (e.type === 'medico'){
       if (e.cura){
-        const m = boquillaMedico(e), s0 = S(m.x, m.y), s1 = S(e.cx, e.cy);
+        const m = boquillaMedico(e), s0 = SB(m, e), s1 = S(e.cx, e.cy);
         ctx.save(); ctx.lineCap = 'round';
         const ph = gameTime*18, dx = s1.x - s0.x, dy = s1.y - s0.y, L = Math.hypot(dx, dy) || 1, nx = -dy/L, ny = dx/L;
         ctx.beginPath(); ctx.moveTo(s0.x, s0.y);
@@ -36286,14 +36359,14 @@ function drawRefuerzosEfectos(){
         ctx.beginPath(); ctx.ellipse(s.x, s.y, MED_PULSO_R*k, MED_PULSO_R*0.7*k, 0, 0, Math.PI*2); ctx.stroke(); ctx.restore();
       }
     } else if (e.type === 'voltio' && e.fase === 'carga'){
-      const m = canonVoltio(e), s = S(m.x, m.y);
+      const m = canonVoltio(e), s = SB(m, e);
       ctx.save(); ctx.lineCap = 'round';
       ctx.fillStyle = 'rgba(160,250,255,0.35)'; ctx.beginPath(); ctx.arc(s.x, s.y, 6 + (1 - e.ft/VOL_CARGA)*7, 0, Math.PI*2); ctx.fill();
       for (let i = 0; i < 3; i++){ const a = rand(0, Math.PI*2); ctx.strokeStyle = i ? '#fff27a' : '#bff8ff'; ctx.lineWidth = 1.5; chispa(s.x, s.y, s.x + Math.cos(a)*14, s.y + Math.sin(a)*14, 3, 3); }
       ctx.restore();
     } else if (e.type === 'machacador' && e.escHp > 0){
       // el escudo de energía, de canto delante de él
-      const f = e.facing || 1, s = S(e.x + f*24, e.y - 34), k = e.escHp/(e.escMax || MACH_ESC);
+      const f = e.facing || 1, s = SB({ x: e.x + f*24, y: e.y - 34 }, e), k = e.escHp/(e.escMax || MACH_ESC);
       ctx.save();
       ctx.globalAlpha = e.escGolpe > 0 ? 0.9 : 0.35 + k*0.3;
       ctx.fillStyle = e.escGolpe > 0 ? '#ffffff' : 'rgba(110,230,255,0.45)';
@@ -36303,7 +36376,7 @@ function drawRefuerzosEfectos(){
       for (let i = -2; i <= 2; i++){ ctx.beginPath(); ctx.moveTo(s.x - 6, s.y + i*10); ctx.lineTo(s.x + 6, s.y + i*10 + 4); ctx.stroke(); }
       ctx.restore();
     } else if (e.type === 'gravitron'){
-      const s = S(e.x - (e.facing || 1)*30, e.y - alturaVisible(e)), pul = 0.5 + Math.sin(gameTime*6)*0.3;
+      const s = SB({ x: e.x - (e.facing || 1)*30, y: e.y - alturaVisible(e) }, e), pul = 0.5 + Math.sin(gameTime*6)*0.3;
       ctx.save(); ctx.globalAlpha = pul*0.6; ctx.fillStyle = '#e07aff';
       ctx.beginPath(); ctx.arc(s.x, s.y, 12, 0, Math.PI*2); ctx.fill();
       if (e.gF === 'activo'){                            // el haz que une la nave con el pozo
@@ -36903,9 +36976,10 @@ function drawAracnidoSuelo(){
   }
 }
 function drawAracnidoEfectos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i161 = 0, __a161 = enemies; __i161 < __a161.length; __i161++){ const e = __a161[__i161];
     if (e.dead || e.type !== 'aracnido') continue;
-    const o = aracBoca(e), so = S(o.x, o.y);
+    const o = aracBoca(e), so = SB(o, e);
     ctx.save(); ctx.lineCap = 'round';
     if (e.fase === 'tela'){
       const x = o.x + (e.tx - o.x)*e.tw, y = o.y + (e.ty - o.y)*e.tw - Math.sin(e.tw*Math.PI)*30, sb = S(x, y);
@@ -38773,10 +38847,11 @@ function drawCentEdifMarcas(){
   }
 }
 function drawCenturionEfectos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i175 = 0, __a175 = enemies; __i175 < __a175.length; __i175++){ const e = __a175[__i175];
     if (e.dead || e.type !== 'centurion') continue;
     if (e.fase === 'dobleRayo' && e.dx2 !== undefined){
-      const c = centCanon(e), cs = S(c.x, c.y), m = centSuelo(e), o = S(m.x, m.y), d = S(e.dx2, e.dy2), W = CENT_DOBLE_W, k = 0.75 + Math.random()*0.25;
+      const c = centCanon(e), cs = SB(c, e), m = centSuelo(e), o = S(m.x, m.y), d = finPunto(m, e.dx2, e.dy2), W = CENT_DOBLE_W, k = 0.75 + Math.random()*0.25;
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(o.x, o.y); ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = '#fff2ec'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(o.x, o.y); ctx.stroke();
@@ -38790,8 +38865,7 @@ function drawCenturionEfectos(){
     }
     if (e.lev && e.lev.length){
       // hilos de energía desde la palma hasta cada cosa que sostiene
-      const P = centPts(e), fd = e.facing < 0 ? -1 : 1, s0 = S(e.x, e.y), dy0 = s0.y + 6 - (e.alt || 0);
-      const hx = s0.x + fd*P.palma[0]*CENT_ESC, hy = dy0 + P.palma[1]*CENT_ESC;
+      const P = centPts(e), fd = e.facing < 0 ? -1 : 1, pm = SB({ x: e.x + fd*P.palma[0]*CENT_ESC, y: e.y + 6 - (e.alt || 0) + P.palma[1]*CENT_ESC }, e), hx = pm.x, hy = pm.y;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = P.col; ctx.lineCap = 'round';
       for (let i = 0; i < e.lev.length; i++){
         const o = e.lev[i].o, q = S(o.x, o.y - 10), mx = (hx + q.x)/2 + Math.sin(gameTime*9 + i)*10, my = (hy + q.y)/2 - 16 + Math.cos(gameTime*7 + i)*8;
@@ -38803,11 +38877,11 @@ function drawCenturionEfectos(){
     }
     if (e.edif && e.edif.length){
       // las dos manos alzadas sostienen los edificios con su energía
-      const fd = e.facing < 0 ? -1 : 1, s0 = S(e.x, e.y), dy0 = s0.y + 6 - (e.alt || 0), E = CENT_ESC, f2 = !!e.roto;
+      const fd = e.facing < 0 ? -1 : 1, E = CENT_ESC, f2 = !!e.roto;
       const manos = f2 ? [[-42, -68], [44, -68]] : [[-33, -71], [36, -72]], col = centPts(e).col;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.lineCap = 'round';
       for (let i = 0; i < e.edif.length; i++){
-        const o = e.edif[i].o, q = S(o.x, o.y), m = manos[i % 2], hx = s0.x + fd*m[0]*E, hy = dy0 + m[1]*E;
+        const o = e.edif[i].o, q = S(o.x, o.y), m = manos[i % 2], pm = SB({ x: e.x + fd*m[0]*E, y: e.y + 6 - (e.alt || 0) + m[1]*E }, e), hx = pm.x, hy = pm.y;
         for (const [w, al] of [[8, 0.22], [2, 0.85]]){ ctx.globalAlpha = al; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(hx, hy);
           ctx.quadraticCurveTo((hx + q.x)/2 + Math.sin(gameTime*8 + i)*12, (hy + q.y)/2, q.x, q.y + o.h*0.2); ctx.stroke(); }
         ctx.globalAlpha = 0.6; const R = 18 + Math.sin(gameTime*10 + i)*4; ctx.drawImage(centBrillo(col), hx - R, hy - R, R*2, R*2);
@@ -38821,7 +38895,7 @@ function drawCenturionEfectos(){
     }
     /* sus frases van en el cuadro de abajo (drawCentDialogo) */
     if (e.fase === 'hielo' && e.hx2 !== undefined){
-      const m = centCanon(e), o = S(m.x, m.y), d = S(e.hx2, e.hy2);
+      const m = centCanon(e), o = SB(m, e), d = finPunto(m, e.hx2, e.hy2);
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.3; ctx.strokeStyle = '#7ad8ff'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       ctx.globalAlpha = 0.85; ctx.strokeStyle = '#b8ecff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
@@ -38834,7 +38908,7 @@ function drawCenturionEfectos(){
       ctx.globalAlpha = 1;
     }
     if (e.fase === 'corte' && e.cx2 !== undefined){
-      const m = centBoca(e), o = S(m.x, m.y), d = S(e.cx2, e.cy2);
+      const m = centBoca(e), o = SB(m, e), d = finPunto(m, e.cx2, e.cy2);
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.35; ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ff7a5a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(d.x, d.y); ctx.stroke();
@@ -39643,10 +39717,11 @@ function drawDesesperacionAvisos(){
 
 // El chorro de sangre, de la boca al suelo, por encima de todo.
 function drawDesesperacionEfectos(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i189 = 0, __a189 = enemies; __i189 < __a189.length; __i189++){ const e = __a189[__i189];
     if (e.dead || e.type !== 'desesperacion' || e.fase !== 'sangre') continue;
-    const o = desBoca(e), so = S(o.x, o.y), an = e.sA, L = DESES_SANGRE_L;
-    const se = S(o.x + Math.cos(an)*L, e.y + Math.sin(an)*L), cx = (so.x + se.x)/2, cy = Math.min(so.y, se.y) - 30;
+    const o = desBoca(e), so = SB(o, e), an = e.sA, L = DESES_SANGRE_L;
+    const se = finRayo(o.x, e.y, an, L), cx = (so.x + se.x)/2, cy = Math.min(so.y, se.y) - 30;
     ctx.save(); ctx.lineCap = 'round';
     const curva = ()=>{ ctx.beginPath(); ctx.moveTo(so.x, so.y); ctx.quadraticCurveTo(cx, cy, se.x, se.y); };
     curva(); ctx.strokeStyle = 'rgba(30,0,0,0.6)'; ctx.lineWidth = 18; ctx.stroke();
@@ -40735,7 +40810,7 @@ function drawDesgarradorAvisos(){
       ctx.globalAlpha = 0.8; ctx.strokeStyle = '#e8eef6'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(s0.x, s0.y, 260*p, 170*p, 0, 0, Math.PI*2); ctx.stroke();
     } else if (e.fase === 'rayoCarga'){
-      const o = desOjo(e), so = S(o.x, o.y), g0 = desSuelo(e), sg = S(g0.x + Math.cos(e.rA)*900, g0.y + Math.sin(e.rA)*900);
+      const g0 = desSuelo(e), o = _m3Capa ? g0 : desOjo(e), so = S(o.x, o.y), sg = S(g0.x + Math.cos(e.rA)*900, g0.y + Math.sin(e.rA)*900);
       ctx.globalAlpha = 0.5 + Math.sin(gameTime*30)*0.3; ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(so.x, so.y); ctx.lineTo(sg.x, sg.y); ctx.stroke();
     }
@@ -40743,9 +40818,10 @@ function drawDesgarradorAvisos(){
   }
 }
 function drawDesgarradorRayo(){
+  if (_m3Capa) return;                              // en el mapa 3D, en su propia capa (m3Rayos)
   for (let __i202 = 0, __a202 = enemies; __i202 < __a202.length; __i202++){ const e = __a202[__i202];
     if (e.dead || e.type !== 'desgarrador' || e.fase !== 'rayo' || e.rx === undefined) continue;
-    const o = desOjo(e), so = S(o.x, o.y), d = S(e.rx, e.ry);
+    const o = desOjo(e), so = SB(o, e), d = finPunto(o, e.rx, e.ry);
     ctx.lineCap = 'round';
     ctx.globalAlpha = 0.35; ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(so.x, so.y); ctx.lineTo(d.x, d.y); ctx.stroke();
     ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(so.x, so.y); ctx.lineTo(d.x, d.y); ctx.stroke();
@@ -44566,6 +44642,7 @@ function aimVector(){
   if (aimJoy.active){
     const m = Math.hypot(aimJoy.dx, aimJoy.dy);
     if (m < 0.08) return { dx:1, dy:0, mag:0.2 };
+    if (m3Activo() && m3.cam){ const y = aimJoy.dy*altoRayo(), q = Math.hypot(aimJoy.dx, y) || 1; return { dx:aimJoy.dx/q, dy:y/q, mag:clamp(m, 0, 1) }; }
     return { dx:aimJoy.dx/m, dy:aimJoy.dy/m, mag:clamp(m,0,1) };
   }
   const wx = mundoRatonX(mouse.x, mouse.y), wy = mundoRatonY(mouse.x, mouse.y);
@@ -52590,7 +52667,7 @@ function drawEnemyBase(e){
       ctx.fillRect(s.x-e.w/2, dy-e.h/2, e.w, e.h);
     }
   }
-  if (e.type === 'flametank' && !e.thrown){ drawFlameCone(e); drawTFtiro(e); }
+  if (e.type === 'flametank' && !e.thrown){ m3Tumba(flameBoca(e), ()=> drawFlameCone(e)); drawTFtiro(e); }
   const col = e.type==='plane' ? '#8fd7ff' : e.type==='flametank' ? '#ff6a2b' : e.type==='minigun' ? '#ffd257'
             : e.type==='siege' ? '#ff5b5b' : e.type==='gunship' ? '#ff8a3b'
             : e.type==='tank' ? '#e6a33b' : e.type==='heli' ? '#b6e63b'
